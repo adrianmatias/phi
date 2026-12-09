@@ -1,0 +1,250 @@
+"""Built-in composable Hook protocol (`a | b`), interrupts, and batteries."""
+
+import contextlib
+import threading
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+
+from pydantic import JsonValue, TypeAdapter, ValidationError
+
+from phi.core.errors import BudgetExceededError, RecursionLimitError, RunInterruptedError
+from phi.core.models import Effect, EffectKind, EventKind, InterruptLevel, StepEvent
+
+
+class Hook(ABC):
+    """Composable lifecycle interceptor that observes a StepEvent and returns a typed Effect."""
+
+    @abstractmethod
+    def on_event(self, event: StepEvent) -> Effect:
+        """React to a lifecycle event and return an Effect steering the runtime loop."""
+
+    def __or__(self, other: Hook) -> CompositeHook:
+        """Compose two hooks left-to-right into one CompositeHook."""
+        left = self.hooks if isinstance(self, CompositeHook) else (self,)
+        right = other.hooks if isinstance(other, CompositeHook) else (other,)
+        return CompositeHook((*left, *right))
+
+
+class CompositeHook(Hook):
+    """Algebraic composition of multiple Hooks executed left-to-right as a single Hook."""
+
+    def __init__(self, hooks: tuple[Hook, ...]) -> None:
+        flat: list[Hook] = []
+        for hook in hooks:
+            if isinstance(hook, CompositeHook):
+                flat.extend(hook.hooks)
+            else:
+                flat.append(hook)
+        self.hooks: tuple[Hook, ...] = tuple(flat)
+
+    def on_event(self, event: StepEvent) -> Effect:
+        """Forward event through every composed hook, aborting immediately or joining injections."""
+        messages: list[str] = []
+        for hook in self.hooks:
+            effect = hook.on_event(event)
+            if effect.kind is EffectKind.ABORT:
+                return effect
+            if effect.kind is EffectKind.INJECT and effect.message:
+                messages.append(effect.message)
+        return Effect.inject("\n".join(messages)) if messages else Effect.ok()
+
+
+class RecursionLimit(Hook):
+    """Guards recursive invoke depth across nested sub-invokes."""
+
+    def __init__(self, max_depth: int = 3) -> None:
+        if max_depth < 0:
+            raise ValueError("max_depth must be non-negative")
+        self.max_depth = max_depth
+
+    def on_event(self, event: StepEvent) -> Effect:
+        """Raise RecursionLimitError when entering a depth beyond max_depth."""
+        if event.kind is EventKind.INVOKE_ENTER and event.depth > self.max_depth:
+            raise RecursionLimitError(
+                f"recursion depth {event.depth} exceeds limit {self.max_depth}"
+            )
+        return Effect.ok()
+
+
+class BudgetPool(Hook):
+    """Shared turn and token budget enforced across an invocation tree."""
+
+    def __init__(self, max_turns: int = 20, max_tokens: int = 0) -> None:
+        if max_turns < 1 or max_tokens < 0:
+            raise ValueError("max_turns must be >= 1 and max_tokens >= 0")
+        self.max_turns = max_turns
+        self.max_tokens = max_tokens
+        self.turns_used = 0
+        self.tokens_used = 0
+        self._lock = threading.Lock()
+
+    def on_event(self, event: StepEvent) -> Effect:
+        """Account turns and tokens on MODEL_EXIT and raise when a cap is crossed."""
+        if event.kind is not EventKind.MODEL_EXIT:
+            return Effect.ok()
+        with self._lock:
+            self.turns_used += 1
+            self.tokens_used += event.usage.total_tokens
+            turns = self.turns_used
+            tokens = self.tokens_used
+        if turns > self.max_turns:
+            raise BudgetExceededError(f"turn budget exceeded: {turns} > {self.max_turns}")
+        if self.max_tokens and tokens > self.max_tokens:
+            raise BudgetExceededError(f"token budget exceeded: {tokens} > {self.max_tokens}")
+        return Effect.ok()
+
+
+class ReturnType(Hook):
+    """Validates the value passed to done(value) against a Pydantic-compatible type."""
+
+    def __init__(self, expected: type[object]) -> None:
+        self.expected = expected
+        self.adapter: TypeAdapter[object] = TypeAdapter(expected)
+        self.validated: object = None
+
+    def on_event(self, event: StepEvent) -> Effect:
+        """Validate INVOKE_EXIT result; inject a repair prompt back into the REPL on failure."""
+        if event.kind is not EventKind.INVOKE_EXIT:
+            return Effect.ok()
+        try:
+            self.validated = self.adapter.validate_python(event.result)
+        except ValidationError as exc:
+            return Effect.inject(
+                f"Return value failed validation for {self.expected}: {exc}. "
+                "Fix the value and call done(value) again."
+            )
+        return Effect.ok()
+
+
+class TraceHook(Hook):
+    """Records every lifecycle StepEvent in memory for inspection and replay."""
+
+    def __init__(self) -> None:
+        self.events: list[StepEvent] = []
+        self._lock = threading.Lock()
+
+    def on_event(self, event: StepEvent) -> Effect:
+        """Append the event and continue without modifying execution."""
+        with self._lock:
+            self.events.append(event)
+        return Effect.ok()
+
+    def summary(self) -> list[dict[str, JsonValue]]:
+        """Compact JSON-serializable trace of recorded lifecycle events."""
+        return [
+            {
+                "kind": str(ev.kind),
+                "depth": ev.depth,
+                "turn": ev.turn,
+                "tokens": ev.usage.total_tokens,
+                "output": ev.output[:200],
+            }
+            for ev in self.events
+        ]
+
+
+class InterruptController:
+    """Thread-safe multi-level interruption coordinator across root and delegated sessions."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._level = InterruptLevel.NONE
+        self._resume = threading.Event()
+        self._resume.set()
+        self._killers: dict[int, tuple[int, Callable[[], None]]] = {}
+        self._next_token = 1
+
+    @property
+    def level(self) -> InterruptLevel:
+        """Current interruption severity level."""
+        with self._lock:
+            return self._level
+
+    def register_killer(self, depth: int, killer: Callable[[], None]) -> int:
+        """Register an OS-level process killer for an active REPL at depth."""
+        with self._lock:
+            token = self._next_token
+            self._next_token += 1
+            self._killers[token] = (depth, killer)
+            return token
+
+    def unregister_killer(self, token: int) -> None:
+        """Remove a previously registered REPL killer once its turn or run completes."""
+        with self._lock:
+            self._killers.pop(token, None)
+
+    def _fire_killers(self, *, min_depth: int) -> None:
+        with self._lock:
+            targets = [fn for depth, fn in self._killers.values() if depth >= min_depth]
+        for fn in targets:
+            with contextlib.suppress(Exception):
+                fn()
+
+    def pause(self) -> None:
+        """Pause execution cleanly at the next lifecycle checkpoint until resumed or escalated."""
+        with self._lock:
+            if self._level is InterruptLevel.NONE:
+                self._level = InterruptLevel.PAUSE
+                self._resume.clear()
+
+    def resume(self) -> None:
+        """Resume a paused run (or clear child-only cancellation back to normal)."""
+        with self._lock:
+            if self._level in (InterruptLevel.PAUSE, InterruptLevel.CANCEL_CHILDREN):
+                self._level = InterruptLevel.NONE
+                self._resume.set()
+
+    def cancel_children(self) -> None:
+        """Cancel and kill all active delegated/swarm children (`depth > 0`) while keeping root."""
+        with self._lock:
+            if self._level not in (InterruptLevel.STOP_TURN, InterruptLevel.EMERGENCY_KILL):
+                self._level = InterruptLevel.CANCEL_CHILDREN
+                self._resume.set()
+        self._fire_killers(min_depth=1)
+
+    def stop_turn(self) -> None:
+        """Gracefully stop the active invocation tree and kill running REPL workers."""
+        with self._lock:
+            if self._level is not InterruptLevel.EMERGENCY_KILL:
+                self._level = InterruptLevel.STOP_TURN
+                self._resume.set()
+        self._fire_killers(min_depth=0)
+
+    def emergency_kill(self) -> None:
+        """Immediately hard-kill every active REPL process across root and delegated sessions."""
+        with self._lock:
+            self._level = InterruptLevel.EMERGENCY_KILL
+            self._resume.set()
+        self._fire_killers(min_depth=0)
+
+    @staticmethod
+    def _raise_if_stopped(lvl: InterruptLevel, depth: int) -> None:
+        if lvl is InterruptLevel.EMERGENCY_KILL:
+            raise RunInterruptedError("emergency kill triggered", level=str(lvl))
+        if lvl is InterruptLevel.STOP_TURN:
+            raise RunInterruptedError("stopped by user interrupt", level=str(lvl))
+        if lvl is InterruptLevel.CANCEL_CHILDREN and depth > 0:
+            raise RunInterruptedError("delegated session cancelled", level=str(lvl))
+
+    def check(self, depth: int) -> None:
+        """Enforce pause/cancel/stop/kill semantics for a lifecycle checkpoint at depth."""
+        while True:
+            with self._lock:
+                lvl = self._level
+            self._raise_if_stopped(lvl, depth)
+            if lvl is InterruptLevel.PAUSE:
+                self._resume.wait(0.05)
+                continue
+            return
+
+
+class InterruptHook(Hook):
+    """Composable Hook binding an InterruptController into every Runtime lifecycle checkpoint."""
+
+    def __init__(self, controller: InterruptController) -> None:
+        self.controller = controller
+
+    def on_event(self, event: StepEvent) -> Effect:
+        """Pause or abort execution according to the controller's active InterruptLevel."""
+        self.controller.check(event.depth)
+        return Effect.ok()

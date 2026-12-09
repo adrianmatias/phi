@@ -1,0 +1,296 @@
+"""Direct stdlib HTTP backends for OpenAI-compatible APIs (DeepSeek, OpenRouter, OpenAI, local) and Gemini."""
+
+import json
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
+
+from phi.backends.auth import AuthStatus, CredentialStore
+from phi.backends.base import Backend, BackendStatus
+from phi.core.errors import BackendError
+from phi.core.models import Completion, Effort, Message, Role, Usage
+
+
+class _OpenAIMessage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    content: str | None = Field(default="", description="Assistant message text.")
+
+
+class _OpenAIChoice(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    message: _OpenAIMessage = Field(description="Returned assistant message wrapper.")
+
+
+class _OpenAIPromptDetails(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    cached_tokens: int = Field(default=0, description="Cached prompt tokens reported by OpenAI.")
+
+
+class _OpenAIUsage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    prompt_tokens: int = Field(default=0, description="Prompt token count.")
+    completion_tokens: int = Field(default=0, description="Completion token count.")
+    prompt_cache_hit_tokens: int = Field(
+        default=0,
+        description="Cached prompt tokens reported by DeepSeek.",
+    )
+    prompt_tokens_details: _OpenAIPromptDetails = Field(
+        default_factory=_OpenAIPromptDetails,
+        description="Nested OpenAI prompt token breakdown.",
+    )
+
+
+class _OpenAIResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    model: str = Field(default="", description="Resolved model name reported by the server.")
+    choices: list[_OpenAIChoice] = Field(description="Candidate completions returned by the API.")
+    usage: _OpenAIUsage = Field(default_factory=_OpenAIUsage, description="Reported token usage.")
+
+
+class _GeminiPart(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    text: str = Field(default="", description="Text segment of a Gemini candidate part.")
+
+
+class _GeminiContent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    parts: list[_GeminiPart] = Field(default_factory=list, description="Ordered content parts.")
+
+
+class _GeminiCandidate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    content: _GeminiContent = Field(
+        default_factory=_GeminiContent, description="Candidate content."
+    )
+
+
+class _GeminiUsage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    promptTokenCount: int = Field(default=0, description="Prompt tokens counted by Gemini.")
+    candidatesTokenCount: int = Field(default=0, description="Output tokens counted by Gemini.")
+    cachedContentTokenCount: int = Field(
+        default=0,
+        description="Prompt tokens served from Gemini context cache.",
+    )
+
+
+class _GeminiResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    candidates: list[_GeminiCandidate] = Field(
+        default_factory=list,
+        description="Response candidates returned by Gemini generateContent.",
+    )
+    usageMetadata: _GeminiUsage = Field(
+        default_factory=_GeminiUsage,
+        description="Usage metadata reported by Gemini.",
+    )
+
+
+def _post_json(
+    url: str,
+    headers: dict[str, str],
+    payload: dict[str, JsonValue],
+    timeout: float,
+) -> str:
+    body = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json", **headers},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:300]
+        raise BackendError(f"HTTP {exc.code} from {url}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise BackendError(f"network error calling {url}: {exc}") from exc
+
+
+@dataclass(frozen=True, slots=True)
+class HttpSpec:
+    """Declarative endpoint definition for an OpenAI-compatible HTTP provider."""
+
+    provider: str
+    base_url: str
+    default_model: str
+    api_key_env: str = ""
+    timeout: float = 300.0
+    extra_headers: tuple[tuple[str, str], ...] = ()
+    reasoning_object: bool = False
+    supports_reasoning_effort: bool = False
+
+
+class OpenAICompatibleBackend(Backend):
+    """Direct HTTP client for DeepSeek, OpenRouter, OpenAI, and local OpenAI-compatible servers."""
+
+    def __init__(self, spec: HttpSpec, store: CredentialStore | None = None) -> None:
+        self.spec = spec
+        self.provider = spec.provider
+        self.default_model = spec.default_model
+        self.store = store or CredentialStore()
+
+    def _headers(self) -> dict[str, str]:
+        headers = dict(self.spec.extra_headers)
+        if not self.spec.api_key_env:
+            return headers
+        token, _ = self.store.resolve(self.provider, self.spec.api_key_env)
+        if not token:
+            raise BackendError(
+                f"missing {self.spec.api_key_env} for provider `{self.provider}` "
+                f"(export it or run `phi auth set {self.provider}`)"
+            )
+        headers["Authorization"] = f"Bearer {token}"
+        return headers
+
+    def _apply_effort(
+        self,
+        payload: dict[str, JsonValue],
+        resolved: str,
+        effort: Effort,
+    ) -> None:
+        if effort is Effort.MEDIUM:
+            return
+        if self.spec.reasoning_object:
+            level = "high" if effort is Effort.MAX else str(effort)
+            payload["reasoning"] = {"effort": level}
+            return
+        if self.spec.supports_reasoning_effort or "reasoner" in resolved:
+            payload["reasoning_effort"] = str(effort)
+
+    def complete(
+        self,
+        messages: tuple[Message, ...],
+        model: str = "",
+        effort: Effort = Effort.MEDIUM,
+    ) -> Completion:
+        """POST /chat/completions and decode one Completion."""
+        resolved = model or self.default_model
+        payload: dict[str, JsonValue] = {
+            "model": resolved,
+            "messages": [{"role": str(m.role), "content": m.content} for m in messages],
+        }
+        self._apply_effort(payload, resolved, effort)
+        url = f"{self.spec.base_url.rstrip('/')}/chat/completions"
+        raw = _post_json(url, self._headers(), payload, self.spec.timeout)
+        try:
+            decoded = _OpenAIResponse.model_validate_json(raw)
+        except ValidationError as exc:
+            raise BackendError(f"malformed response from {self.provider}: {exc}") from exc
+        if not decoded.choices:
+            raise BackendError(f"empty choices returned by {self.provider}")
+        cached = (
+            decoded.usage.prompt_cache_hit_tokens
+            or decoded.usage.prompt_tokens_details.cached_tokens
+        )
+        usage = Usage(
+            input_tokens=decoded.usage.prompt_tokens,
+            output_tokens=decoded.usage.completion_tokens,
+            cached_tokens=cached,
+        )
+        return Completion(
+            text=decoded.choices[0].message.content or "",
+            model=decoded.model or resolved,
+            usage=usage,
+        )
+
+    def auth_status(self) -> AuthStatus:
+        """Report secret-free authentication status from env and local credential store."""
+        return self.store.http_auth_status(self.provider, self.spec.api_key_env, self.spec.base_url)
+
+    def status(self) -> BackendStatus:
+        """Report whether the required API key (env or store) or local URL is configured."""
+        auth = self.auth_status()
+        detail = f"{auth.detail} ({self.spec.base_url})" if self.spec.api_key_env else auth.detail
+        return BackendStatus(
+            provider=self.provider,
+            kind="http",
+            available=auth.available,
+            detail=detail,
+        )
+
+
+class GeminiApiBackend(Backend):
+    """Direct HTTP client for Google's official Gemini generateContent API."""
+
+    BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+    def __init__(
+        self,
+        default_model: str = "gemini-2.5-flash",
+        api_key_env: str = "GEMINI_API_KEY",
+        timeout: float = 300.0,
+        store: CredentialStore | None = None,
+    ) -> None:
+        self.provider = "gemini-api"
+        self.default_model = default_model
+        self.api_key_env = api_key_env
+        self.timeout = timeout
+        self.store = store or CredentialStore()
+
+    @staticmethod
+    def _build_payload(messages: tuple[Message, ...]) -> dict[str, JsonValue]:
+        system_parts = [m.content for m in messages if m.role is Role.SYSTEM]
+        contents: list[JsonValue] = [
+            {
+                "role": "model" if m.role is Role.ASSISTANT else "user",
+                "parts": [{"text": m.content}],
+            }
+            for m in messages
+            if m.role is not Role.SYSTEM
+        ]
+        payload: dict[str, JsonValue] = {"contents": contents}
+        if system_parts:
+            payload["system_instruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
+        return payload
+
+    def complete(
+        self,
+        messages: tuple[Message, ...],
+        model: str = "",
+        effort: Effort = Effort.MEDIUM,
+    ) -> Completion:
+        """POST :generateContent and decode one Completion."""
+        _ = effort
+        token, _ = self.store.resolve(self.provider, self.api_key_env)
+        if not token:
+            raise BackendError(
+                f"missing {self.api_key_env} for provider `{self.provider}` "
+                f"(export it or run `phi auth set {self.provider}`)"
+            )
+        resolved = model or self.default_model
+        url = f"{self.BASE_URL}/{resolved}:generateContent"
+        raw = _post_json(
+            url, {"x-goog-api-key": token}, self._build_payload(messages), self.timeout
+        )
+        try:
+            decoded = _GeminiResponse.model_validate_json(raw)
+        except ValidationError as exc:
+            raise BackendError(f"malformed response from gemini-api: {exc}") from exc
+        if not decoded.candidates:
+            raise BackendError("empty candidates returned by gemini-api")
+        text = "".join(part.text for part in decoded.candidates[0].content.parts)
+        usage = Usage(
+            input_tokens=decoded.usageMetadata.promptTokenCount,
+            output_tokens=decoded.usageMetadata.candidatesTokenCount,
+            cached_tokens=decoded.usageMetadata.cachedContentTokenCount,
+        )
+        return Completion(text=text, model=resolved, usage=usage)
+
+    def auth_status(self) -> AuthStatus:
+        """Report secret-free authentication status from GEMINI_API_KEY or credential store."""
+        return self.store.http_auth_status(self.provider, self.api_key_env, self.BASE_URL)
+
+    def status(self) -> BackendStatus:
+        """Report whether GEMINI_API_KEY is available from env or local credential store."""
+        auth = self.auth_status()
+        return BackendStatus(
+            provider=self.provider,
+            kind="http",
+            available=auth.available,
+            detail=auth.detail,
+        )

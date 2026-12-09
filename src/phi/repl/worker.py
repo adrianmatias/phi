@@ -1,0 +1,142 @@
+"""Child-process Python REPL worker built on stdlib code.InteractiveInterpreter."""
+
+import code
+import contextlib
+import io
+from typing import TextIO
+
+from pydantic import JsonValue, TypeAdapter
+
+from phi.repl.protocol import (
+    CallbackRequest,
+    CallbackResponse,
+    EvalRequest,
+    EvalResponse,
+    FrameKind,
+    WireFrame,
+)
+
+JSON_VALUE: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
+RESERVED = frozenset({"__builtins__", "done", "invoke", "delegate", "swarm", "transcript"})
+
+
+class _DoneSignal(SystemExit):
+    """Internal control signal raised by done(value) to exit InteractiveInterpreter cleanly."""
+
+
+class _BufferedInterpreter(code.InteractiveInterpreter):
+    """InteractiveInterpreter that captures syntax and runtime tracebacks into a buffer."""
+
+    def __init__(self, namespace: dict[str, object], error_stream: io.StringIO) -> None:
+        super().__init__(locals=namespace)
+        self._error_stream = error_stream
+
+    def write(self, data: str) -> None:
+        """Route interpreter diagnostics into the captured error buffer instead of stderr."""
+        self._error_stream.write(data)
+
+
+class WorkerSession:
+    """Stateful REPL worker serving EvalRequest frames and emitting recursive CallbackRequests."""
+
+    def __init__(self, in_stream: TextIO, out_stream: TextIO) -> None:
+        self._in = in_stream
+        self._out = out_stream
+        self._done = False
+        self._done_value: JsonValue = None
+        self._namespace: dict[str, object] = {
+            "done": self._finish,
+            "invoke": self._callback,
+            "delegate": self._callback,
+            "swarm": self._swarm_callback,
+        }
+
+    def _finish(self, value: object = None) -> None:
+        validated = JSON_VALUE.validate_python(value)
+        self._done = True
+        self._done_value = validated
+        raise _DoneSignal(0)
+
+    def _send_callback(self, req: CallbackRequest) -> JsonValue:
+        self._write_frame(FrameKind.CALLBACK_REQ, req.model_dump(mode="json"))
+        line = self._in.readline()
+        if not line:
+            raise RuntimeError("host closed pipe while awaiting recursive invoke response")
+        frame = WireFrame.model_validate_json(line)
+        response = CallbackResponse.model_validate(frame.payload)
+        if not response.ok:
+            raise RuntimeError(response.error or "recursive invoke failed")
+        return response.value
+
+    def _callback(self, task: str, *, model: str = "", **inputs: object) -> JsonValue:
+        clean_inputs: dict[str, JsonValue] = {
+            key: JSON_VALUE.validate_python(val) for key, val in inputs.items()
+        }
+        return self._send_callback(CallbackRequest(task=task, inputs=clean_inputs, model=model))
+
+    def _swarm_callback(
+        self,
+        tasks: list[str] | tuple[str, ...],
+        *,
+        model: str = "",
+        max_workers: int = 4,
+        **inputs: object,
+    ) -> JsonValue:
+        clean_inputs: dict[str, JsonValue] = {
+            key: JSON_VALUE.validate_python(val) for key, val in inputs.items()
+        }
+        req = CallbackRequest(
+            tasks=[str(item) for item in tasks],
+            max_workers=max(1, max_workers),
+            inputs=clean_inputs,
+            model=model,
+        )
+        return self._send_callback(req)
+
+    def _write_frame(self, kind: FrameKind, payload: JsonValue) -> None:
+        frame = WireFrame(kind=kind, payload=payload)
+        self._out.write(frame.model_dump_json() + "\n")
+        self._out.flush()
+
+    def evaluate(self, request: EvalRequest) -> EvalResponse:
+        """Execute one Python code block inside the persistent namespace and capture all output."""
+        self._done = False
+        self._done_value = None
+        self._namespace.update(request.inputs)
+        self._namespace["transcript"] = request.transcript
+        stdout_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        error_buf = io.StringIO()
+        interpreter = _BufferedInterpreter(self._namespace, error_buf)
+        with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+            try:
+                incomplete = interpreter.runsource(request.code, filename="<phi>", symbol="exec")
+                if incomplete:
+                    error_buf.write("SyntaxError: incomplete Python block\n")
+            except _DoneSignal:
+                pass
+        variables = sorted(
+            name for name in self._namespace if not name.startswith("_") and name not in RESERVED
+        )
+        return EvalResponse(
+            stdout=stdout_buf.getvalue(),
+            stderr=stderr_buf.getvalue(),
+            error=error_buf.getvalue(),
+            done=self._done,
+            value=self._done_value,
+            variables=variables,
+        )
+
+    def serve(self) -> None:
+        """Serve JSON-line frames from in_stream until SHUTDOWN or EOF."""
+        for line in self._in:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            frame = WireFrame.model_validate_json(stripped)
+            if frame.kind is FrameKind.SHUTDOWN:
+                return
+            if frame.kind is FrameKind.EVAL_REQ:
+                req = EvalRequest.model_validate(frame.payload)
+                res = self.evaluate(req)
+                self._write_frame(FrameKind.EVAL_RES, res.model_dump(mode="json"))

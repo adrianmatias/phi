@@ -1,0 +1,50 @@
+# The phi environment: one declaration here, one lock (`uv.lock`), every command via `uv run`.
+
+[build-system]
+requires = ["uv_build>=0.8"]
+build-backend = "uv_build"
+
+[project]
+name = "phi"
+version = "0.1.0"
+description = "Minimal near-native malleable AI harness: recursive invoke, isolated Python REPL, composable hooks, sovereign backends"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.14",
+]
+
+[project.scripts]
+phi = "phi.cli.main:main"
+
+[dependency-groups]
+dev = [
+    "coverage>=7.17",
+    "pylint>=4.1",
+    "pytest>=9.2",
+    "ruff==0.17.5",
+    "ty==0.0.105",
+    "vulture>=2.16",
+]
+
+[tool.ini]
+src = "src"
+package = "phi"
+tests = "tests"
+scripts = ["ci"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q -p no:cacheprovider"
+
+[tool.ty.environment]
+python-version = "3.14"
