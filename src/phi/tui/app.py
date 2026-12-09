@@ -126,7 +126,7 @@ class TuiApp:
             return self.store.load(self.config.session_id)
         spec = self.config.backend_spec or self.registry.default_spec()
         backend, model = self.registry.resolve(spec)
-        canonical = f"{backend.provider}:{model or 'default'}"
+        canonical = BackendRegistry.canonical_spec(backend, model)
         window = self.registry.context_window(canonical)
         return self.store.create(canonical, self.config.effort, window)
 
@@ -161,13 +161,10 @@ class TuiApp:
         status: str = "ok",
     ) -> TurnTelemetry:
         model_events = [ev for ev in trace.events if ev.kind is EventKind.MODEL_EXIT]
-        in_tok = sum(ev.usage.input_tokens for ev in model_events)
-        out_tok = sum(ev.usage.output_tokens for ev in model_events)
-        cached = sum(ev.usage.cached_tokens for ev in model_events)
+        usage = Usage.sum(ev.usage for ev in model_events)
         last_ev = model_events[-1] if model_events else None
         last_in = last_ev.usage.input_tokens if last_ev is not None else 0
         last_cached = last_ev.usage.cached_tokens if last_ev is not None else 0
-        usage = Usage(input_tokens=in_tok, output_tokens=out_tok, cached_tokens=cached)
         if last_in > 0:
             return TurnTelemetry(
                 usage=usage,
@@ -220,12 +217,7 @@ class TuiApp:
     @classmethod
     def _build_delegation(cls, run_id: str, events: list[StepEvent], now: str) -> DelegationRecord:
         first = events[0]
-        model_exits = [ev for ev in events if ev.kind is EventKind.MODEL_EXIT]
-        usage = Usage(
-            input_tokens=sum(ev.usage.input_tokens for ev in model_exits),
-            output_tokens=sum(ev.usage.output_tokens for ev in model_exits),
-            cached_tokens=sum(ev.usage.cached_tokens for ev in model_exits),
-        )
+        usage = Usage.sum(ev.usage for ev in events if ev.kind is EventKind.MODEL_EXIT)
         steps = cls._build_steps(events)
         exit_ev = next((ev for ev in reversed(events) if ev.kind is EventKind.INVOKE_EXIT), None)
         result_text = (

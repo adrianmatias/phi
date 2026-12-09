@@ -37,27 +37,40 @@ EFFORT_NOTES: dict[Effort, str] = {
 
 @dataclass(frozen=True, slots=True)
 class CommandSpec:
-    """One slash command's name, usage syntax, and summary shown in `/help`."""
+    """One slash command's name, usage syntax, summary, and aliases shown in `/help`."""
 
     name: str
     usage: str
     summary: str
+    aliases: tuple[str, ...] = ()
 
 
 SLASH_COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("/help", "/help", "List slash commands, editor shortcuts, and interrupt hotkeys."),
     CommandSpec("/keys", "/keys", "Show terminal editor shortcuts and interrupt hotkeys."),
-    CommandSpec("/select", "/select", "Pick provider, model, and reasoning effort interactively."),
+    CommandSpec(
+        "/select",
+        "/select",
+        "Pick provider, model, and reasoning effort interactively.",
+        aliases=("/pick",),
+    ),
     CommandSpec(
         "/nav",
         "/nav [sessions|delegations]",
         "Navigate across active agent, delegated runs, and saved sessions (/agents).",
+        aliases=("/agents", "/browse"),
     ),
     CommandSpec(
-        "/model", "/model [provider[:model]]", "Pick or switch active provider/model (open first)."
+        "/model",
+        "/model [provider[:model]]",
+        "Pick or switch active provider/model (open first).",
+        aliases=("/models",),
     ),
     CommandSpec(
-        "/effort", "/effort [low|medium|high|max]", "Pick or change reasoning effort (/reasoning)."
+        "/effort",
+        "/effort [low|medium|high|max]",
+        "Pick or change reasoning effort (/reasoning).",
+        aliases=("/reasoning",),
     ),
     CommandSpec("/turns", "/turns [N]", "Show or set max REPL turns per prompt (default 120)."),
     CommandSpec(
@@ -73,11 +86,13 @@ SLASH_COMMANDS: tuple[CommandSpec, ...] = (
         "/delegations",
         "/delegations [id|#]",
         "List or interactively explore delegated/swarm child runs (/tree).",
+        aliases=("/tree", "/children"),
     ),
     CommandSpec(
         "/trace",
         "/trace [turn#]",
         "Zoomable hierarchical execution trace of turns and delegations (/inspect).",
+        aliases=("/inspect", "/obs"),
     ),
     CommandSpec(
         "/zoom",
@@ -88,6 +103,7 @@ SLASH_COMMANDS: tuple[CommandSpec, ...] = (
         "/session",
         "/session [last|prev|new|query]",
         "Pick, search (title/dir/branch/id), or resume (`last`, `prev`, `-`, `#`).",
+        aliases=("/sessions",),
     ),
     CommandSpec("/title", "/title [text]", "Show or set/pin a descriptive title for this session."),
     CommandSpec("/tail", "/tail [N]", "Display the last N exchanges of the current session."),
@@ -99,8 +115,14 @@ SLASH_COMMANDS: tuple[CommandSpec, ...] = (
         "Reset the cached message prefix (keeps exchanges, refreshes static anchors on next prompt).",
     ),
     CommandSpec("/clear", "/clear", "Reset exchanges, delegations, and stats in current session."),
-    CommandSpec("/exit", "/exit", "Save session and exit the TUI (alias: /quit)."),
+    CommandSpec(
+        "/exit", "/exit", "Save session and exit the TUI (alias: /quit).", aliases=("/quit",)
+    ),
 )
+
+COMMAND_ALIASES: dict[str, str] = {
+    alias: spec.name for spec in SLASH_COMMANDS for alias in spec.aliases
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,42 +165,32 @@ class CommandRouter:
     @staticmethod
     def completions() -> tuple[str, ...]:
         """All recognized slash command names and aliases."""
-        return (
-            *(spec.name for spec in SLASH_COMMANDS),
-            "/pick",
-            "/agents",
-            "/browse",
-            "/models",
-            "/reasoning",
-            "/tree",
-            "/children",
-            "/inspect",
-            "/obs",
-            "/sessions",
-            "/quit",
+        return tuple(
+            name for spec in SLASH_COMMANDS for name in (spec.name, *spec.aliases)
         )
 
     def _suggest_args(self, cmd: str, prefix: str) -> tuple[CompletionItem, ...]:
+        canonical = COMMAND_ALIASES.get(cmd, cmd)
         needle = prefix.lower()
-        if cmd in ("/model", "/models"):
+        if canonical == "/model":
             return tuple(
                 CompletionItem(f"{cmd} {entry.spec}", entry.spec, entry.note)
                 for entry in self.registry.catalog()
                 if entry.spec.lower().startswith(needle)
             )
-        if cmd in ("/effort", "/reasoning"):
+        if canonical == "/effort":
             return tuple(
                 CompletionItem(f"{cmd} {level}", str(level), EFFORT_NOTES[level])
                 for level in EFFORT_LEVELS
                 if str(level).startswith(needle)
             )
-        if cmd == "/zoom":
+        if canonical == "/zoom":
             return tuple(
-                CompletionItem(f"/zoom {lvl}", str(lvl), ZOOM_NOTES[lvl])
+                CompletionItem(f"{cmd} {lvl}", str(lvl), ZOOM_NOTES[lvl])
                 for lvl in (TraceZoom.COMPACT, TraceZoom.NORMAL, TraceZoom.VERBOSE)
                 if str(lvl).startswith(needle)
             )
-        if cmd in ("/session", "/sessions"):
+        if canonical == "/session":
             items = [
                 CompletionItem(f"{cmd} last", "last", "Resume the most recent previous session."),
                 CompletionItem(f"{cmd} prev", "prev", "Switch to the previous session (alias: -)."),
@@ -216,32 +228,23 @@ class CommandRouter:
         """Dispatch one `/command [arg]` line or display prefix matches when ambiguous."""
         head, _, raw_arg = line.strip().partition(" ")
         cmd = head.lower()
+        canonical = COMMAND_ALIASES.get(cmd, cmd)
         arg = raw_arg.strip()
         handlers = {
             "/help": self._help,
             "/keys": self._keys,
             "/select": self._select,
-            "/pick": self._select,
             "/nav": self._nav,
-            "/agents": self._nav,
-            "/browse": self._nav,
             "/model": self._model,
-            "/models": self._model,
             "/effort": self._effort,
-            "/reasoning": self._effort,
             "/turns": self._turns,
             "/timeout": self._timeout,
             "/delegate": self._delegate,
             "/swarm": self._swarm,
             "/delegations": self._delegations,
-            "/tree": self._delegations,
-            "/children": self._delegations,
             "/trace": self._trace,
-            "/inspect": self._trace,
-            "/obs": self._trace,
             "/zoom": self._zoom,
             "/session": self._session,
-            "/sessions": self._session,
             "/title": self._title,
             "/tail": self._tail,
             "/stats": self._stats,
@@ -249,9 +252,8 @@ class CommandRouter:
             "/compact": self._compact,
             "/clear": self._clear,
             "/exit": self._exit,
-            "/quit": self._exit,
         }
-        handler = handlers.get(cmd)
+        handler = handlers.get(canonical)
         if handler is not None:
             return handler(arg, session)
         matches = tuple(spec for spec in SLASH_COMMANDS if spec.name.startswith(cmd))
@@ -432,22 +434,36 @@ class CommandRouter:
             )
         return CommandOutcome(session=session, lines=self.renderer.delegations_table(records))
 
-    def _switch_model(self, spec: str, session: SessionRecord) -> CommandOutcome:
-        backend, resolved = self.registry.resolve(spec)
-        canonical = f"{backend.provider}:{resolved or 'default'}"
-        window = self.registry.context_window(canonical)
+    def _save_update(self, session: SessionRecord, updates: dict[str, object]) -> SessionRecord:
         updated = session.model_copy(
-            update={
-                "backend_spec": canonical,
-                "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-                "stats": session.stats.model_copy(update={"context_window": window}),
-            }
+            update={**updates, "updated_at": datetime.now(UTC).isoformat(timespec="seconds")}
         )
         self.store.save(updated)
-        return CommandOutcome(
-            session=updated,
-            lines=(f"switched model to {canonical} (context window: {window:,})",),
+        return updated
+
+    def _switch_model(
+        self,
+        spec: str,
+        session: SessionRecord,
+        *,
+        effort: Effort | None = None,
+    ) -> CommandOutcome:
+        backend, resolved = self.registry.resolve(spec)
+        canonical = BackendRegistry.canonical_spec(backend, resolved)
+        window = self.registry.context_window(canonical)
+        updates: dict[str, object] = {
+            "backend_spec": canonical,
+            "stats": session.stats.model_copy(update={"context_window": window}),
+        }
+        if effort is not None:
+            updates["effort"] = effort
+        updated = self._save_update(session, updates)
+        msg = (
+            f"selected {canonical} (effort: {effort}, context window: {window:,})"
+            if effort is not None
+            else f"switched model to {canonical} (context window: {window:,})"
         )
+        return CommandOutcome(session=updated, lines=(msg,))
 
     def _pick_provider(self, active_provider: str) -> str | None:
         if self.selector is None:
@@ -514,22 +530,7 @@ class CommandRouter:
         effort = self._pick_effort(session.effort)
         if effort is None:
             return CommandOutcome(session=session, lines=("selection cancelled",))
-        backend, resolved = self.registry.resolve(spec)
-        canonical = f"{backend.provider}:{resolved or 'default'}"
-        window = self.registry.context_window(canonical)
-        updated = session.model_copy(
-            update={
-                "backend_spec": canonical,
-                "effort": effort,
-                "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-                "stats": session.stats.model_copy(update={"context_window": window}),
-            }
-        )
-        self.store.save(updated)
-        return CommandOutcome(
-            session=updated,
-            lines=(f"selected {canonical} (effort: {effort}, context window: {window:,})",),
-        )
+        return self._switch_model(spec, session, effort=effort)
 
     def _model(self, arg: str, session: SessionRecord) -> CommandOutcome:
         if arg:
@@ -550,13 +551,7 @@ class CommandRouter:
         return CommandOutcome(session=session, lines=rows)
 
     def _set_effort(self, level: Effort, session: SessionRecord) -> CommandOutcome:
-        updated = session.model_copy(
-            update={
-                "effort": level,
-                "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            }
-        )
-        self.store.save(updated)
+        updated = self._save_update(session, {"effort": level})
         return CommandOutcome(session=updated, lines=(f"effort set to {level}",))
 
     def _effort(self, arg: str, session: SessionRecord) -> CommandOutcome:
@@ -587,14 +582,7 @@ class CommandRouter:
                     f"workspace: {loc}  status: {session.status}",
                 ),
             )
-        updated = session.model_copy(
-            update={
-                "title": arg[:60],
-                "title_pinned": True,
-                "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            }
-        )
-        self.store.save(updated)
+        updated = self._save_update(session, {"title": arg[:60], "title_pinned": True})
         return CommandOutcome(session=updated, lines=(f"session title set to `{updated.title}`",))
 
     def _tail(self, arg: str, session: SessionRecord) -> CommandOutcome:
@@ -625,14 +613,6 @@ class CommandRouter:
             return "(empty)"
         return rec.exchanges[-1].prompt.splitlines()[0][:40]
 
-    def _format_session_row(self, rec: SessionRecord, *, marker: str) -> str:
-        loc = rec.location_label() or "-"
-        age = self.renderer.format_age(rec.updated_at)
-        return (
-            f"{marker} {rec.session_id}  {loc:<16} {self._session_preview(rec):<32} "
-            f"t={rec.stats.turns:<2} d={len(rec.delegations):<2} {rec.status:<6} {age}"
-        )
-
     def _pick_session(self, session: SessionRecord) -> CommandOutcome:
         sessions = self.store.list_sessions()
         if not sessions or self.selector is None:
@@ -641,7 +621,7 @@ class CommandRouter:
                 lines=self.renderer.sessions_table(sessions, session.session_id),
             )
         labels = tuple(
-            self._format_session_row(
+            self.renderer.session_row(
                 rec,
                 marker="*" if rec.session_id == session.session_id else " ",
             )
@@ -679,7 +659,7 @@ class CommandRouter:
         for other in self.store.list_sessions():
             if other.session_id == session.session_id:
                 continue
-            entries.append(("session", self._format_session_row(other, marker="◷"), other))
+            entries.append(("session", self.renderer.session_row(other, marker="◷"), other))
         return entries
 
     def _open_nav_choice(
@@ -730,13 +710,7 @@ class CommandRouter:
 
     def _compact(self, _arg: str, session: SessionRecord) -> CommandOutcome:
         dropped = len(session.messages)
-        compacted = session.model_copy(
-            update={
-                "messages": [],
-                "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            }
-        )
-        self.store.save(compacted)
+        compacted = self._save_update(session, {"messages": []})
         return CommandOutcome(
             session=compacted,
             lines=(
@@ -746,16 +720,15 @@ class CommandRouter:
         )
 
     def _clear(self, _arg: str, session: SessionRecord) -> CommandOutcome:
-        cleared = session.model_copy(
-            update={
+        cleared = self._save_update(
+            session,
+            {
                 "exchanges": [],
                 "messages": [],
                 "delegations": [],
                 "stats": SessionStats(context_window=session.stats.context_window),
-                "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            }
+            },
         )
-        self.store.save(cleared)
         return CommandOutcome(session=cleared, lines=(f"cleared session {cleared.session_id}",))
 
     def _exit(self, _arg: str, session: SessionRecord) -> CommandOutcome:

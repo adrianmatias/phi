@@ -213,11 +213,7 @@ class SessionRecord(BaseModel):
 
     def location_label(self) -> str:
         """Compact `dir (branch)` label from stored pwd and branch metadata."""
-        if not self.pwd:
-            return f"({self.branch})" if self.branch else ""
-        path = Path(self.pwd)
-        name = "~" if path == Path.home() else (path.name or self.pwd)
-        return f"{name} ({self.branch})" if self.branch else name
+        return WorkspaceProbe.format_label(self.pwd, self.branch)
 
     def matches_query(self, needle: str) -> bool:
         """Case-insensitive search across title, pwd, branch, backend, and referenced files."""
@@ -280,13 +276,22 @@ class WorkspaceProbe:
         cwd = (root or Path.cwd()).resolve()
         return str(cwd), cls.git_branch(cwd)
 
+    @staticmethod
+    def format_label(pwd: str, branch: str) -> str:
+        """Format compact `dir (branch)` or `dir` label from explicit pwd and branch strings."""
+        if not pwd:
+            return f"({branch})" if branch else ""
+        path = Path(pwd)
+        home = Path.home()
+        is_home = path == home or path == home.resolve()
+        name = "~" if is_home else (path.name or pwd)
+        return f"{name} ({branch})" if branch else name
+
     @classmethod
     def label(cls, root: Path | None = None) -> str:
         """Format compact `dir (branch)` or `dir` label for live display."""
-        cwd = (root or Path.cwd()).resolve()
-        name = "~" if cwd == Path.home().resolve() else (cwd.name or str(cwd))
-        branch = cls.git_branch(cwd)
-        return f"{name} ({branch})" if branch else name
+        pwd, branch = cls.snapshot(root)
+        return cls.format_label(pwd, branch)
 
     @staticmethod
     def _clean_line(text: str) -> str:

@@ -18,7 +18,6 @@ belief phi pays for.
 | id | conjecture | evidence |
 |---|---|---|
 | c4 | **an invariant static workspace-anchor prefix (`WorkspaceContext`) plus strictly append-only `SessionRecord.messages` pushes steady-state DeepSeek KV-cache hit rates from ~43–85% into the 95–99% range across turns, follow-up prompts, resumes, and delegations** | live DeepSeek V4 Flash sessions recorded `98%` overall cache hit (`log/ext.md:319`, 6.6M tok) and `97%` cache hit by turn 3 (`log/ext.md:333`) (2026-12-09) |
-|---|---|---|
 
 ## destroyed
 

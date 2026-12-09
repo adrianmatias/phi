@@ -173,7 +173,7 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `TuiConfig` | value |  | Effort | Startup options for one interactive phi TUI session. |
 | `TuiStreams` | value |  |  | Explicit text I/O streams bound to one TuiApp instance. |
 | `TuiApp` | component |  |  | Near-native interactive TUI over stdin/stdout with pinned FlightPanel and persistence. |
-| `CommandSpec` | value |  |  | One slash command's name, usage syntax, and summary shown in `/help`. |
+| `CommandSpec` | value |  |  | One slash command's name, usage syntax, summary, and aliases shown in `/help`. |
 | `SelectionHooks` | value |  |  | Interactive terminal callbacks used by `/select`, `/model`, `/effort`, and `/delegations`. |
 | `CommandOutcome` | value |  | SessionRecord, TraceZoom | Result of executing one slash command: updated session, lines, delegation tasks, exit flag. |
 | `CommandRouter` | component |  |  | Parses, completes, and executes `/` commands against BackendRegistry and SessionStore. |

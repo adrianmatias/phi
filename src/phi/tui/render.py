@@ -506,6 +506,19 @@ class TuiRenderer:
             )
         return tuple(lines)
 
+    def session_row(self, item: SessionRecord, *, marker: str = " ") -> str:
+        """Format one saved session line shared across `/session`, `/nav`, and session tables."""
+        loc = item.location_label() or "-"
+        fallback = item.exchanges[-1].prompt.splitlines()[0] if item.exchanges else "(empty)"
+        title = self.fit(item.title or fallback, 34)
+        age = self.format_age(item.updated_at)
+        tok = self.format_tokens(item.stats.total_tokens)
+        return (
+            f"{marker} {item.session_id}  {loc:<18} {title:<34} "
+            f"t={item.stats.turns:<2} d={len(item.delegations):<2} "
+            f"{item.status:<6} {age:<4} tok={tok}"
+        )
+
     def sessions_table(
         self,
         sessions: list[SessionRecord],
@@ -514,19 +527,10 @@ class TuiRenderer:
         """Render saved sessions with workspace/branch, title, age, turns, status, and tokens."""
         if not sessions:
             return ("(no saved sessions)",)
-        rows: list[str] = []
-        for item in sessions:
-            marker = "*" if item.session_id == active_id else " "
-            loc = item.location_label() or "-"
-            title = self.fit(item.title or "(untitled)", 34)
-            age = self.format_age(item.updated_at)
-            tok = self.format_tokens(item.stats.total_tokens)
-            rows.append(
-                f"{marker} {item.session_id}  {loc:<18} {title:<34} "
-                f"t={item.stats.turns:<2} d={len(item.delegations):<2} "
-                f"{item.status:<6} {age:<4} tok={tok}"
-            )
-        return tuple(rows)
+        return tuple(
+            self.session_row(item, marker="*" if item.session_id == active_id else " ")
+            for item in sessions
+        )
 
     def auth_table(self, statuses: list[AuthStatus]) -> tuple[str, ...]:
         """Render exhaustive secret-free auth status lines with `<unset>` placeholders."""

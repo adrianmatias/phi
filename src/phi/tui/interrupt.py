@@ -1,7 +1,6 @@
 """Live TTY hotkey watcher driving multi-level pause, child cancel, stop, and emergency kill."""
 
 import contextlib
-import io
 import os
 import select
 import threading
@@ -35,13 +34,6 @@ class InterruptWatcher:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._last_ctrl_c = 0.0
-
-    def _tty_fd(self) -> int | None:
-        try:
-            fd = self._in.fileno()
-        except (AttributeError, OSError, io.UnsupportedOperation):
-            return None
-        return fd if os.isatty(fd) else None
 
     def _toggle_pause(self) -> str:
         lvl = self.controller.level
@@ -137,7 +129,7 @@ class InterruptWatcher:
 
     def start(self) -> None:
         """Begin watching TTY hotkeys in a daemon thread when in_stream is a real TTY."""
-        fd = self._tty_fd()
+        fd = KeyReader.tty_fd(self._in)
         if fd is None:
             return
         self._stop.clear()

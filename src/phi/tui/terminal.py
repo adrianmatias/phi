@@ -160,7 +160,7 @@ class KeyReader:
         self._saved: list[int | list[bytes | int]] | None = None
 
     def __enter__(self) -> KeyReader:
-        self._fd = self._try_fileno()
+        self._fd = self.tty_fd(self.in_stream)
         if self._fd is not None:
             try:
                 old = termios.tcgetattr(self._fd)
@@ -189,9 +189,11 @@ class KeyReader:
         self._fd = None
         self._saved = None
 
-    def _try_fileno(self) -> int | None:
+    @staticmethod
+    def tty_fd(stream: TextIO) -> int | None:
+        """Return the underlying OS file descriptor when stream is an interactive TTY."""
         try:
-            fd = self.in_stream.fileno()
+            fd = stream.fileno()
         except (AttributeError, OSError, io.UnsupportedOperation):
             return None
         return fd if os.isatty(fd) else None

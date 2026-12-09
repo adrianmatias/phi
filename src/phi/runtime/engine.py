@@ -5,7 +5,7 @@ import re
 import secrets
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import JsonValue, TypeAdapter
 
@@ -141,6 +141,16 @@ class _RunState:
     turn_limit: int
     repl_failures: int = 0
 
+    def event(self, kind: EventKind, turn: int) -> StepEvent:
+        return StepEvent(
+            kind,
+            self.depth,
+            turn,
+            self.invocation.task,
+            run_id=self.run_id,
+            model=self.model_spec,
+        )
+
 
 class Runtime:
     """Executes an Invocation inside an isolated SubprocessRepl with composable Hooks."""
@@ -207,22 +217,27 @@ class Runtime:
             result = self.run(child)
         return JSON_VALUE.validate_python(result)
 
+    @staticmethod
+    def _run_parallel[T](
+        tasks: list[str] | tuple[str, ...],
+        runner: Callable[[str], T],
+        max_workers: int,
+    ) -> list[T]:
+        def _call(ctx: contextvars.Context, item: str) -> T:
+            return ctx.run(runner, item)
+
+        workers = min(max(1, max_workers), len(tasks))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(_call, contextvars.copy_context(), item) for item in tasks]
+            return [fut.result() for fut in futures]
+
     def _run_child(self, request: CallbackRequest, parent: Invocation, depth: int) -> JsonValue:
         if request.tasks:
-            workers = min(max(1, request.max_workers), len(request.tasks))
-            with ThreadPoolExecutor(max_workers=workers) as pool:
-                futures = [
-                    pool.submit(
-                        contextvars.copy_context().run,
-                        self._run_one_child,
-                        sub_task,
-                        request,
-                        parent,
-                        depth,
-                    )
-                    for sub_task in request.tasks
-                ]
-                return [fut.result() for fut in futures]
+            return self._run_parallel(
+                request.tasks,
+                lambda sub: self._run_one_child(sub, request, parent, depth),
+                request.max_workers,
+            )
         return self._run_one_child(request.task, request, parent, depth)
 
     def _finalize(
@@ -232,17 +247,12 @@ class Runtime:
         response: EvalResponse,
         obs: str,
     ) -> tuple[bool, object]:
-        event = StepEvent(
-            EventKind.INVOKE_EXIT,
-            state.depth,
-            turn_index,
-            state.invocation.task,
+        event = replace(
+            state.event(EventKind.INVOKE_EXIT, turn_index),
             usage=Usage(),
             output=obs,
             stdout=response.stdout,
             result=response.value,
-            run_id=state.run_id,
-            model=state.model_spec,
         )
         feedback = self._dispatch_hooks(state.hooks, event)
         if not feedback:
@@ -290,18 +300,7 @@ class Runtime:
             )
 
     def _step(self, state: _RunState, turn_index: int) -> tuple[bool, object]:
-        task = state.invocation.task
-        self._dispatch_hooks(
-            state.hooks,
-            StepEvent(
-                EventKind.MODEL_ENTER,
-                state.depth,
-                turn_index,
-                task,
-                run_id=state.run_id,
-                model=state.model_spec,
-            ),
-        )
+        self._dispatch_hooks(state.hooks, state.event(EventKind.MODEL_ENTER, turn_index))
         completion = state.backend.complete(
             tuple(state.messages),
             model=state.model,
@@ -309,28 +308,12 @@ class Runtime:
         )
         self._dispatch_hooks(
             state.hooks,
-            StepEvent(
-                EventKind.MODEL_EXIT,
-                state.depth,
-                turn_index,
-                task,
-                usage=completion.usage,
-                run_id=state.run_id,
-                model=state.model_spec,
-            ),
+            replace(state.event(EventKind.MODEL_EXIT, turn_index), usage=completion.usage),
         )
         source = CodeExtractor.extract(completion.text)
         self._dispatch_hooks(
             state.hooks,
-            StepEvent(
-                EventKind.EXEC_ENTER,
-                state.depth,
-                turn_index,
-                task,
-                code=source,
-                run_id=state.run_id,
-                model=state.model_spec,
-            ),
+            replace(state.event(EventKind.EXEC_ENTER, turn_index), code=source),
         )
         request = EvalRequest(
             code=source,
@@ -351,17 +334,12 @@ class Runtime:
         obs = PromptBuilder.observation(response, turn_index, state.turn_limit)
         exec_feedback = self._dispatch_hooks(
             state.hooks,
-            StepEvent(
-                EventKind.EXEC_EXIT,
-                state.depth,
-                turn_index,
-                task,
+            replace(
+                state.event(EventKind.EXEC_EXIT, turn_index),
                 code=source,
                 output=obs,
                 stdout=response.stdout,
                 error=response.error or response.stderr,
-                run_id=state.run_id,
-                model=state.model_spec,
             ),
         )
         state.messages.append(Message(role=Role.ASSISTANT, content=completion.text))
@@ -400,7 +378,7 @@ class Runtime:
         frame = Scope.current()
         all_hooks = (*frame.hooks, *hooks)
         backend, model = self._resolve_backend(invocation, frame)
-        model_spec = f"{backend.provider}:{model or 'default'}"
+        model_spec = BackendRegistry.canonical_spec(backend, model)
         run_id = secrets.token_hex(3)
         merged_inputs = {**frame.binding_map(), **invocation.inputs}
         self._dispatch_hooks(
@@ -460,16 +438,13 @@ class Runtime:
         if not tasks:
             return []
         frame = Scope.current()
-        workers = min(max(1, max_workers), len(tasks))
 
         def run_one(sub_task: str) -> object:
             inv = Invocation(task=sub_task, inputs=inputs or {}, model=model)
             with Scope.merged(ScopeFrame(), depth=frame.depth + 1):
                 return self.run(inv)
 
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(contextvars.copy_context().run, run_one, item) for item in tasks]
-            return [fut.result() for fut in futures]
+        return self._run_parallel(tasks, run_one, max_workers)
 
 
 def scope(

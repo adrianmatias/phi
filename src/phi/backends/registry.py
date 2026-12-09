@@ -205,6 +205,11 @@ class BackendRegistry:
         """Return the declarative list of quick-switch model presets."""
         return MODEL_CATALOG
 
+    @staticmethod
+    def canonical_spec(backend: Backend, model: str) -> str:
+        """Format the canonical `provider:model` string for a resolved Backend and model name."""
+        return f"{backend.provider}:{model or 'default'}"
+
     def models_for(self, provider: str) -> tuple[ModelInfo, ...]:
         """Return known catalog presets for one provider, falling back to its default model."""
         prefix = f"{provider}:"
@@ -212,7 +217,7 @@ class BackendRegistry:
         if matched:
             return matched
         target = self.backend(provider)
-        spec = f"{provider}:{target.default_model or 'default'}"
+        spec = self.canonical_spec(target, target.default_model)
         return (ModelInfo(spec, self.context_window(spec), f"{provider} default"),)
 
     @staticmethod

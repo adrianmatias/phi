@@ -1,5 +1,6 @@
 """Core wire models and internal values shared across backends, REPL, hooks, and runtime."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -52,6 +53,16 @@ class Usage(BaseModel):
     def total_tokens(self) -> int:
         """Combined input and output token count."""
         return self.input_tokens + self.output_tokens
+
+    @classmethod
+    def sum(cls, usages: Iterable[Usage]) -> Usage:
+        """Aggregate input, output, and cached token counts across an iterable of Usages."""
+        items = tuple(usages)
+        return cls(
+            input_tokens=sum(u.input_tokens for u in items),
+            output_tokens=sum(u.output_tokens for u in items),
+            cached_tokens=sum(u.cached_tokens for u in items),
+        )
 
 
 class Completion(BaseModel):
