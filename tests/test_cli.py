@@ -4,6 +4,7 @@ import io
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +15,7 @@ from phi.cli.main import main
 from phi.cli.worker import main as worker_main
 from phi.core.models import Completion, Effort, Message
 from phi.repl.protocol import FrameKind, WireFrame
+from phi.tui.session import SessionStore
 
 
 class _EchoCodeBackend(Backend):
@@ -86,3 +88,26 @@ def test_cli_worker_main_and_module_entrypoint(monkeypatch: pytest.MonkeyPatch) 
     )
     assert proc.returncode == 0
     assert "backends" in proc.stdout and "run" in proc.stdout
+    assert "--last" in proc.stdout
+
+
+def test_cli_plain_phi_accepts_tui_flags(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Plain `phi --backend ...` and `phi -l` launch and resume the TUI without `tui` subcommand."""
+    registry = BackendRegistry()
+    registry.register(_EchoCodeBackend())
+    store = SessionStore(tmp_path / "sessions")
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO("multiply\n/exit\n"))
+    assert main(["--backend", "fake:v1", "--effort", "high"], registry, store) == 0
+    first_out = capsys.readouterr().out
+    assert "42" in first_out
+    assert "effort: high" in first_out
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO("/exit\n"))
+    assert main(["-l"], registry, store) == 0
+    resumed_out = capsys.readouterr().out
+    assert "multiply" in resumed_out

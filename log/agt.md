@@ -404,3 +404,35 @@ Diagnosed all five root causes from the two hung terminal traces in `log/ext.md:
   `log/ext.md:319`, `97%` by turn 3 at `log/ext.md:333`), recorded the two boundary lessons in
   `wiki/learnings.md`, added regression tests (200 KiB fd-2 write, live PTY ANSI focus/scroll drain,
   DSML recovery), and verified `uv run python -m ci gates` **13/13 green** (43/43 tests passing).
+
+
+## commit push, consolidation sweep, plain `phi` TUI ergonomics, and README guide (compress)
+
+Completed the 2026-12-09 prompt in `log/mat.md:105-110`:
+
+- **Baseline commit & push (`54fe1b0`):** committed the full verified baseline and pushed to
+  `origin/main` with `.githooks/pre-push` passing 13/13 gates.
+- **Zero-behaviour-change consolidation (`fa21b35`, `src/phi/` 6,879 → 6,838 LOC, `-41` LOC;
+  `wiki/conjectures.md` `-1` stray row):**
+  - `phi.core.models.Usage.sum()` and `phi.backends.registry.BackendRegistry.canonical_spec()`
+    replaced repeated token summation and `provider:model` string formatting across `runtime` and
+    `tui`.
+  - `phi.runtime.engine`: extracted `_RunState.event()` and `Runtime._run_parallel()` (capturing
+    `contextvars.copy_context()` on the parent thread) to eliminate duplicate `StepEvent`
+    boilerplate and `ThreadPoolExecutor` fan-out code.
+  - `phi.tui.commands` / `render` / `session` / `terminal` / `interrupt`: single-sourced command
+    aliases on `CommandSpec.aliases` → `COMMAND_ALIASES`, collapsed 6 copy/timestamp/save blocks
+    into `_save_update()`, unified `_select` with `_switch_model`, and gave `location_label`,
+    `tty_fd`, and `session_row` one home each.
+- **Plain `phi` TUI ergonomics & user guides (`phi.cli.main`, `phi.tui.render`, `README.md`):**
+  - Added top-level TUI flags to plain `phi` (`phi -l`, `phi --session ...`, `phi --backend ...`,
+    `phi --effort ...`) with `argparse.SUPPRESS` so subcommands stay unaffected (`+33` LOC in
+    `cli/main.py`, new `test_cli_plain_phi_accepts_tui_flags`).
+  - Added `/trace`, `/zoom`, and `Ctrl+O zoom` to the compact TUI launch banner.
+  - Rewrote `README.md` (72 → 161 LOC) as the single plain-`phi` user guide covering global
+    install, auth, pinned `FlightPanel`, full slash-command and hotkey reference tables, KV-cache
+    anchors, non-interactive CLI, Python SDK, and gates.
+- **Deltas & proof:** `src/phi/` 6,879 → 6,871 LOC (`-8` net, 89 public classes, 6 free funcs);
+  `tests/` 2,164 → 2,189 LOC (44/44 passing); `README.md` 72 → 161 LOC; `AGENTS.md` 92,
+  `skills/` 550, `wiki/learnings.md` 109 (unchanged). `uv run python -m ci gates` **13/13 green**,
+  pushed cleanly to `origin/main`.

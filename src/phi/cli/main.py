@@ -69,41 +69,74 @@ def _add_auth_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -
     )
 
 
-def _add_shared_runtime_flags(parser: argparse.ArgumentParser) -> None:
+def _add_shared_runtime_flags(
+    parser: argparse.ArgumentParser,
+    *,
+    suppress: bool = False,
+) -> None:
     parser.add_argument(
         "--backend",
-        default="",
+        default=argparse.SUPPRESS if suppress else "",
         help="Backend spec `provider[:model]` (defaults to PHI_BACKEND or first ready provider).",
     )
     parser.add_argument(
         "--effort",
         choices=EFFORT_CHOICES,
-        default=str(Effort.MEDIUM),
+        default=argparse.SUPPRESS if suppress else str(Effort.MEDIUM),
         help="Reasoning effort level forwarded to supporting backends.",
     )
-    parser.add_argument("--max-turns", type=int, default=120, help="Max REPL turns per invoke.")
-    parser.add_argument("--max-depth", type=int, default=5, help="Max recursion depth.")
-    parser.add_argument("--timeout", type=float, default=300.0, help="Per-turn REPL timeout (s).")
-
-
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="phi", description="Minimal near-native AI harness.")
-    sub = parser.add_subparsers(dest="command", required=False)
-
-    tui_cmd = sub.add_parser("tui", help="Launch the interactive TUI (default when no subcommand).")
-    _add_shared_runtime_flags(tui_cmd)
-    tui_cmd.add_argument(
-        "--session",
-        default="",
-        help="Resume a saved session by alias (`last`, `prev`, `-`, `#`) or ID/prefix.",
+    parser.add_argument(
+        "--max-turns",
+        type=int,
+        default=argparse.SUPPRESS if suppress else 120,
+        help="Max REPL turns per invoke.",
     )
-    tui_cmd.add_argument(
+    parser.add_argument(
+        "--max-depth",
+        type=int,
+        default=argparse.SUPPRESS if suppress else 5,
+        help="Max recursion depth.",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=argparse.SUPPRESS if suppress else 300.0,
+        help="Per-turn REPL timeout (s).",
+    )
+
+
+def _add_tui_session_flags(
+    parser: argparse.ArgumentParser,
+    *,
+    suppress: bool = False,
+) -> None:
+    parser.add_argument(
+        "--session",
+        default=argparse.SUPPRESS if suppress else "",
+        help="Resume a saved session by alias (`last`, `prev`, `-`, `#`) or ID/prefix/query.",
+    )
+    parser.add_argument(
         "-l",
         "--last",
         action="store_true",
         dest="resume_last",
-        help="Shortcut for `--session last` to resume the latest saved session.",
+        default=argparse.SUPPRESS if suppress else False,
+        help="Resume the most recent saved session (`--session last`).",
     )
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="phi",
+        description="Minimal near-native AI harness. Plain `phi` launches the interactive TUI.",
+    )
+    _add_shared_runtime_flags(parser, suppress=True)
+    _add_tui_session_flags(parser, suppress=True)
+    sub = parser.add_subparsers(dest="command", required=False)
+
+    tui_cmd = sub.add_parser("tui", help="Launch the interactive TUI (default when no subcommand).")
+    _add_shared_runtime_flags(tui_cmd)
+    _add_tui_session_flags(tui_cmd)
 
     backends_cmd = sub.add_parser("backends", help="List registered HTTP and CLI backends.")
     backends_cmd.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON.")

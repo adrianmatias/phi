@@ -4,34 +4,36 @@ What is true today; rewritten every round.
 
 ## state
 
-- 2026-12-09 (round 15, phase: compressed): diagnosed and fixed all five root causes behind the
-  two hung sessions in `log/ext.md:194-338`, and promoted conjecture `c4` after live proof of 97–98%
-  DeepSeek KV-cache hit rates:
-  - **Eliminated 64 KiB `stderr=PIPE` REPL deadlock (`phi.repl.subprocess`):** switched worker OS
-    fd 2 from an unread `subprocess.PIPE` to `subprocess.DEVNULL` (Python `sys.stderr` remains
-    captured in-process), stopping noisy child subprocesses from blocking forever on `write(2)`.
-  - **Eliminated phantom pauses from terminal escape sequences (`phi.tui.interrupt`):**
-    `InterruptWatcher` now drains multi-byte ANSI focus/scroll/arrow sequences (`\x1b[I`, `\x1b[O`,
-    `\x1b[A`, `\x1b[<64;...`) instead of treating their leading `0x1b` as bare-Esc pause, and
-    ignores pause requests once `STOP_TURN` or `EMERGENCY_KILL` is active.
-  - **Child visibility & bounds (`phi.tui.activity`, `phi.runtime.engine`):**
-    - Streamed concise indented delegated child turns (`d{depth}·t{turn}`) and `thinking d1·tN`
-      live at `NORMAL` zoom so multi-turn delegations never appear hung.
-    - Capped child invocations at `CHILD_MAX_TURNS = 40` (instead of inheriting 120 turns).
-  - **DSML markup interception & `SYSTEM_PROMPT` clarity (`phi.runtime.engine`):**
-    - Intercepted DeepSeek V4 `<｜DSML｜...>` markup cleanly before REPL execution with explicit
-      Python-only steering, and documented `model='provider:model'` (or `''` to inherit).
-  - **Bottom flight-panel wrap guard (`phi.tui.panel`):** clipped bar width to `cols - 1` so VT100
-    right-margin auto-wrap never duplicates row `H`.
-  - **Conjecture `c4` promoted (`wiki/conjectures.md`):** live DeepSeek runs hit **98% overall**
-    (`log/ext.md:319`) and **97% by turn 3** (`log/ext.md:333`).
-  - **Learnings (`wiki/learnings.md`):** recorded unread `stderr=PIPE` deadlock and raw `0x1b`
-    escape-drain failure classes.
-- Proved: 43/43 behaviour tests passing (including 200 KiB child fd-2 write regression, live PTY
-  focus/scroll/arrow drain test, and DSML recovery), `uv run python -m ci gates` 13/13 green.
+- 2026-12-09 (round 16, phase: compressed): committed and pushed verified baseline (`54fe1b0`),
+  executed a zero-behaviour-change consolidation sweep (`fa21b35`), improved plain-`phi` TUI
+  ergonomics, and rewrote `README.md` around daily plain `phi` usage:
+  - **Consolidation (`fa21b35`, `-42` net lines):**
+    - Added `Usage.sum()` (`phi.core.models`) and `BackendRegistry.canonical_spec()`
+      (`phi.backends.registry`), removing repeated aggregation and `provider:model` formatting in
+      `runtime.engine`, `tui.app`, `tui.commands`, and `backends.registry`.
+    - Unified `_RunState.event()` and `Runtime._run_parallel()` (`phi.runtime.engine`) across
+      REPL child swarm callbacks and `Runtime.run_swarm()`.
+    - Single-sourced slash command aliases in `CommandSpec.aliases` / `COMMAND_ALIASES`,
+      consolidated 6 session update/save paths into `CommandRouter._save_update()`, and unified
+      `_select` / `_switch_model` (`phi.tui.commands`).
+    - Consolidated `WorkspaceProbe.format_label()` (`phi.tui.session`), `KeyReader.tty_fd()`
+      (`phi.tui.terminal` + `interrupt`), and `TuiRenderer.session_row()` (`phi.tui.render` +
+      `commands`), and cleaned a stray table separator in `wiki/conjectures.md`.
+  - **Plain `phi` ergonomics & user guides (`phi.cli.main`, `phi.tui.render`, `README.md`):**
+    - Top-level `phi` now directly accepts TUI flags (`phi -l`, `phi --last`, `phi --session ...`,
+      `phi --backend ...`, `phi --effort ...`, `--max-turns`, `--max-depth`, `--timeout`) without
+      requiring the `tui` subcommand (`phi tui ...` remains backwards-compatible).
+    - Updated the compact TUI launch banner (`TuiRenderer.banner`) to include `/trace`, `/zoom`,
+      and `Ctrl+O zoom`.
+    - Rewrote `README.md` as a concise, complete user guide centered on plain `phi` TUI usage
+      (install on `PATH`, auth, pinned `FlightPanel`, full slash-command and hotkey reference
+      tables, KV-cache & session persistence, non-interactive CLI, Python SDK, and CI gates).
+- Proved: 44/44 behaviour tests passing, `uv run python -m ci gates` 13/13 green, pushed to
+  `origin/main` through `.githooks/pre-push`.
 - Open conjectures in `wiki/conjectures.md`: `c1`, `c2`, `c3` (`c4` promoted).
 
 ## next
 
-1. Re-run the multi-repo `ini` / `sys` tasks in `phi tui` to verify zero hangs on window focus
-   switches, noisy subprocesses, and multi-turn delegations.
+1. Run daily tasks via plain `phi` / `phi -l` across active repos to stress-test `c1` (isolated REPL
+   stability/latency) and `c2` (CLI plan-bridge ergonomics) and collect real evidence to promote or
+   refute them.
