@@ -1,82 +1,134 @@
 # phi
 
-Minimal, near-native, malleable AI harness in Python 3.14 + Pydantic.
+> *The `phi` that can be fully stated in a README is not the full `phi`.*
 
-One recursive primitive — `invoke` — over a subprocess-isolated Python REPL, dynamic `scope`,
-composable typed-effect `Hook`s, and a unified `Backend` protocol spanning direct HTTP APIs and
-sanctioned subscription-backed CLIs (`agy`, `gemini`, `claude`, `codex`).
+A near-native Python harness built around one recursive primitive — `invoke` — with `pydantic` as
+its only runtime dependency. Built with and works naturally alongside
+[ini](https://github.com/adrianmatias/ini).
 
-## quickstart
+*The thesis, the TUI section and the lineage below were written by `phi` running in `phi`'s own
+repository — the nearest witness a system can offer about itself: the account it gives is always
+shorter than the account.*
 
-Install once so plain `phi` is available on `PATH` from any repository:
+---
 
-```bash
-uv sync
-uv tool install --editable .   # puts `phi` on PATH globally
-```
-
-Configure at least one provider (open-weight models lead by default):
+## start in 10 seconds
 
 ```bash
-phi auth                       # show all providers, active sources, and <unset> slots
-phi auth set deepseek          # stores key in ~/.config/phi/credentials.json (0600)
-phi auth set openrouter        # or pipe: pass show openrouter/api | phi auth set openrouter --stdin
-phi auth login agy-cli         # run official vendor CLI login (also: claude-cli, codex-cli, gemini-cli)
+uv tool install git+https://github.com/adrianmatias/phi   # installs `phi` globally (uv fetches Python 3.14 automatically)
+phi                                                        # launches the TUI right away
 ```
 
-Launch the interactive TUI from any directory with plain `phi`:
+Want to try it without installing?
 
 ```bash
-phi                            # start a fresh TUI session (open models first)
-phi -l                         # resume the most recent saved session with tail preview
-phi --session prev             # resume by alias (`last`, `prev`, `-`, `#`), ID, dir, branch, or title
-phi --backend deepseek:deepseek-flash --effort high
+uvx --from git+https://github.com/adrianmatias/phi phi
 ```
 
-> Environment variables (`DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
-> `OPENAI_API_KEY`) override `~/.config/phi/credentials.json`. Set `PHI_BACKEND=provider[:model]`
-> to pin your default startup model.
+`phi` auto-detects any existing API key (`DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
+`OPENAI_API_KEY`), installed official CLI (`agy`, `gemini`, `claude`, `codex`), or local
+Ollama/vLLM server — open-weight models first. To store a key once (0600,
+`~/.config/phi/credentials.json`):
 
-## interactive TUI guide (`phi`)
-
-### pinned flight panel
-
-On a TTY, `phi` pins a live single-line status bar to the bottom row (via VT100 scroll margins,
-automatically resizing with your terminal):
-
-```text
- ⠋ ◈ thinking t2 1.8s [normal] │ phi (main) │ deepseek:deepseek-flash │ medium │ tok 14.2k │ ctx 1.4% [----------] │ cache 98% │ #a3f1
+```bash
+phi auth set deepseek          # or: phi auth set openrouter / phi auth login agy-cli
 ```
 
-It shows live activity and zoom level, current `dir (branch)`, active `provider:model`, reasoning
-effort, cumulative tokens, context-window fill, KV-cache hit rate, delegated run count, and short
-session ID.
+<details>
+<summary>Don't have <code>uv</code> yet, or hacking on a local clone?</summary>
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh            # install uv once
+git clone https://github.com/adrianmatias/phi && cd phi
+uv tool install -e .                                       # editable global `phi`
+```
+
+</details>
+
+---
+
+## the code thesis
+
+Most agent harnesses grow into frameworks: JSON tool-calling schemas, graph DSLs, plugin registries,
+and opaque memory layers. Standing directly on the minimalist turn opened by
+[JAZ](https://jaz-lang.ai/) and [Freehand](https://github.com/microsoft/FreeHand), `phi` bets on
+**one recursive primitive (`invoke`) driving an isolated Python REPL** — and takes minimization one
+step further into **sovereign decoupling**.
+
+- **Code is the action space.** The model writes plain Python inside a subprocess worker
+  (`code.InteractiveInterpreter` on private `O_CLOEXEC` JSON-line pipes — zero `eval`/`exec` in the
+  host process) and finishes with `done(value)`.
+- **Recursion replaces orchestration.** `delegate(...)` and parallel `swarm(...)` are just recursive
+  `invoke` calls inside the same REPL, inheriting dynamic `scope` bindings and hooks.
+- **Constraints compose algebraically.** Depth limits, shared budgets, typed return validation,
+  tracing, and multi-level interrupts are plain `Hook`s combined with `|`.
+- **One backend protocol, open models first.** Direct HTTP APIs (`deepseek`, `openrouter`, `local`,
+  `gemini-api`, `openai`) and official subscription CLIs (`agy-cli`, `gemini-cli`, `claude-cli`,
+  `codex-cli`) swap through a single `complete()` interface.
+
+```python
+from phi import BudgetPool, RecursionLimit, ReturnType, TraceHook, delegate, invoke, scope, swarm
+from phi.backends import BackendRegistry
+
+backend, model = BackendRegistry().resolve("deepseek:deepseek-flash")
+guards = RecursionLimit(3) | BudgetPool(max_turns=12) | TraceHook()
+
+with scope(backend=backend, model=model, hooks=(guards,)):
+    answer = invoke("Compute 10! in Python and call done().", hooks=(ReturnType(int),))
+    parts = swarm(["Audit module A", "Audit module B"], max_workers=2)
+    summary = delegate("Synthesize findings", inputs={"parts": parts})
+```
+
+---
+
+## the TUI (`phi`)
+
+Open plain `phi` in any directory to use the loop interactively — or `phi -l` to pick up your last
+session with a tail preview.
+
+![phi interactive TUI walkthrough](assets/phi-tui-demo.gif)
+
+### live execution, delegation, and Markdown
+
+Root turns and delegated children stream into a live indented tree you can zoom mid-run with
+`Ctrl+O` (`compact` → `normal` → `verbose`) or inspect afterward with `/trace` and `/delegations`.
+The bottom row stays pinned via VT100 scroll margins (`DECSTBM`), resizing with your terminal and
+showing live activity, `dir (branch)`, `provider:model`, effort, tokens, context-window fill,
+KV-cache hit rate, and session ID.
+
+![phi live trace, delegation, Markdown rendering, and pinned flight panel](assets/phi-tui-live.png)
+
+### open-first model switching & `@` file completion
+
+Type `/` for live prefix-matching commands, `/select` to walk provider → model → effort with arrow
+keys (open-weight models first, plus custom slugs), and `@folder/file` anywhere in a prompt to
+complete workspace paths and attach them to the turn.
+
+![phi open-first /select model picker and live @folder/file completion](assets/phi-tui-picker.png)
 
 ### slash commands
-
-Type `/` for live prefix-matching suggestions and press `Tab` to complete or cycle.
 
 | command | aliases | what it does |
 |---|---|---|
 | `/select` | `/pick` | Interactive picker for provider (open-first), model (or custom slug), and effort |
 | `/model [provider[:model]]` | `/models` | Pick or switch active model immediately |
 | `/effort [low\|medium\|high\|max]` | `/reasoning` | Pick or change reasoning effort |
-| `/nav [sessions\|delegations]` | `/agents`, `/browse` | Jump across the active session, delegated child runs, and saved sessions |
-| `/session [last\|prev\|new\|query]` | `/sessions` | Pick, search (by title, dir, branch, file, or ID), resume, or start a fresh session |
+| `/nav [sessions\|delegations]` | `/agents`, `/browse` | Jump across active session, delegated child runs, and saved sessions |
+| `/session [last\|prev\|new\|query]` | `/sessions` | Pick, search (title, dir, branch, file, or ID), resume, or start fresh |
 | `/title [text]` | — | Show or pin a descriptive session title (auto-derived otherwise) |
 | `/tail [N]` | — | Show the last `N` exchanges of the current session (default `3`) |
-| `/trace [turn#]` | `/inspect`, `/obs` | Zoomable hierarchical execution tree of root turns and delegations |
-| `/zoom [compact\|normal\|verbose]` | — | Set live execution detail (`0`/`1`/`2`); also toggled live with `Ctrl+O` |
-| `/delegate <task>` | — | Run one scoped child invocation and record it in the session |
+| `/trace [turn#]` | `/inspect`, `/obs` | Zoomable hierarchical trace of root turns and delegated children |
+| `/zoom [compact\|normal\|verbose]` | — | Set live observability level (`0`/`1`/`2`); also toggled live via `Ctrl+O` |
+| `/delegate <task>` | — | Delegate one scoped child task and record it in the session |
 | `/swarm <t1> ; <t2> [; ...]` | — | Run independent child tasks in parallel and record every child |
-| `/delegations [id\|#]` | `/tree`, `/children` | List or interactively inspect delegated and swarm child runs |
-| `/turns [N]` | — | Show or set max REPL turns per prompt (default `120`; prompts to continue at limit) |
+| `/delegations [id\|#]` | `/tree`, `/children` | List or interactively explore delegated and swarm child runs |
+| `/turns [N]` | — | Show or set max REPL turns per prompt (default `120`; prompts to continue) |
 | `/timeout [seconds]` | — | Show or set per-turn REPL timeout in seconds (default `300`) |
-| `/stats` | — | Show title, workspace, tokens, context fraction, cache hit (overall + last turn), and files |
+| `/stats` | — | Show title, workspace, tokens, context meter, cache hit (overall + last turn), files |
 | `/auth` | — | Show exhaustive provider auth status and `<unset>` slots |
-| `/compact` | — | Clear the raw KV-cache message prefix while keeping exchange summaries |
+| `/compact` | — | Clear raw KV-cache message prefix while keeping exchange summaries |
 | `/clear` | — | Reset exchanges, delegations, and stats in the current session |
-| `/help`, `/keys` | — | Print slash commands, editor shortcuts, and interrupt hotkeys |
+| `/help`, `/keys` | — | Print slash commands, editor shortcuts, and live hotkeys |
 | `/exit` | `/quit` | Save session and exit the TUI |
 
 ### editor shortcuts & live hotkeys
@@ -91,67 +143,65 @@ Type `/` for live prefix-matching suggestions and press `Tab` to complete or cyc
 | `Ctrl+W` / `Alt+Bksp` | prompt | Delete word left of cursor |
 | `Ctrl+Del` / `Alt+D` | prompt | Delete word right of cursor |
 | `Ctrl+U` / `Ctrl+K` | prompt | Clear line before / after cursor |
-| `Ctrl+C` / `Ctrl+D` | prompt | Cancel current input line / exit `phi` on an empty line |
+| `Ctrl+C` / `Ctrl+D` | prompt | Cancel current line / exit `phi` on an empty line |
 | `Ctrl+O` | running | Cycle live observability zoom (`compact` → `normal` → `verbose`) |
 | `Ctrl+P` or bare `Esc` | running | Pause or resume the active run cleanly (`r` / `Enter` also resumes) |
 | `Ctrl+X` | running | Cancel delegated / swarm children while keeping the root session alive |
 | `Ctrl+C` | running | Stop the current turn cleanly and preserve partial telemetry |
 | `Ctrl+C` ×2 or `Ctrl+\` | running | Emergency hard-kill all active REPL processes immediately |
 
-### prompt caching & session persistence
+---
 
-- **97–99% KV-cache hits:** `phi` loads byte-invariant static workspace anchors (`AGENTS.md`,
-  `objective.md`, `foundation.md`, `domain.md`, `code-standard.md`) into the system prefix and
-  preserves `SessionRecord.messages` strictly append-only across turns, follow-up prompts, resumes,
-  and child delegations. Use `/compact` to reset the prefix, or set `PHI_NO_ANCHOR_CACHE=1` to
-  disable anchor preloading.
-- **Sessions:** stored atomically under `${XDG_STATE_HOME:-~/.local/state}/phi/sessions/` (override
-  with `PHI_SESSIONS_DIR`), tagged with working directory, git branch, descriptive title, status,
-  referenced `@files`, and full turn/delegation traces.
+## lineage: minimization, malleable tools & sovereign decoupling
 
-## non-interactive CLI & auth
+`phi` stands on the shoulders of an explicit lineage — an arc of **minimization**, **malleable
+software**, and **sovereign decoupling**:
+
+- **[JAZ](https://jaz-lang.ai/)** (*"Harness as a Language: A Minimalist Agent Framework With
+  Maximal Expressivity"*) — showed that a full agent harness collapses into a single recursive
+  `invoke` primitive inside a Python REPL with first-class variables, inspectable execution history,
+  typed returns, and composable hooks. `phi`'s core loop (`invoke`, `scope`, `Hook`, `transcript`,
+  `done(value)`) comes directly from this insight.
+- **[Freehand](https://github.com/microsoft/FreeHand)** ([project page](https://microsoft.github.io/FreeHand/),
+  *"Freehand: The Bitter Lesson Comes to Agent Harnesses"*,
+  [arXiv:2612.02442](https://arxiv.org/abs/2612.02442)) — proved the bitter lesson for harnesses:
+  heavy system prompts, dozens of specialized tools, and hidden compaction turn from crutches into
+  cages as models improve. Give the model a lean execution surface, transparent state, and a live
+  meter (tokens, context, cache, elapsed time), and get out of its way.
+- **DHH & [Omarchy](https://omarchy.org/)** — the inspiration for **malleable AI tools**: software
+  curated and lean enough that you own it completely and reshape it in place with your agents,
+  instead of waiting on a vendor roadmap or fighting an opaque monolith.
+- **Sovereign decoupling & [ini](https://github.com/adrianmatias/ini)** — `phi` carries that arc
+  one step further by decoupling the loop from any single vendor, proprietary harness, or host
+  process:
+  - **Open models first, sanctioned plans swappable:** open-weight endpoints (`deepseek`,
+    `openrouter`, local Ollama/vLLM) lead by default, while official vendor CLIs (`agy`, `gemini`,
+    `claude`, `codex`) and direct APIs swap cleanly behind one `Backend` protocol.
+  - **Zero-config static anchor KV caching (`97–99%` hit rate):** built with and works naturally
+    alongside [ini](https://github.com/adrianmatias/ini) — in any `ini` workspace, `phi` preloads
+    byte-invariant anchors (`AGENTS.md`, `objective.md`, `foundation.md`, `domain.md`,
+    `code-standard.md`) once into the system prefix and preserves `SessionRecord.messages` strictly
+    append-only across turns, follow-ups, `phi -l` resumes, and delegations (`/compact` resets the
+    prefix; `PHI_NO_ANCHOR_CACHE=1` opts out).
+  - **Persistent workspace-aware sessions & deterministic gates:** sessions save atomically under
+    `${XDG_STATE_HOME:-~/.local/state}/phi/sessions/` (`PHI_SESSIONS_DIR` to override) with working
+    directory, git branch, descriptive title, status, `@files`, and full execution traces; `phi`
+    itself is guarded by `ini`'s 13 deterministic gates, including AST-rendered
+    [domain.md](domain.md) ontology and `--prove` mutation witnesses.
+
+---
+
+## CLI flags & development
 
 ```bash
+phi -l                                       # resume latest saved session
+phi --session prev                           # resume by alias (`last`, `prev`, `-`, `#`), ID, dir, branch, or title
+phi --backend deepseek:deepseek-flash --effort high
 phi backends                                 # list HTTP and CLI backends in open-first order (--json)
-phi auth status --json                       # machine-readable auth status (never prints secrets)
-phi auth rotate deepseek                     # rotate a stored key (refuses an identical secret)
-phi auth remove openai                       # delete a stored key
-phi run "Compute the 12th Fibonacci number" --backend deepseek:deepseek-flash --json
+phi auth                                     # show all auth options, active sources, and <unset> slots
+phi auth rotate deepseek                     # rotate stored key (also supports --stdin piping)
+phi run "Compute the 12th Fibonacci number" --json
 ```
-
-## Python SDK
-
-```python
-from phi import BudgetPool, RecursionLimit, ReturnType, TraceHook, delegate, invoke, scope, swarm
-from phi.backends import BackendRegistry
-
-backend, model = BackendRegistry().resolve("deepseek:deepseek-flash")
-guards = RecursionLimit(3) | BudgetPool(max_turns=12) | TraceHook()
-with scope(backend=backend, model=model, hooks=(guards,)):
-    answer = invoke(
-        "Compute the factorial of 10 in Python and pass it to done().",
-        hooks=(ReturnType(int),),
-    )
-    parts = swarm(["Summarize file A", "Summarize file B"], max_workers=2)
-    review = delegate("Synthesize the summaries", inputs={"parts": parts})
-```
-
-## principles
-
-- **Composition over frameworks:** orthogonal primitives (`invoke`, `scope`, `Hook` with `|`,
-  `Backend`, `delegate`, `swarm`) compose without graph DSLs or plugin trees.
-- **Fractal recursion:** `delegate` and parallel `swarm` are first-class REPL builtins built on
-  recursive `invoke(...)`, with inspectable child sessions (`/delegations`, `/trace`).
-- **Open models first (`open > performant`):** open-weight models (`deepseek-flash`,
-  `deepseek-v4-pro`, OpenRouter open models, local Ollama/vLLM) lead the default catalog;
-  proprietary APIs and official CLIs swap in cleanly via the same protocol.
-- **Clean process isolation:** LLM-generated Python runs in a child worker
-  (`code.InteractiveInterpreter`) over typed Pydantic JSON lines — zero `eval`/`exec` in the host
-  process, killable on timeout or interrupt.
-- **State transparency:** inputs, scoped bindings, turn `transcript`, and delegated child runs are
-  first-class and inspectable.
-
-## development & quality gates
 
 ```bash
 uv run python -m ci gates          # all 13 deterministic gates

@@ -17,11 +17,13 @@ from phi import (
     BackendStatus,
     Completion,
     Effort,
+    EventKind,
     InterruptController,
     InterruptLevel,
     Message,
     PhiError,
     SessionStore,
+    StepEvent,
     TuiApp,
     TuiConfig,
     TuiStreams,
@@ -1016,6 +1018,28 @@ def test_markdown_renderer_and_zoomable_hierarchical_observability(
     watcher = InterruptWatcher(io.StringIO(), ctrl, on_zoom=lambda: f"zoom:{hook.cycle_zoom()}")
     assert watcher.handle_byte("\x0f") == "zoom:verbose"
     assert watcher.handle_byte("\x0f") == "zoom:compact"
+
+    # Regression: live trace skips leading imports and does not latch onto prose/filenames like `errors.py`.
+    assert (
+        TuiRenderer.code_preview("import os\nfrom pathlib import Path\nprint(Path.cwd())\n")
+        == "print(Path.cwd())"
+    )
+    noise_out = _FakeTty()
+    noise_hook = ActivityHook(noise_out, TuiRenderer(color=False))
+    noise_hook.on_event(
+        StepEvent(
+            EventKind.EXEC_EXIT,
+            0,
+            1,
+            "inspect",
+            code="import subprocess\nprint('ls')\n",
+            stdout="README.md\nsrc/\ncli/\nerrors.py\nturned five gates red on a green tree\n",
+        )
+    )
+    rendered_noise = noise_out.getvalue()
+    assert "print('ls')" in rendered_noise
+    assert "README.md" in rendered_noise
+    assert "errors.py" not in rendered_noise
 
 
 def test_key_reader_over_real_pty_decodes_arrows_escape_and_utf8() -> None:

@@ -436,3 +436,82 @@ Completed the 2026-12-09 prompt in `log/mat.md:105-110`:
   `tests/` 2,164 → 2,189 LOC (44/44 passing); `README.md` 72 → 161 LOC; `AGENTS.md` 92,
   `skills/` 550, `wiki/learnings.md` 109 (unchanged). `uv run python -m ci gates` **13/13 green**,
   pushed cleanly to `origin/main`.
+
+
+## diagnose session #0b62, isolate worker stdio, fix trace previews, and deliver human surface (expand → compress)
+
+Addressed both prompts at the bottom of `log/mat.md:112-122` and the trace in `log/ext.md:340-415`:
+
+- **Diagnosis of session `#0b62` (`~/.local/state/phi/sessions/20261209-161817-0b62.json`):**
+  - Confirmed working directory (`/home/mat/pro/phi`) and session context were completely clean (no
+    cross-session leakage; turn 1 read `now.md` and the exact human-surface prompt in `log/mat.md`).
+  - **300s stall:** turn 5 executed `subprocess.run(["wc", "-l"])` with empty file args (from an
+    unexpanded `ls src/phi/tui/*.py`), which inherited `phi.cli.worker`'s open OS fd 0 control pipe
+    and blocked until the 300s timeout (80% of the 379s run).
+  - **Misleading trace output:** `ActivityHook` displayed raw line 1 (`import subprocess` five
+    turns in a row) and matched loose substrings `"error"` / `"green"` against `errors.py` and
+    archived prose in `log/mat.md` / `wiki/learnings.md`, masking what each turn actually did.
+- **Fixes (`phi.cli.worker`, `phi.tui.render`, `phi.tui.activity`, `phi.tui.commands`):**
+  - Isolated `WorkerSession` wire-protocol pipes onto private `O_CLOEXEC` duplicated descriptors
+    and pointed OS fd 0 and fd 1 at `/dev/null` (`_detach_protocol_streams()`), preventing both
+    child `stdin` deadlocks and raw `stdout` wire corruption.
+  - Added `TuiRenderer.code_preview()` to skip leading `import`/`from`/comment lines in live traces
+    and `/trace`, and replaced loose substring `SIGNAL_KEYWORDS` with bounded `SIGNAL_LINE_RE` /
+    `PASS_LINE_RE` regexes.
+  - Updated `wiki/learnings.md` with the wire-protocol fd 0/1 isolation rule.
+- **Human surface (`README.md`, `assets/`):**
+  - Generated authentic high-DPI TUI screenshots (`assets/phi-tui-live.png`,
+    `assets/phi-tui-picker.png`) and an animated walkthrough clip (`assets/phi-tui-demo.gif`)
+    directly from `phi`'s own `TuiRenderer` output.
+  - Rewrote `README.md` with the TUI front and center, an understated opening that avoids
+    over-explaining the "why", and an explicit section on how `phi` is built with and works
+    naturally alongside [ini](https://github.com/adrianmatias/ini).
+- **Deltas & proof:** `src/phi/` 6,871 → 6,924 LOC (`+53`), `tests/` 2,189 → 2,227 LOC (`+38`,
+  44/44 passing with new fd 0/1 isolation and trace preview regressions), `README.md` 161 → 175 LOC,
+  `wiki/learnings.md` 109 → 110 LOC, +3 visual assets in `assets/`. `uv run python -m ci gates`
+  **13/13 green**.
+
+
+## reorder README: 10-second install/start and code thesis before TUI (compress)
+
+Completed `log/mat.md:124-127`:
+
+- **Low-friction entry (`README.md`):** moved zero-clone install (`uv tool install git+https://github.com/adrianmatias/phi`
+  → `phi`) and zero-install trial (`uvx --from git+https://github.com/adrianmatias/phi phi`) right
+  to the top, highlighting automatic detection of existing API keys, installed vendor CLIs, or
+  local Ollama/vLLM, with `uv` installation and local-clone setup tucked into a collapsed block.
+- **Code thesis first (`README.md`):** placed `## the code thesis` (isolated Python REPL as action
+  space, recursive `delegate`/`swarm`, algebraic `Hook` composition with `|`, open-first sovereign
+  backends, and the 10-line runnable Python snippet) directly ahead of `## the TUI (phi)` and its
+  GIF/screenshots.
+- **Deltas & proof:** `README.md` 175 → 184 LOC (`+9`); zero code changes; `uv run python -m ci gates`
+  **13/13 green** (44/44 tests passing).
+
+
+## credit lineage in README: JAZ, Freehand, DHH/Omarchy, minimization & sovereign decoupling (compress)
+
+Completed `log/mat.md:129-131`:
+
+- **Verified references & explicit attribution (`README.md`):**
+  - Linked [JAZ](https://jaz-lang.ai/) and [Freehand](https://github.com/microsoft/FreeHand)
+    ([arXiv:2612.02442](https://arxiv.org/abs/2612.02442)) directly in `## the code thesis` and
+    expanded `## lineage: minimization, malleable tools & sovereign decoupling` to credit JAZ
+    (single recursive `invoke` in a Python REPL), Freehand (the bitter lesson for harnesses: lean
+    surface, transparent state, live meter), DHH & [Omarchy](https://omarchy.org/) (malleable AI
+    tools), and [ini](https://github.com/adrianmatias/ini) + sovereign decoupling.
+- **Deltas & proof:** `README.md` 184 → 207 LOC (`+23`); zero code changes; `uv run python -m ci gates`
+  **13/13 green** (44/44 tests passing).
+
+## close round 20: commit, push rounds 17–20, credit phi in its own README (compress)
+
+Completed `log/mat.md:133-135`:
+
+- **Committed and pushed rounds 17–20 to `main`** (GIF/screenshots + README restructure + worker
+  stdio isolation + TUI trace-preview fixes), with `.githooks/pre-push` gating `main` on the exact
+  pushed commit.
+- **The Gödelian angle in the README:** the thesis, TUI section and lineage were written by `phi`
+  running in `phi`'s own repository (rounds 17–19), and the README now says exactly that as an
+  aside under its opening claim — *the account it gives is always shorter than the account* —
+  stated precisely enough to be checkable in `git log`, never explained away.
+- **Deltas & proof:** `README.md` 207 → 210 LOC (`+3`); `uv run python -m ci gates` **13/13 green**
+  (44/44 tests passing); `now.md` rewritten; conjectures unchanged (`c1`–`c3` open, `c4` promoted).

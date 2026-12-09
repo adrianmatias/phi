@@ -1,5 +1,6 @@
 """Composable ActivityHook driving live FlightPanel telemetry and zoomable hierarchical traces."""
 
+import re
 import threading
 import time
 from enum import StrEnum
@@ -16,7 +17,17 @@ TICK_SECONDS = 0.08
 SNIPPET_LIMIT = 44
 NORMAL_PREVIEW_LINES = 3
 VERBOSE_PREVIEW_LINES = 12
-SIGNAL_KEYWORDS = ("passed", "failed", "fail", "green", "error", "ok ", "assert", "traceback")
+SIGNAL_LINE_RE = re.compile(
+    r"(?:^\s*(?:FAIL\b|ERROR[:\s]|ok\s{2,}|green:|not green:|Traceback\b|E\s+)"
+    r"|\b\d+\s+(?:passed|failed)\b"
+    r"|\b\d+/\d+\s+green\b"
+    r"|\b(?:AssertionError|SyntaxError|TypeError|ValueError|RuntimeError|ModuleNotFoundError):)",
+    re.IGNORECASE,
+)
+PASS_LINE_RE = re.compile(
+    r"(?:^\s*(?:ok\s{2,}|green:)|\b\d+\s+passed\b|\b\d+/\d+\s+green\b)",
+    re.IGNORECASE,
+)
 INTERRUPT_BADGES: dict[InterruptLevel, str] = {
     InterruptLevel.PAUSE: "⏸ PAUSED (Ctrl+P resume · Ctrl+X kids · Ctrl+C stop · Ctrl+\\ kill)",
     InterruptLevel.CANCEL_CHILDREN: "⚡ cancelling children",
@@ -209,9 +220,7 @@ class ActivityHook(Hook):
         non_empty = [line.rstrip() for line in text.splitlines() if line.strip()]
         if len(non_empty) <= limit:
             return non_empty
-        salient = [
-            line for line in non_empty if any(key in line.lower() for key in SIGNAL_KEYWORDS)
-        ]
+        salient = [line for line in non_empty if SIGNAL_LINE_RE.search(line)]
         if salient:
             return salient[-limit:]
         return non_empty[:limit]
@@ -242,7 +251,7 @@ class ActivityHook(Hook):
             if is_error:
                 styled = self._renderer.highlighter.style(f"✗ {clipped}", self._renderer.theme.err)
             else:
-                is_pass = any(w in line.lower() for w in ("passed", "green", "ok "))
+                is_pass = bool(PASS_LINE_RE.search(line))
                 color = self._renderer.theme.ok if is_pass else self._renderer.theme.dim
                 styled = self._renderer.highlighter.style(f"· {clipped}", color)
             self._write_live(f"{pad}│  {styled}")
@@ -267,7 +276,7 @@ class ActivityHook(Hook):
         pad = self._tree_prefix(event.depth)
         has_err = bool(event.error.strip())
         tag = f"d{event.depth}·t{event.turn}" if event.depth > 0 else f"t{event.turn}"
-        code_hint = self._snippet(event.code) or "python"
+        code_hint = self._snippet(self._renderer.code_preview(event.code))
         meta = self._format_turn_meta(event)
         max_w = max(24, self._renderer.term_width() - 2)
         summary = self._renderer.fit(

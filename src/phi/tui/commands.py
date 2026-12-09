@@ -358,7 +358,7 @@ class CommandRouter:
         ]
         for step in latest.steps:
             icon = "✗" if step.error.strip() else "⚙"
-            head = next((r.strip() for r in step.code.splitlines() if r.strip()), "python")[:42]
+            head = self.renderer.code_preview(step.code)[:42]
             nodes.append(("step", f"  ├─ {icon} t{step.turn}  {head}", step))
         for rec in session.delegations:
             nodes.append(

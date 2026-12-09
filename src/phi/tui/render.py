@@ -297,6 +297,20 @@ class TuiRenderer:
         """Clip text with an ellipsis when it exceeds width visible columns."""
         return f"{text[: width - 1]}…" if len(text) > width else text
 
+    @staticmethod
+    def code_preview(code: str, fallback: str = "python") -> str:
+        """Pick the first substantive Python statement, skipping leading imports and comments."""
+        first = ""
+        for raw in code.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            if not first:
+                first = line
+            if not line.startswith(("#", "import ", "from ")):
+                return line
+        return first or fallback
+
     def suggestions_lines(
         self,
         items: tuple[tuple[str, str], ...],
@@ -449,7 +463,7 @@ class TuiRenderer:
         ]
         for step in exchange.steps:
             icon = "✗" if step.error.strip() else "⚙"
-            code_head = next((row.strip() for row in step.code.splitlines() if row.strip()), "python")
+            code_head = self.code_preview(step.code)
             tok_s = f" · {self.format_tokens(step.tokens)} tok" if step.tokens else ""
             row = f"  ├─ {icon} t{step.turn}  {self.fit(code_head, 42)}{tok_s}"
             style = self.theme.err if step.error.strip() else self.theme.dim

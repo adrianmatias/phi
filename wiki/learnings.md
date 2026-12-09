@@ -31,10 +31,11 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
 - **Clip inline ANSI overlays to terminal width and bound CLI argv below `MAX_ARG_STRLEN`.** Wrapped
   suggestion/picker lines break relative `\x1b[nA` cursor-up redraws on narrow panes, and unbounded
   REPL stdout pushed `agy --print=<prompt>` past Linux's 128 KiB per-arg limit (`E2BIG`) (2026-12-09).
-- **Never leave an unread `subprocess.PIPE` on a worker's `stderr` or trigger hotkeys on raw `0x1b`.**
-  An unread OS `stderr` pipe deadlocks any noisy child subprocess at Linux's 64 KiB pipe buffer, and
-  un-drained `0x1b` bytes turn terminal focus/scroll/arrow sequences into phantom pause hangs
-  (2026-12-09).
+- **Never share wire-protocol stdio fds with untrusted child code or trigger hotkeys on raw `0x1b`.**
+  An unread OS `stderr=PIPE` deadlocks at 64 KiB, an inherited OS `stdin` pipe hangs any child
+  command waiting for EOF (`wc -l`, `cat`) until the 300s timeout (and raw fd 1 writes corrupt the
+  protocol), and un-drained `0x1b` turns focus/scroll sequences into phantom pauses; detach wire
+  pipes onto `O_CLOEXEC` fds and point OS fd 0/1/2 at `/dev/null` (2026-12-09).
 
 ## 2. Requirements and agents
 

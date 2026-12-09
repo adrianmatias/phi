@@ -74,6 +74,20 @@ def test_subprocess_repl_disabled_callback_and_timeout_and_unstarted() -> None:
         )
         assert noisy.done is True and noisy.value == "no-deadlock"
 
+        # Regression: child subprocess reading inherited stdin (e.g. `wc -l`) or writing raw OS fd 1
+        # must get immediate EOF and never deadlock or corrupt the JSON-line wire protocol.
+        stdio_isolated = repl.evaluate(
+            EvalRequest(
+                code=(
+                    "import os, subprocess, sys\n"
+                    "os.write(1, b'raw non-json noise on fd 1\\n')\n"
+                    "proc = subprocess.run([sys.executable, '-c', 'import sys; print(len(sys.stdin.read()))'], capture_output=True, text=True, check=True)\n"
+                    "done(proc.stdout.strip())\n"
+                )
+            )
+        )
+        assert stdio_isolated.done is True and stdio_isolated.value == "0"
+
     with (
         SubprocessRepl(timeout_seconds=0.3) as slow_repl,
         pytest.raises(ReplError, match="timed out"),

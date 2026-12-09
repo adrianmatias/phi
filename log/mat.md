@@ -108,3 +108,28 @@ it seems stucked now. i have 2 hang sessions, appended the traces at the bottom 
 2. consolidate/refactor/clean/update-readme-and-user guides
 	1. i use phi mainly on tui on plain command "phi"
 3. feels great so far
+
+## prompt
+
+for the human surface
+- more emphasis on the tui, maybe screenshots and clips
+- you now that you now why phi, but if you say it explicitly, it can not be the full why
+- mention that is has built with and works naturally with [ini](https://github.com/adrianmatias/ini)
+
+## prompt
+
+i launch phi for the prompt above and i stopped it after about 10 min, trace at the bottom of [ext](obsidian://open?vault=phi&file=log%2Fext)
+it seems to me the trace does not match the expected process for the promp of the human surface. maybe it keeps context from other sessions or has troubles changing working dirs
+
+## prompt
+
+geat, but before the tui, the code thesis
+make it super stupid low entry barriers for install and start
+
+## prompt
+
+feels like stealing if we do not mention the references of jaz and freehand and the arch of minimization and sovereign decoupling, and the inspiration by DHH and omarchy for the malleable ai tools
+
+## prompt
+
+great, commit push, now we can say this can be done from phi to validate the godelian angle on a subtle reference in the readme

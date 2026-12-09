@@ -336,3 +336,80 @@ phi — composable recursive AI harness (open models first)
   │  · ERROR: RuntimeError: unknown backend `deepseek-official/deepseek-flash`; available: agy-cli, claude-cli, codex-cli, deepseek, gemini-api, gem…
 
  ⠧ ⚙ python t4 171.3s [normal] │ sys (main) │ deepseek:deepseek-flash │ medium │ tok 77.3k │ ctx 2.2% [----------] │ cache 61% │ #2a19               
+
+## terminal
+
+job main  ? ❯ cd pro/phi
+󱞩 /home/mat/pro/phi
+
+phi main  ❯ phi
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+phi — composable recursive AI harness (open models first)
+  cmds  /select  /nav  /session  /trace  /zoom  /delegations  /swarm  /stats  /help
+  keys  ↑/↓ history  Tab complete  @ files  Ctrl+O zoom  Ctrl+P pause  Ctrl+X kill kids  Ctrl+C/\ stop/kill
+
+> /effort
+effort set to max
+
+> take the latest prompt at the bottom of @log/mat.md
+  ├─ ⚙ t1  import os (9.3k tok · 1% cache, 182 line(s))
+  │  · - Proved: 44/44 behaviour tests passing, `uv run python -m ci gates` 13/13 green, pushed to
+  │  · error on my exec at [ext](obsidian://open?vault=phi&file=log%2Fext)
+  ├─ ⚙ t2  print(open("README.md").read()) (12.0k tok · 81% cache, 314 line(s))
+  │  ·   package lanes took 5 % out; the cross-package concepts went in a second wave (2026-11-12).
+  │  ·   foreign `pydantic_core` and turned five gates red on a green tree (2026-11-11). ini's tools
+  │  · | c1 | **a subprocess `code.InteractiveInterpreter` REPL with JSON-line recursive callbacks gives jaz-style code-mode expressivity with zero `eval`/`exec` in host code** | real multi-turn recursive tasks …
+  ├─ ⚙ t3  r = open("README.md").read() (16.4k tok · 76% cache, 173 line(s))
+  │  · errors.py
+  │  · errors.cpython-314.pyc
+  ├─ ⚙ t4  for p in ["ci/gates/shape.py","ci/gates/harn… (17.8k tok · 88% cache, 293 line(s))
+  │  ·         return [Finding(self.path, 1, "skill", why) for failed, why in problems if failed]
+  ├─ ✗ t5  import subprocess (21.2k tok · 83% cache)
+  │  ✗ REPL turn timed out (limit 300s); REPL worker restarted with a clean namespace. Split slow work into smaller commands or pass explicit subprocess timeouts.
+  ├─ ⚙ t6  import subprocess (20.6k tok · 99% cache, 15 line(s))
+  │  · activity.py
+  │  · app.py
+  │  · commands.py
+  ├─ ⚙ t7  import subprocess (21.2k tok · 99% cache, 112 line(s))
+  │  ·  ⠋ ◈ thinking t2 1.8s [normal] │ phi (main) │ deepseek:deepseek-flash │ medium │ tok 14.2k │ ctx 1.4% [----------] │ cache 98% │ #a3f1
+  ├─ ⚙ t8  import subprocess (22.1k tok · 95% cache, 42 line(s))
+  │  · 100:    def banner(self, session: SessionRecord, *, show_status: bool = True) -> str:
+  │  · 101-        """Render the compact opening guide and optional inline status bar (non-TTY)."""
+  │  · 102-        title = self._style("phi", self.theme.accent)
+  ├─ ⚙ t9  import subprocess (22.8k tok · 97% cache, 102 line(s))
+  │  ·         except ValueError:
+⏸ paused (Ctrl+P/r resume · Ctrl+X kids · Ctrl+C stop · Ctrl+\ kill)
+■ stopping turn (press Ctrl+C again to emergency kill)
+⚙ output (1214 earlier line(s) omitted):
+  │     @staticmethod
+  │     def meter(fraction: float, width: int = METER_WIDTH) -> str:
+  │         """Render a fixed-width bar representing a fraction in [0.0, 1.0]."""
+  │         clamped = max(0.0, min(1.0, fraction))
+  │         filled = round(clamped * width)
+  │         return "[" + "#" * filled + "-" * (width - filled) + "]"
+  │ 
+  │     def prompt_prefix(self) -> str:
+  │         """Render the styled interactive input prompt marker."""
+  │         return self._style("> ", self.theme.accent)
+  │ 
+  │     def banner(self, session: SessionRecord, *, show_status: bool = True) -> str:
+phi> interrupted (stop_turn): stopped by user interrupt
+
+> 
+ ● ready │ phi (main) │ deepseek:deepseek-flash │ max │ tok 163.3k │ ctx 2.2% [----------] │ cache 86% │ #0b62          
