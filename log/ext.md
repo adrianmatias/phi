@@ -413,3 +413,24 @@ phi> interrupted (stop_turn): stopped by user interrupt
 
 > 
  ● ready │ phi (main) │ deepseek:deepseek-flash │ max │ tok 163.3k │ ctx 2.2% [----------] │ cache 86% │ #0b62          
+# 2026-12-10
+
+## terminal
+
+> phi — composable recursive AI harness (open models first)
+  cmds  /select  /nav  /session  /trace  /zoom  /delegations  /swarm  /stats  /help
+  keys  ↑/↓ history  Tab complete  @ files  Ctrl+O zoom  Ctrl+P pause  Ctrl+X kill kids  Ctrl+C/\ stop/kill
+> /model gemini-cli:neon
+switched model to gemini-cli:neon (context window: 1,000,000)
+> /effort high
+effort set to high
+> take the latest prompt at the bottom of @log/mat.md
+error: CLI `gemini-cli` exited 41: {
+  "session_id": "a8f1d469-5863-4cb3-a5c6-36cdc66dd2e0",
+  "error": {
+    "type": "Error",
+    "message": "Please set an Auth method in your /home/mat/.gemini/settings.json or specify one of the following environment variables before running: GEMINI_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_GENAI_
+
+## terminal
+
+![[Pasted image 20261210133116.png]]

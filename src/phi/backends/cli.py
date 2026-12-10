@@ -1,6 +1,7 @@
 """Sanctioned plan-backed CLI adapter driven by a declarative table of official vendor CLIs."""
 
 import json
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -16,6 +17,11 @@ JSON_OBJECT: TypeAdapter[dict[str, JsonValue]] = TypeAdapter(dict[str, JsonValue
 TEXT_KEYS = ("result", "response", "text", "content", "output")
 # Linux MAX_ARG_STRLEN is 128 KiB per single argv element; stay safely below to avoid E2BIG.
 MAX_CLI_PROMPT_BYTES = 96_000
+AUTH_ERROR_CODE = 41
+AUTH_ERROR_MARKERS = ("auth method", "not authenticated", "please login", "unauthorized")
+GEMINI_MODEL_RE = re.compile(r"^([a-z0-9][a-z0-9._-]*)\s+\(([^)]+)\)$")
+TABLE_MODEL_RE = re.compile(r"^([a-z0-9][a-z0-9._-]*)\s{2,}(.+)$")
+MODEL_DISCOVERY_TIMEOUT = 4.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +36,7 @@ class CliSpec:
     prompt_flag: str = "-p"
     attach_prompt: bool = False
     login_args: tuple[str, ...] = ()
+    list_models_args: tuple[str, ...] = ()
     default_model: str = ""
     timeout: float = 600.0
 
@@ -43,6 +50,8 @@ CLI_SPECS: tuple[CliSpec, ...] = (
         effort_flag="--effort",
         prompt_flag="--print",
         attach_prompt=True,
+        login_args=("login",),
+        list_models_args=("models",),
     ),
     CliSpec(
         provider="gemini-cli",
@@ -50,6 +59,7 @@ CLI_SPECS: tuple[CliSpec, ...] = (
         base_args=("--output-format", "json"),
         model_flag="-m",
         prompt_flag="-p",
+        list_models_args=("--list-models",),
     ),
     CliSpec(
         provider="claude-cli",
@@ -153,6 +163,59 @@ class CliBackend(Backend):
         tail = encoded[-tail_budget:].decode("utf-8", errors="ignore")
         return f"{head}\n\n[... middle truncated to fit CLI argv limit ...]\n\n{tail}"
 
+    @staticmethod
+    def _extract_error_message(raw: str) -> str:
+        try:
+            data = JSON_OBJECT.validate_json(raw)
+        except ValidationError:
+            return raw[:400]
+        err = data.get("error")
+        msg = err.get("message") if isinstance(err, dict) else None
+        return msg.strip() if isinstance(msg, str) and msg.strip() else raw[:400]
+
+    def _format_cli_error(self, returncode: int, stderr: str, stdout: str) -> str:
+        detail = self._extract_error_message((stderr or stdout).strip())
+        lower = detail.lower()
+        is_auth = returncode == AUTH_ERROR_CODE or any(m in lower for m in AUTH_ERROR_MARKERS)
+        hint = (
+            f" — authenticate with `phi auth login {self.provider}` "
+            f"(or `{' '.join(self.login_command())}`)"
+            if is_auth
+            else ""
+        )
+        return f"CLI `{self.provider}` exited {returncode}: {detail}{hint}"
+
+    @staticmethod
+    def parse_models_output(raw: str) -> tuple[tuple[str, str], ...]:
+        """Parse official CLI model listings (`agy models`, `gemini --list-models`) into (slug, note)."""
+        found: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for raw_line in raw.splitlines():
+            clean = raw_line.rsplit("\r", 1)[-1]
+            if not clean or clean[0].isspace():
+                continue
+            match = GEMINI_MODEL_RE.match(clean) or TABLE_MODEL_RE.match(clean)
+            if not match:
+                continue
+            slug, note = match.group(1), match.group(2).strip()
+            if slug not in seen:
+                seen.add(slug)
+                found.append((slug, note))
+        return tuple(found)
+
+    def discover_models(self, timeout: float = MODEL_DISCOVERY_TIMEOUT) -> tuple[tuple[str, str], ...]:
+        """Query the installed vendor CLI's official model-list command, returning () on failure."""
+        if not self.spec.list_models_args or not shutil.which(self.spec.binary):
+            return ()
+        cmd = [self.spec.binary, *self.spec.list_models_args]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return ()
+        if proc.returncode != 0:
+            return ()
+        return self.parse_models_output(proc.stdout)
+
     def complete(
         self,
         messages: tuple[Message, ...],
@@ -177,8 +240,7 @@ class CliBackend(Backend):
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BackendError(f"CLI `{self.provider}` failed: {exc}") from exc
         if proc.returncode != 0:
-            detail = (proc.stderr or proc.stdout).strip()[:300]
-            raise BackendError(f"CLI `{self.provider}` exited {proc.returncode}: {detail}")
+            raise BackendError(self._format_cli_error(proc.returncode, proc.stderr, proc.stdout))
         return self.decode_output(proc.stdout, f"{self.provider}:{resolved}")
 
     def login_command(self) -> list[str]:

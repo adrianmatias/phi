@@ -421,8 +421,9 @@ class CommandRouter:
             return CommandOutcome(session=session, lines=self.renderer.delegation_detail(found))
         if self.selector is not None:
             labels = tuple(
-                f"d{rec.depth} {rec.delegation_id} [{rec.backend_spec}] "
-                f"{rec.task.splitlines()[0][:44]}"
+                f"d{rec.depth} #{rec.delegation_id} [{rec.backend_spec}] "
+                f"{len(rec.steps)}t {self.renderer.format_tokens(rec.usage.total_tokens)}  "
+                f"{rec.task.splitlines()[0][:40]}"
                 for rec in records
             )
             chosen = self.selector.choose("Explore delegated session", labels, len(records) - 1)

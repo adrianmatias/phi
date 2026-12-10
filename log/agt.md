@@ -515,3 +515,120 @@ Completed `log/mat.md:133-135`:
   stated precisely enough to be checkable in `git log`, never explained away.
 - **Deltas & proof:** `README.md` 207 → 210 LOC (`+3`); `uv run python -m ci gates` **13/13 green**
   (44/44 tests passing); `now.md` rewritten; conjectures unchanged (`c1`–`c3` open, `c4` promoted).
+
+
+# 2026-12-10
+
+## live steering, flight-panel actions, runtime self-awareness, delegation hints & CLI model discovery (expand → compress)
+
+Completed `log/mat.md:137-150` and `log/ext.md` latest entry (grounded in `/session 20261210-110813-f62c`
+and live `agy models` / `gemini --list-models` probes):
+
+- **Live steering (`src/phi/hooks/base.py`, `src/phi/runtime/engine.py`, `src/phi/tui/{terminal,interrupt,activity,app}.py`):**
+  - Added thread-safe root steering queue (`steer`, `drain_steering`, `pending_steering`) to
+    `InterruptController`; `InterruptHook` drains at `MODEL_ENTER` and `INVOKE_EXIT` (never
+    hijacking `depth > 0` children, preserving KV-cache prefix invariance, and intercepting premature
+    `done()`).
+  - Disabled `termios.IXON` in `KeyReader` so `Ctrl+S` (and `s` while paused) triggers inline
+    `steer> ` capture via `InterruptWatcher` and `TuiApp._prompt_steer`.
+- **Two-row pinned `FlightPanel` + clear labels (`src/phi/tui/{panel,render,activity}.py`):**
+  - Renamed cryptic columns next to `cache` from `del N` / `#xxxx` to `deleg N` / `sess:xxxx` (plus
+    `steer:N` when queued).
+  - Expanded `FlightPanel` to two DECSTBM-pinned rows: telemetry bar on `rows - 1` and a live
+    action-hint bar on `rows` showing `Ctrl+S steer · Esc/Ctrl+P pause · Ctrl+O zoom · Ctrl+X kill kids · Ctrl+C stop · Ctrl+\ kill`
+    during execution (and `PAUSED:` / `STEER:` / idle hints otherwise).
+- **Runtime self-awareness & parallel `swarm()` guidance (`src/phi/runtime/engine.py`, `src/phi/backends/registry.py`):**
+  - Bound `phi_model` and `phi_backends` into every REPL namespace and added
+    `Runtime: active model = <spec> | ready backends = <list>` to initial user prompts so agents
+    know their own identity and never invoke their own family as a "cross-family critic".
+  - Updated `SYSTEM_PROMPT` to direct 3+ independent web/search/analysis tasks into parallel
+    `swarm(tasks, max_workers=4)` / `ThreadPoolExecutor` and enforce `provider:model` (`:`) syntax.
+- **Delegation inspection visibility (`src/phi/tui/{activity,render,app,commands}.py`):**
+  - Live child traces now print `#run_id` plus a dedicated non-clipping
+    `inspect: /delegations <id> · /nav` line.
+  - Post-run completion renders `TuiRenderer.delegations_summary()` listing every recorded child
+    with `#id`, depth, model, turns, tokens, task preview, and `/delegations <id|#>` / `/nav`.
+- **CLI model catalog, live discovery & auth diagnostics (`src/phi/backends/{cli,registry}.py`):**
+  - Populated `MODEL_CATALOG` with real `gemini-cli` (`auto`, `gemini-2.5-pro`, `gemini-3.5-flash`,
+    `gemini-3.1-flash-lite`), `agy-cli` (`gemini-4-neon-high`/`xhigh`, `carbon`, `hydrogen`,
+    `claude-opus-5-5-high`, `claude-sonnet-5-5-high`), `claude-cli`, and `codex-cli` presets.
+  - Added `CliBackend.parse_models_output` and `discover_models` (`agy models`, `gemini --list-models`)
+    merged and cached in `BackendRegistry.models_for`; fixed `agy-cli` login to `agy login`.
+  - Extracted JSON `error.message` cleanly on CLI failures (no mid-JSON truncation) and appended an
+    actionable `phi auth login <provider>` hint on exit-41 / auth errors.
+- **Deltas & proof:** `src/phi/` 6,924 → 7,205 LOC (`+281`), `tests/` 2,227 → 2,448 LOC (`+221`,
+  47/47 behaviour tests passing), `README.md` 211 → 214 LOC (`+3`), `wiki/learnings.md` 110 → 113 LOC
+  (`+3`, budget 160), `domain.md` regenerated. `uv run python -m ci gates` **13/13 green**.
+
+
+## fix FlightPanel zoom/resize scrambling and add Ctrl+T live delegation inspector (expand → compress)
+
+Completed `log/mat.md:151-154` and `log/ext.md` screenshot (`Pasted image 20261210133116.png`):
+
+- **Root-cause fix for terminal zoom/scroll render scrambling (`src/phi/tui/{panel,render,activity,app}.py`):**
+  - Diagnosed three compounding VT100 bugs from the screenshot: `_on_winch` wrote `DECSTBM`
+    (`\x1b[1;bottomr`) directly inside the signal handler without `\x1b7…\x1b8` (homing the cursor
+    to `1;1` so output collided with prior bars), never cleared the old panel rows on zoom-out
+    (stamping repeated frozen bars mid-screen), and `.ljust(width)` reverse-video padding reflowed
+    into stepped half-bars on zoom-in, while `TuiApp._write` raced with spinner ticks.
+  - Made `_on_winch` async-signal-safe (`_resize_pending = True`), added `_sync_geometry_locked()`
+    to wipe old rows first, restore or clamp cursor cleanly across `DECSTBM`, and wrap redraws in
+    Synchronized Output (`\x1b[?2026h` / `\x1b[?2026l`).
+  - Removed `.ljust(width)` trailing-space padding from `flight_panel()` and `action_bar()`, and
+    serialized all scrolling output through `FlightPanel.write()`.
+- **Live in-flight delegation inspection (`src/phi/hooks/base.py`, `src/phi/tui/{activity,interrupt,app,render}.py`):**
+  - Added thread-safe `TraceHook.snapshot()` and generalized `ActivityHook.set_modal(mode)` to
+    buffer incoming live trace lines while an inline modal (`steer` or `inspect`) is open and flush
+    them cleanly on exit.
+  - Added `Ctrl+T` (`\x14`, or `d` while paused) via `WatcherCallbacks` / `TuiApp.inspect_live()`
+    to browse and inspect currently **running** (`● running`) and **completed** (`✓ done`)
+    delegated/swarm children (and recent root turns) mid-run without stopping background agents.
+- **Deltas & proof:** `src/phi/` 7,205 → 7,372 LOC (`+167`), `tests/` 2,448 → 2,624 LOC (`+176`,
+  48/48 behaviour tests passing), `README.md` 214 → 216 LOC (`+2`), `wiki/learnings.md` 113 → 119
+  LOC (`+6`, budget 160), `domain.md` regenerated. `uv run python -m ci gates` **13/13 green**.
+
+
+## golden-spiral visual identity: TUI launch intro, unified φ iconography, and README assets (expand → compress)
+
+Completed `log/mat.md:156-163`:
+
+- **Golden-spiral TUI intro & unified iconography (`src/phi/tui/{spiral,markdown,render,activity}.py`, `src/phi/cli/main.py`):**
+  - Created `GoldenSpiral` and `Glyphs` (`src/phi/tui/spiral.py`) as the single source of truth for
+    `φ = 1 + 1/φ` terminal geometry and glyphs: recursively subdivides a golden rectangle into
+    tangent quarter-circle arcs rasterized onto a 2×4 Unicode Braille sub-pixel grid inside a
+    golden-cut notched frame (`╭…┬…╮` / `┤` / `╰…┴…╯`).
+  - Added `Theme.gold` (`\x1b[1;33m`) and upgraded `TuiRenderer.banner()` to render the framed
+    golden spiral beside `φ phi`, `φ = 1 + 1/φ`, commands, keys, live hotkeys, and active session
+    spec (gracefully collapsing to a compact header below 72 columns).
+  - Unified TUI icons onto `GLYPHS`: quarter-circle spiral spinner `("◜", "◠", "◝", "◞", "◡", "◟")`,
+    `φ ready` FlightPanel badge, `φ` thinking glyph, gold `▸ ` prompt chevron, and `φ>` answer
+    prefix; refined `phi --help` description with `φ`.
+- **Golden-spiral vector/raster identity & refreshed README surfaces (`assets/`, `README.md`):**
+  - Built mathematically exact golden-spiral SVGs and raster icons: `assets/phi-mark.svg`,
+    `assets/phi-icon.png` (512×512), `assets/phi-icon-64.png` (64×64), `assets/phi-icon-mono.svg`,
+    `assets/phi-banner.svg` (hero header), and `assets/phi-architecture.svg` (self-similar golden
+    subdivisions mapping `invoke` → `delegate & swarm` → `Hook | Hook` → `Backend` → `done(value)`).
+  - Regenerated `assets/phi-tui-live.png`, `assets/phi-tui-picker.png`, and `assets/phi-tui-demo.gif`
+    from live `TuiRenderer` output (showing the golden-spiral intro, new `φ` icons, and two-row
+    pinned `FlightPanel`) while reducing total `assets/` footprint (`880 KB → 792 KB`).
+  - Embedded the banner, fractal architecture diagram, and visual-identity table in `README.md`.
+- **Deltas & proof:** `src/phi/` 7,372 → 7,558 LOC (`+186`, +2 public value classes `Glyphs` and
+  `GoldenSpiral`), `tests/` 2,624 → 2,656 LOC (`+32`, 49/49 behaviour tests passing), `README.md`
+  216 → 232 LOC (`+16`), `assets/` 880 KB → 792 KB (`-88 KB` net with +6 identity assets),
+  `domain.md` regenerated. `uv run python -m ci gates` **13/13 green**.
+
+
+## close round 24: commit and push rounds 21–24 (compress)
+
+Completed `log/mat.md:165-167`:
+
+- **Ignored local Obsidian paste captures (`.gitignore`):** added `Pasted image *.png` alongside
+  `.obsidian/` so ad-hoc pasted screenshots referenced in `log/ext.md` stay local instead of
+  polluting the repository root.
+- **Committed and pushed rounds 21–24 to `origin/main`** (live `Ctrl+S` steering, two-row
+  `FlightPanel` + resize fix, `Ctrl+T` live delegation inspector, runtime self-awareness, CLI
+  model discovery, and golden-spiral visual identity + assets/README), gated by
+  `.githooks/pre-push`.
+- **Deltas & proof:** `.gitignore` `+1` line; `now.md` rewritten; `uv run python -m ci gates`
+  **13/13 green** (49/49 behaviour tests passing); conjectures unchanged (`c1`–`c3` open, `c4`
+  promoted).

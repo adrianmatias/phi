@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="goldGrad" gradientUnits="userSpaceOnUse" x1="40.0" y1="389.5" x2="472.0" y2="122.5">
+      <stop offset="0%" stop-color="#C88224"/>
+      <stop offset="52%" stop-color="#EBB95A"/>
+      <stop offset="100%" stop-color="#FBE09B"/>
+    </linearGradient>
+  </defs>
+  <rect x="40.00" y="122.50" width="266.99" height="266.99" fill="none" stroke="#C99A45" stroke-width="1.35" stroke-opacity="0.72"/>
+  <rect x="306.99" y="122.50" width="165.01" height="165.01" fill="none" stroke="#C99A45" stroke-width="1.27" stroke-opacity="0.66"/>
+  <rect x="370.02" y="287.51" width="101.98" height="101.98" fill="none" stroke="#C99A45" stroke-width="1.19" stroke-opacity="0.59"/>
+  <rect x="306.99" y="326.47" width="63.03" height="63.03" fill="none" stroke="#C99A45" stroke-width="1.11" stroke-opacity="0.52"/>
+  <rect x="306.99" y="287.51" width="38.95" height="38.95" fill="none" stroke="#C99A45" stroke-width="1.03" stroke-opacity="0.46"/>
+  <rect x="345.94" y="287.51" width="24.07" height="24.07" fill="none" stroke="#C99A45" stroke-width="0.95" stroke-opacity="0.39"/>
+  <rect x="355.14" y="311.59" width="14.88" height="14.88" fill="none" stroke="#C99A45" stroke-width="0.87" stroke-opacity="0.33"/>
+  <rect x="345.94" y="317.27" width="9.20" height="9.20" fill="none" stroke="#C99A45" stroke-width="0.79" stroke-opacity="0.26"/>
+  <rect x="40.00" y="122.50" width="432.00" height="266.99" rx="4" fill="none" stroke="#E5B567" stroke-width="1.6" stroke-opacity="0.85"/>
+  <path d="M 40.00 389.50 A 266.99 266.99 0 0 1 306.99 122.50" fill="none" stroke="url(#goldGrad)" stroke-width="14.00" stroke-linecap="round"/>
+  <path d="M 306.99 122.50 A 165.01 165.01 0 0 1 472.00 287.51" fill="none" stroke="url(#goldGrad)" stroke-width="12.35" stroke-linecap="round"/>
+  <path d="M 472.00 287.51 A 101.98 101.98 0 0 1 370.02 389.50" fill="none" stroke="url(#goldGrad)" stroke-width="10.90" stroke-linecap="round"/>
+  <path d="M 370.02 389.50 A 63.03 63.03 0 0 1 306.99 326.47" fill="none" stroke="url(#goldGrad)" stroke-width="9.62" stroke-linecap="round"/>
+  <path d="M 306.99 326.47 A 38.95 38.95 0 0 1 345.94 287.51" fill="none" stroke="url(#goldGrad)" stroke-width="8.49" stroke-linecap="round"/>
+  <path d="M 345.94 287.51 A 24.07 24.07 0 0 1 370.02 311.59" fill="none" stroke="url(#goldGrad)" stroke-width="7.49" stroke-linecap="round"/>
+  <path d="M 370.02 311.59 A 14.88 14.88 0 0 1 355.14 326.47" fill="none" stroke="url(#goldGrad)" stroke-width="6.61" stroke-linecap="round"/>
+  <path d="M 355.14 326.47 A 9.20 9.20 0 0 1 345.94 317.27" fill="none" stroke="url(#goldGrad)" stroke-width="5.83" stroke-linecap="round"/>
+  <circle cx="352.60" cy="315.70" r="8.50" fill="#FFF5D6"/>
+  <circle cx="352.60" cy="315.70" r="4.68" fill="#F4C15D"/>
+</svg>

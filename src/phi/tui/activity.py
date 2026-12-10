@@ -11,10 +11,11 @@ from phi.core.models import Effect, EventKind, InterruptLevel, StepEvent, Usage
 from phi.hooks.base import Hook, InterruptController
 from phi.tui.panel import FlightPanel
 from phi.tui.render import LiveMetrics, TuiRenderer
+from phi.tui.spiral import GLYPHS
 
-SPINNER_FRAMES: tuple[str, ...] = ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏")
+SPINNER_FRAMES: tuple[str, ...] = GLYPHS.spinner
 TICK_SECONDS = 0.08
-SNIPPET_LIMIT = 44
+SNIPPET_LIMIT = 56
 NORMAL_PREVIEW_LINES = 3
 VERBOSE_PREVIEW_LINES = 12
 SIGNAL_LINE_RE = re.compile(
@@ -28,8 +29,16 @@ PASS_LINE_RE = re.compile(
     r"(?:^\s*(?:ok\s{2,}|green:)|\b\d+\s+passed\b|\b\d+/\d+\s+green\b)",
     re.IGNORECASE,
 )
+MODAL_BADGES: dict[str, str] = {
+    "steer": "↪ steering",
+    "inspect": "🔎 inspecting",
+}
+MODAL_HINTS: dict[str, str] = {
+    "steer": "STEER: type guidance + Enter · Ctrl+C cancel",
+    "inspect": "INSPECT: ↑/↓ choose delegation · Enter open · Esc return",
+}
 INTERRUPT_BADGES: dict[InterruptLevel, str] = {
-    InterruptLevel.PAUSE: "⏸ PAUSED (Ctrl+P resume · Ctrl+X kids · Ctrl+C stop · Ctrl+\\ kill)",
+    InterruptLevel.PAUSE: "⏸ PAUSED",
     InterruptLevel.CANCEL_CHILDREN: "⚡ cancelling children",
     InterruptLevel.STOP_TURN: "■ stopping turn",
     InterruptLevel.EMERGENCY_KILL: "☠ emergency kill",
@@ -85,7 +94,7 @@ class ActivityHook(Hook):
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._started = time.monotonic()
-        self._icon = "◈"
+        self._icon = GLYPHS.thinking
         self._label = "starting"
         self._active_children: set[str] = set()
         self._in_tok = 0
@@ -95,6 +104,30 @@ class ActivityHook(Hook):
         self._turn_usage: dict[str, Usage] = {}
         self._frame = 0
         self._visible = False
+        self._modal = ""
+        self._buffered_live: list[str] = []
+
+    def _emit_raw(self, chunk: str) -> None:
+        if self._panel is not None:
+            self._panel.write(chunk)
+            return
+        self._out.write(chunk)
+        self._out.flush()
+
+    def set_modal(self, mode: str) -> None:
+        """Enter or leave an inline interactive modal (`steer`, `inspect`, or `` to resume)."""
+        pending: list[str] = []
+        with self._lock:
+            self._modal = mode
+            if mode and self._visible:
+                self._out.write("\r\x1b[2K")
+                self._out.flush()
+                self._visible = False
+            elif not mode and self._buffered_live:
+                pending = list(self._buffered_live)
+                self._buffered_live.clear()
+        for chunk in pending:
+            self._emit_raw(chunk)
 
     def cycle_zoom(self) -> TraceZoom:
         """Advance live observability zoom level safely from a hotkey listener."""
@@ -137,15 +170,30 @@ class ActivityHook(Hook):
             return ""
         return INTERRUPT_BADGES.get(self._controller.level, "")
 
-    def _current_badge_locked(self) -> tuple[str, Usage, int]:
+    def _action_hint_locked(self) -> str:
+        if hint := MODAL_HINTS.get(self._modal):
+            return hint
+        if self._controller is not None and self._controller.level is InterruptLevel.PAUSE:
+            return (
+                "PAUSED: r/Esc resume · s/Ctrl+S steer · d/Ctrl+T inspect · "
+                "Ctrl+X kids · Ctrl+C stop · Ctrl+\\ kill"
+            )
+        return (
+            f"keys: Ctrl+S steer · Ctrl+T inspect · Esc/Ctrl+P pause · "
+            f"Ctrl+O zoom ({self.zoom}) · Ctrl+X kids · Ctrl+C stop"
+        )
+
+    def _current_badge_locked(self) -> LiveMetrics:
         elapsed = time.monotonic() - self._started
         spin = SPINNER_FRAMES[self._frame % len(SPINNER_FRAMES)]
         self._frame += 1
         active_count = len(self._active_children)
-        if override := self._interrupt_badge():
+        if modal_text := MODAL_BADGES.get(self._modal):
+            text = modal_text
+        elif override := self._interrupt_badge():
             text = override
         elif active_count > 1:
-            text = f"{spin} ❖ swarm ({active_count}) {elapsed:.1f}s [{self.zoom}]"
+            text = f"{spin} {GLYPHS.swarm} swarm ({active_count}) {elapsed:.1f}s [{self.zoom}]"
         else:
             text = f"{spin} {self._icon} {self._label} {elapsed:.1f}s [{self.zoom}]"
         usage = Usage(
@@ -153,19 +201,26 @@ class ActivityHook(Hook):
             output_tokens=self._out_tok,
             cached_tokens=self._cached_tok,
         )
-        return text, usage, self._last_in
+        queued = self._controller.pending_steering() if self._controller is not None else 0
+        return LiveMetrics(
+            activity=text,
+            usage=usage,
+            last_prompt_tokens=self._last_in,
+            action_hint=self._action_hint_locked(),
+            steering_queued=queued,
+        )
 
     def _tick(self) -> None:
         with self._lock:
-            badge, usage, last_in = self._current_badge_locked()
+            metrics = self._current_badge_locked()
             if self._panel is not None and self._panel.active:
-                self._panel.set_live(
-                    LiveMetrics(activity=badge, usage=usage, last_prompt_tokens=last_in)
-                )
+                self._panel.set_live(metrics)
+                return
+            if self._modal:
                 return
             max_w = max(20, self._renderer.term_width() - 4)
             text = self._renderer.highlighter.style(
-                f"  {self._renderer.fit(badge, max_w)}",
+                f"  {self._renderer.fit(metrics.activity, max_w)}",
                 self._renderer.theme.dim,
             )
             self._out.write(f"\r\x1b[2K{text}")
@@ -180,19 +235,21 @@ class ActivityHook(Hook):
     def _write_live(self, text: str) -> None:
         if not self._animate:
             return
+        if self._modal:
+            self._buffered_live.append(f"{text}\n")
+            return
         prefix = "\r\x1b[2K" if self._visible else ""
         self._visible = False
-        self._out.write(f"{prefix}{text}\n")
-        self._out.flush()
+        self._emit_raw(f"{prefix}{text}\n")
 
     def _describe_event(self, event: StepEvent) -> tuple[str, str]:
         tag = f"d{event.depth}·t{event.turn}" if event.depth > 0 else f"t{event.turn}"
         if event.kind is EventKind.MODEL_ENTER:
-            return "◈", f"thinking {tag}"
+            return GLYPHS.thinking, f"thinking {tag}"
         if event.kind is EventKind.EXEC_ENTER:
-            return "⚙", f"python {tag}"
+            return GLYPHS.exec, f"python {tag}"
         if event.kind is EventKind.INVOKE_ENTER and event.depth > 0:
-            return "↳", f"delegate d{event.depth}"
+            return GLYPHS.delegate, f"delegate d{event.depth}"
         return self._icon, self._label
 
     def _record_model_exit(self, event: StepEvent) -> None:
@@ -280,7 +337,7 @@ class ActivityHook(Hook):
         meta = self._format_turn_meta(event)
         max_w = max(24, self._renderer.term_width() - 2)
         summary = self._renderer.fit(
-            f"{pad}├─ {'✗' if has_err else '⚙'} {tag}  {code_hint}{meta}", max_w
+            f"{pad}├─ {GLYPHS.err if has_err else GLYPHS.exec} {tag}  {code_hint}{meta}", max_w
         )
         style = self._renderer.theme.err if has_err else self._renderer.theme.dim
         self._write_live(self._renderer.highlighter.style(summary, style))
@@ -291,19 +348,24 @@ class ActivityHook(Hook):
         if self.zoom is TraceZoom.COMPACT:
             return
         pad = self._tree_prefix(event.depth - 1)
-        msg = f"{pad}┌─ ↳ d{event.depth} [{event.model}] {self._snippet(event.task)}"
+        rid = f" #{event.run_id}" if event.run_id else ""
+        msg = f"{pad}┌─ {GLYPHS.delegate} d{event.depth}{rid} [{event.model}] {self._snippet(event.task)}"
         self._write_live(
             self._renderer.highlighter.style(
                 self._renderer.fit(msg, self._renderer.term_width() - 2),
                 self._renderer.theme.accent,
             )
         )
+        if event.run_id:
+            hint = f"{pad}│  live inspect: Ctrl+T · after run: /delegations {event.run_id}"
+            self._write_live(self._renderer.highlighter.style(hint, self._renderer.theme.dim))
 
     def _emit_child_exit(self, event: StepEvent) -> None:
         pad = self._tree_prefix(event.depth - 1)
+        rid = f" #{event.run_id}" if event.run_id else ""
         res = self._snippet(str(event.result or ""))
         tail = f" → {res}" if res else " → done"
-        msg = f"{pad}└─ ✓ d{event.depth} [{event.model}] {self._snippet(event.task)}{tail}"
+        msg = f"{pad}└─ {GLYPHS.ok} d{event.depth}{rid} [{event.model}]{tail}"
         self._write_live(
             self._renderer.highlighter.style(
                 self._renderer.fit(msg, self._renderer.term_width() - 2),

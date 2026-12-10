@@ -24,6 +24,7 @@ from phi import (
     PhiError,
     SessionStore,
     StepEvent,
+    TraceHook,
     TuiApp,
     TuiConfig,
     TuiStreams,
@@ -33,10 +34,11 @@ from phi.cli.main import main
 from phi.runtime.context import WorkspaceContext
 from phi.tui.activity import ActivityHook, TraceZoom
 from phi.tui.files import FileTreeCompleter
-from phi.tui.interrupt import InterruptWatcher
+from phi.tui.interrupt import InterruptWatcher, WatcherCallbacks
 from phi.tui.markdown import MarkdownRenderer
 from phi.tui.panel import FlightPanel
 from phi.tui.render import LiveMetrics, TuiRenderer
+from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS, GoldenSpiral
 from phi.tui.terminal import HistoryStore, KeyKind, KeyReader
 
 
@@ -707,7 +709,9 @@ def test_session_last_alias_tail_navigator_and_interrupt_hotkeys(
         slave_in = os.fdopen(slave, "r", encoding="utf-8", closefd=False)
         notices: list[str] = []
         live_ctrl = InterruptController()
-        live_watcher = InterruptWatcher(slave_in, live_ctrl, on_notice=notices.append)
+        live_watcher = InterruptWatcher(
+            slave_in, live_ctrl, WatcherCallbacks(on_notice=notices.append)
+        )
         live_watcher.start()
         try:
             # Focus-in, focus-out, arrow-up, and mouse scroll must NOT trigger phantom pauses
@@ -1015,7 +1019,9 @@ def test_markdown_renderer_and_zoomable_hierarchical_observability(
 
     ctrl = InterruptController()
     hook = ActivityHook(_FakeTty(), TuiRenderer(color=True), controller=ctrl)
-    watcher = InterruptWatcher(io.StringIO(), ctrl, on_zoom=lambda: f"zoom:{hook.cycle_zoom()}")
+    watcher = InterruptWatcher(
+        io.StringIO(), ctrl, WatcherCallbacks(on_zoom=lambda: f"zoom:{hook.cycle_zoom()}")
+    )
     assert watcher.handle_byte("\x0f") == "zoom:verbose"
     assert watcher.handle_byte("\x0f") == "zoom:compact"
 
@@ -1064,3 +1070,296 @@ def test_key_reader_over_real_pty_decodes_arrows_escape_and_utf8() -> None:
     finally:
         os.close(master_fd)
         os.close(slave_fd)
+
+
+def test_live_steering_hotkey_flight_panel_actions_and_delegation_hints(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FlightPanel renders clear labels + live actions; Ctrl+S/s steers; delegations show ids."""
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    store = SessionStore(tmp_path / "sessions")
+    registry = BackendRegistry()
+    registry.register(_TelemetryBackend(Usage(input_tokens=40, output_tokens=10, cached_tokens=20)))
+
+    out = io.StringIO()
+    app = TuiApp(
+        config=TuiConfig(backend_spec="sim:fast"),
+        registry=registry,
+        store=store,
+        streams=TuiStreams(io.StringIO("DELEGATE_TEST\n/exit\n"), out),
+    )
+    assert app.run() == 0
+    rendered = out.getvalue()
+    del_id = app.session.delegations[0].delegation_id
+    assert f"#{del_id}" in rendered
+    assert "/delegations <id|#>" in rendered
+
+    # Clear flight-panel labels (deleg N, sess:xxxx, steer:N) + live action bar
+    renderer = TuiRenderer(color=False)
+    live = LiveMetrics(
+        activity="⠋ ◈ thinking t2 1.5s [normal]",
+        action_hint="keys: Ctrl+S steer · Esc/Ctrl+P pause · Ctrl+C stop",
+        steering_queued=1,
+    )
+    bar = renderer.flight_panel(app.session, 160, live=live)
+    actions = renderer.action_bar(160, live=live)
+    assert "deleg 1" in bar
+    assert f"sess:{app.session.session_id.rsplit('-', 1)[-1]}" in bar
+    assert "steer:1" in bar
+    assert "Ctrl+S steer" in actions and "Esc/Ctrl+P pause" in actions
+    assert "cmds:" in renderer.action_bar(120)
+
+    # ActivityHook emits delegation id + inspect command + steering state on FlightPanel
+    panel_out = _FakeTty()
+    panel = FlightPanel(panel_out, TuiRenderer(color=False))
+    panel.open(app.session)
+    ctrl = InterruptController()
+    hook = ActivityHook(panel_out, TuiRenderer(color=False), panel=panel, controller=ctrl)
+    hook.on_event(
+        StepEvent(
+            EventKind.INVOKE_ENTER,
+            1,
+            0,
+            "Review plan critically",
+            run_id="abc123",
+            model="agy-cli:gemini-4-neon-high",
+        )
+    )
+    hook.on_event(
+        StepEvent(
+            EventKind.INVOKE_EXIT,
+            1,
+            1,
+            "Review plan critically",
+            run_id="abc123",
+            model="agy-cli:gemini-4-neon-high",
+            result="3 defects found",
+        )
+    )
+    hook.set_modal("steer")
+    hook.on_event(StepEvent(EventKind.MODEL_EXIT, 0, 1, "root", usage=Usage(input_tokens=10)))
+    hook.set_modal("")
+    panel.close()
+    panel_text = panel_out.getvalue()
+    assert "#abc123" in panel_text
+    assert "Ctrl+T" in panel_text
+    assert "/delegations abc123" in panel_text
+    assert "STEER:" in panel_text
+
+    # InterruptWatcher live steering via Ctrl+S (0x13) and `s` while paused, plus cancel restore
+    s_ctrl = InterruptController()
+    answers = iter(["fan out with swarm", "", "check tests"])
+    watcher = InterruptWatcher(
+        io.StringIO(), s_ctrl, WatcherCallbacks(on_steer=lambda: next(answers))
+    )
+    assert "steering queued: fan out with swarm" in watcher.handle_byte("\x13")
+    assert s_ctrl.level is InterruptLevel.NONE
+    assert s_ctrl.drain_steering(0) == ["fan out with swarm"]
+
+    assert "steer cancelled" in watcher.handle_byte("\x13")
+    assert s_ctrl.level is InterruptLevel.NONE
+
+    assert "paused" in watcher.handle_byte("\x1b")
+    assert "steering queued: check tests" in watcher.handle_byte("s")
+    assert s_ctrl.level is InterruptLevel.NONE
+    assert s_ctrl.drain_steering(0) == ["check tests"]
+
+
+def test_flight_panel_zoom_resize_cleanup_and_live_delegation_inspector(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Zoom/resize clears old panel rows without homing cursor; Ctrl+T inspects live delegations."""
+    # 1) FlightPanel zoom-out, zoom-in, tiny pane, and zero trailing-space reflow padding
+    size = [os.terminal_size((100, 24))]
+    monkeypatch.setattr("shutil.get_terminal_size", lambda _fb=(100, 24): size[0])
+    renderer = TuiRenderer(color=False)
+    store = SessionStore(tmp_path / "sessions")
+    session = store.create("sim:fast", Effort.HIGH, 128_000)
+
+    bar = renderer.flight_panel(session, 160)
+    assert not bar.endswith("   ")
+
+    panel_out = _FakeTty()
+    panel = FlightPanel(panel_out, renderer)
+    panel.open(session)
+    panel_out.truncate(0)
+    panel_out.seek(0)
+
+    # Zoom out (24 -> 36 rows): SIGWINCH defers work; next write clears old rows 23..24 & restores cursor
+    size[0] = os.terminal_size((140, 36))
+    signal.raise_signal(signal.SIGWINCH)
+    assert panel_out.getvalue() == ""
+    panel.write("output line\n")
+    grow_out = panel_out.getvalue()
+    assert "\x1b[23;1H\x1b[2K\x1b[24;1H\x1b[2K" in grow_out
+    assert "\x1b[1;34r\x1b8" in grow_out
+    assert "\x1b[?2026h" in grow_out and "\x1b[?2026l" in grow_out
+    assert "output line\n" in grow_out
+
+    # Zoom in (36 -> 16 rows): cursor clamped to scroll_end=14 so it never lands on pinned rows 15..16
+    panel_out.truncate(0)
+    panel_out.seek(0)
+    size[0] = os.terminal_size((80, 16))
+    signal.raise_signal(signal.SIGWINCH)
+    panel.refresh()
+    shrink_out = panel_out.getvalue()
+    assert "\x1b[1;14r\x1b[14;1H" in shrink_out
+
+    # Tiny pane (< MIN_PANEL_ROWS): resets scroll margins cleanly
+    panel_out.truncate(0)
+    panel_out.seek(0)
+    size[0] = os.terminal_size((80, 5))
+    panel.refresh()
+    assert panel.active is False
+    assert "\x1b[r" in panel_out.getvalue()
+
+    # 2) Live delegation inspection mid-run via Ctrl+T (`\x14`) and `d` while paused + modal buffering
+    registry = BackendRegistry()
+    registry.register(_TelemetryBackend(Usage(input_tokens=50, output_tokens=20)))
+    # Keys: Enter picks running child #live01 on 1st Ctrl+T; Down+Down+Enter picks root on 2nd; Esc cancels 3rd
+    tty_in = _FakeTty("\r\x1b[B\x1b[B\r\x1b")
+    tty_out = _FakeTty()
+    size[0] = os.terminal_size((120, 30))
+    app = TuiApp(
+        config=TuiConfig(backend_spec="sim:fast"),
+        registry=registry,
+        store=store,
+        streams=TuiStreams(tty_in, tty_out),
+    )
+
+    trace = TraceHook()
+    ctrl = InterruptController()
+    activity = ActivityHook(tty_out, TuiRenderer(color=False), panel=app.panel, controller=ctrl)
+    watcher = InterruptWatcher(
+        tty_in,
+        ctrl,
+        WatcherCallbacks(on_inspect=lambda: app.inspect_live(trace, activity)),
+    )
+    assert "no live delegations" in watcher.handle_byte("\x14")
+
+    # Seed an in-flight running child, a completed child, and a root step
+    for ev in (
+        StepEvent(EventKind.INVOKE_ENTER, 0, 0, "Root task", run_id="root00", model="sim:fast"),
+        StepEvent(
+            EventKind.EXEC_EXIT,
+            0,
+            1,
+            "Root task",
+            code="print('root step')",
+            stdout="root step\n",
+            run_id="root00",
+            model="sim:fast",
+        ),
+        StepEvent(
+            EventKind.INVOKE_ENTER,
+            1,
+            0,
+            "Audit security posture live",
+            run_id="live01",
+            model="agy-cli:gemini-4-neon-high",
+        ),
+        StepEvent(
+            EventKind.MODEL_EXIT,
+            1,
+            1,
+            "Audit security posture live",
+            usage=Usage(input_tokens=300, output_tokens=40),
+            run_id="live01",
+            model="agy-cli:gemini-4-neon-high",
+        ),
+        StepEvent(
+            EventKind.EXEC_EXIT,
+            1,
+            1,
+            "Audit security posture live",
+            code="print('checking auth')",
+            stdout="checking auth\n",
+            run_id="live01",
+            model="agy-cli:gemini-4-neon-high",
+        ),
+        StepEvent(
+            EventKind.INVOKE_ENTER,
+            1,
+            0,
+            "Finished critic check",
+            run_id="done02",
+            model="deepseek:deepseek-flash",
+        ),
+        StepEvent(
+            EventKind.INVOKE_EXIT,
+            1,
+            1,
+            "Finished critic check",
+            result="2 defects",
+            run_id="done02",
+            model="deepseek:deepseek-flash",
+        ),
+    ):
+        trace.on_event(ev)
+
+    # Trigger Ctrl+T mid-run -> selects running child #live01
+    assert watcher.handle_byte("\x14") == ""
+    # Pause and press `d` -> selects root turns
+    assert "paused" in watcher.handle_byte("\x1b")
+    assert watcher.handle_byte("d") == ""
+    # Ctrl+T and Esc -> cancels cleanly
+    assert watcher.handle_byte("\x14") == ""
+
+    # Verify ActivityHook buffers live lines during modal and flushes cleanly afterwards
+    activity.set_modal("inspect")
+    activity.on_event(
+        StepEvent(
+            EventKind.EXEC_EXIT,
+            0,
+            2,
+            "Root task",
+            code="print('buffered-during-modal')",
+            stdout="buffered-during-modal\n",
+            run_id="root00",
+            model="sim:fast",
+        )
+    )
+    assert "buffered-during-modal" not in tty_out.getvalue()
+    activity.set_modal("")
+
+    inspected = tty_out.getvalue()
+    assert "● running" in inspected and "✓ done" in inspected
+    assert "↳ delegation live01 (depth 1) [running]" in inspected
+    assert "Audit security posture live" in inspected
+    assert "(running…)" in inspected
+    assert "checking auth" in inspected
+    assert "root step" in inspected
+    assert "buffered-during-modal" in inspected
+
+
+def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None:
+    """Launch banner renders a framed mathematical golden spiral and cohesive φ iconography."""
+    store = SessionStore(tmp_path / "sessions")
+    session = store.create("deepseek:deepseek-flash", Effort.MEDIUM, 1_000_000)
+
+    # Wide launch intro includes the golden-cut frame, Braille spiral, equation, and session spec.
+    colored = TuiRenderer(color=True)
+    wide = colored.banner(session, show_status=False, width=100)
+    assert "╭" in wide and "┬" in wide and "┤" in wide and "╰" in wide
+    assert "φ phi" in wide and "φ = 1 + 1/φ" in wide
+    assert colored.theme.gold in wide
+    assert "deepseek:deepseek-flash" in wide
+    assert any("\u2801" <= ch <= "\u28ff" for ch in wide)
+
+    # Narrow terminals degrade cleanly to a compact spiral-free header without line-wrap glitches.
+    narrow = TuiRenderer(color=False).banner(session, show_status=True, width=50)
+    assert "φ phi" in narrow and "cmds" in narrow and "model:" in narrow
+    assert "╭" not in narrow
+
+    # Unified golden-spiral iconography across prompt, answer, FlightPanel, and spinner.
+    assert TuiRenderer(color=False).prompt_prefix() == GLYPHS.prompt
+    assert TuiRenderer(color=False).answer("ok").startswith(GLYPHS.answer)
+    assert GLYPHS.ready in TuiRenderer(color=False).flight_panel(session, 140)
+    assert DEFAULT_SPIRAL.framed_rows()[0][0].startswith("╭")
+
+    # Tall spiral canvas exercises the width-constrained golden-ratio branch too.
+    tall = GoldenSpiral(cols=4, rows=6, subdivisions=9).braille_rows()
+    assert len(tall) == 6
+    assert any("\u2801" <= ch <= "\u28ff" for row in tall for ch in row)

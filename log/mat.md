@@ -133,3 +133,35 @@ feels like stealing if we do not mention the references of jaz and freehand and 
 ## prompt
 
 great, commit push, now we can say this can be done from phi to validate the godelian angle on a subtle reference in the readme
+
+# 2026-12-08
+## prompt
+
+about /session 20261210-110813-f62c
+- i would love to have steering option
+- the fight panel should display available actions during prompt execution (esc, pause, stop, steer...)
+- i feel the current prompt is taking too long, while a swarm of delegated minions should be more useful. because the task seems fit to parallel exec because it consists of search of independent web content.
+- now it has launched a critic agent, but i can not see how to access it, concise description should be displayed to allow inspection of delegated sessions
+- the session has ended and treats deepseek as critic, but the main session runs on deepseek-flash
+- i do not know what are the 2 last columns in the flight panel next to cache
+
+about session last
+- /model does not list models for provider gemini-cli, just default
+- more at [ext](obsidian://open?vault=phi&file=log%2Fext) latest entry
+## prompt
+
+good but i was zooming and scrolling the terminal and the render become scrambled, see [ext](obsidian://open?vault=phi&file=log%2Fext)
+still i was not able to inspect the live delegated sessions, just after completion
+
+## prompt
+
+- tui needs some decoration at launch
+- why nobody noticed phi is the ratio for the self-referntial fractal geometry of the golden spiral
+- this could be the material for the identity and visuals
+	- tui intro
+	- icons
+	- visual assets in the readme and other human surfaces
+
+## prompt
+
+- great commit push

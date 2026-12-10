@@ -10,8 +10,10 @@ from phi.backends.registry import ModelInfo
 from phi.core.models import Usage
 from phi.tui.markdown import DEFAULT_THEME, Highlighter, MarkdownRenderer, Theme
 from phi.tui.session import DelegationRecord, DelegationStep, Exchange, SessionRecord
+from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS
 
 METER_WIDTH = 10
+BANNER_SPIRAL_MIN_WIDTH = 72
 EDITOR_KEYS_HELP: tuple[tuple[str, str], ...] = (
     ("← / →", "Move cursor one character left / right."),
     ("Ctrl+← / Ctrl+→", "Jump cursor one word left / right (Alt+B / Alt+F)."),
@@ -22,6 +24,8 @@ EDITOR_KEYS_HELP: tuple[tuple[str, str], ...] = (
     ("↑ / ↓", "Navigate persistent command history."),
     ("Tab", "Complete or cycle `/` commands, arguments, and `@folder/file`."),
     ("Ctrl+O (run)", "Cycle live execution zoom (`compact` → `normal` → `verbose`)."),
+    ("Ctrl+T / d (run)", "Inspect live running or completed delegated sessions (`d` paused)."),
+    ("Ctrl+S / s (run)", "Steer the active run live without aborting (`s` while paused)."),
     ("Ctrl+P / Esc (run)", "Pause or resume the active run cleanly."),
     ("Ctrl+X (run)", "Cancel delegated / swarm children while keeping root alive."),
     ("Ctrl+C (run / x2)", "Stop current turn (press twice or Ctrl+\\ for emergency kill)."),
@@ -31,12 +35,14 @@ EDITOR_KEYS_HELP: tuple[tuple[str, str], ...] = (
 
 @dataclass(frozen=True, slots=True)
 class LiveMetrics:
-    """In-flight activity, workspace/branch label, and mid-turn token delta for FlightPanel."""
+    """In-flight activity, action bar hints, workspace/branch, and mid-turn tokens for FlightPanel."""
 
     activity: str = ""
     usage: Usage = field(default_factory=Usage)
     last_prompt_tokens: int = 0
     workspace: str = ""
+    action_hint: str = ""
+    steering_queued: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,12 +101,28 @@ class TuiRenderer:
 
     def prompt_prefix(self) -> str:
         """Render the styled interactive input prompt marker."""
-        return self._style("> ", self.theme.accent)
+        return self._style(GLYPHS.prompt, self.theme.gold)
 
-    def banner(self, session: SessionRecord, *, show_status: bool = True) -> str:
-        """Render the compact opening guide and optional inline status bar (non-TTY)."""
-        title = self._style("phi", self.theme.accent)
-        subtitle = self._style("composable recursive AI harness (open models first)", self.theme.dim)
+    def _style_spiral_row(self, left: str, inner: str, right: str) -> str:
+        if not inner:
+            return self._style(left, self.theme.dim)
+        return (
+            self._style(left, self.theme.dim)
+            + self._style(inner, self.theme.gold)
+            + self._style(right, self.theme.dim)
+        )
+
+    def _format_key_pairs(self, pairs: tuple[tuple[str, str], ...]) -> str:
+        return "  ".join(f"{self._style(key, self.theme.arg)} {desc}" for key, desc in pairs)
+
+    def _banner_info_rows(self, session: SessionRecord) -> tuple[str, ...]:
+        mark = self._style(f"{GLYPHS.phi} phi", self.theme.gold)
+        tagline = self._style("composable recursive AI harness", self.theme.accent)
+        ratio = self._style(
+            f"{GLYPHS.phi} = 1 + 1/{GLYPHS.phi} · open models first · "
+            "isolated Python REPL · algebraic hooks",
+            self.theme.dim,
+        )
         cmds = "  ".join(
             self._style(name, self.theme.command)
             for name in (
@@ -115,21 +137,57 @@ class TuiRenderer:
                 "/help",
             )
         )
-        keys = "  ".join(
-            f"{self._style(k, self.theme.arg)} {desc}"
-            for k, desc in (
+        nav_keys = self._format_key_pairs(
+            (
                 ("↑/↓", "history"),
                 ("Tab", "complete"),
                 ("@", "files"),
                 ("Ctrl+O", "zoom"),
-                ("Ctrl+P", "pause"),
+                ("Ctrl+T", "inspect"),
+            )
+        )
+        live_keys = self._format_key_pairs(
+            (
+                ("Ctrl+S", "steer"),
+                ("Esc/Ctrl+P", "pause"),
                 ("Ctrl+X", "kill kids"),
                 ("Ctrl+C/\\", "stop/kill"),
             )
         )
-        cmds_line = f"  {self._style('cmds', self.theme.dim)}  {cmds}"
-        keys_line = f"  {self._style('keys', self.theme.dim)}  {keys}"
-        lines = [f"{title} — {subtitle}", cmds_line, keys_line]
+        short_id = session.session_id.rsplit("-", 1)[-1]
+        spec_line = (
+            f"{self._style('spec', self.theme.dim)}  "
+            f"{self._style(session.backend_spec, self.theme.bold)} · "
+            f"{self._style(str(session.effort), self.theme.builtin)} · "
+            f"{self._style(f'sess:{short_id}', self.theme.dim)}"
+        )
+        return (
+            f"{mark}  {tagline}",
+            ratio,
+            f"{self._style('cmds', self.theme.dim)}  {cmds}",
+            f"{self._style('keys', self.theme.dim)}  {nav_keys}",
+            f"{self._style('live', self.theme.dim)}  {live_keys}",
+            spec_line,
+        )
+
+    def banner(
+        self,
+        session: SessionRecord,
+        *,
+        show_status: bool = True,
+        width: int | None = None,
+    ) -> str:
+        """Render the golden-spiral launch intro and optional inline status bar (non-TTY)."""
+        cols = self.term_width() if width is None else width
+        info = self._banner_info_rows(session)
+        if cols >= BANNER_SPIRAL_MIN_WIDTH:
+            spiral = DEFAULT_SPIRAL.framed_rows()
+            lines = [
+                f"{self._style_spiral_row(left, inner, right)}  {text}"
+                for (left, inner, right), text in zip(spiral, info, strict=True)
+            ]
+        else:
+            lines = [info[0], f"  {info[2]}", f"  {info[3]}", f"  {info[4]}"]
         if show_status:
             lines.append(self.status_bar(session))
         return "\n".join(lines)
@@ -150,7 +208,7 @@ class TuiRenderer:
         ctx_frac = min(1.0, last_in / max(1, stats.context_window))
         cache_rate = min(1.0, cached / in_tok) if in_tok > 0 else 0.0
         ctx_prefix = "~" if (not metrics.last_prompt_tokens and stats.estimated_context) else ""
-        parts = [metrics.activity or "● ready"]
+        parts = [metrics.activity or GLYPHS.ready]
         if metrics.workspace:
             parts.append(metrics.workspace)
         parts.extend(
@@ -162,11 +220,24 @@ class TuiRenderer:
                 f"cache {cache_rate * 100:.0f}%",
             ]
         )
+        if metrics.steering_queued > 0:
+            parts.append(f"steer:{metrics.steering_queued}")
         if session.delegations:
-            parts.append(f"del {len(session.delegations)}")
-        parts.append(f"#{session.session_id.rsplit('-', 1)[-1]}")
+            parts.append(f"deleg {len(session.delegations)}")
+        parts.append(f"sess:{session.session_id.rsplit('-', 1)[-1]}")
         raw = self.fit(" " + " │ ".join(parts) + " ", width)
-        return self._style(raw.ljust(width), "\x1b[7m")
+        # Never pad trailing spaces past raw: terminal zoom/reflow wraps padded bars into ghost rows.
+        return self._style(raw, "\x1b[7m")
+
+    def action_bar(self, width: int, live: LiveMetrics | None = None) -> str:
+        """Render the bottom action-hint row showing live execution hotkeys or idle commands."""
+        metrics = live or LiveMetrics()
+        text = (
+            metrics.action_hint
+            or "cmds: /select /model /nav /delegations /trace /session /help │ ↑/↓ history · Tab · @"
+        )
+        raw = self.fit(f" {text}", width)
+        return self._style(raw, self.theme.dim)
 
     def status_bar(self, session: SessionRecord) -> str:
         """Render the compact single-line telemetry bar showing model, effort, tokens, ctx, cache."""
@@ -256,7 +327,7 @@ class TuiRenderer:
 
     def answer(self, text: str) -> str:
         """Format a model answer block through the minimal terminal MarkdownRenderer."""
-        prefix = self._style("phi>", f"{self.theme.bold}{self.theme.ok}")
+        prefix = self._style(GLYPHS.answer, f"{self.theme.bold}{self.theme.ok}")
         body = self.markdown.render(text)
         sep = "\n" if "\n" in text else " "
         return f"{prefix}{sep}{body}"
@@ -267,7 +338,9 @@ class TuiRenderer:
         clipped = raw_lines[-max_lines:] if max_lines > 0 and len(raw_lines) > max_lines else raw_lines
         omitted = len(raw_lines) - len(clipped)
         header = self._style(
-            f"⚙ output ({omitted} earlier line(s) omitted):" if omitted else "⚙ output:",
+            f"{GLYPHS.exec} output ({omitted} earlier line(s) omitted):"
+            if omitted
+            else f"{GLYPHS.exec} output:",
             self.theme.dim,
         )
         lines = [self._style(f"  │ {line}", self.theme.dim) for line in clipped]
@@ -405,6 +478,25 @@ class TuiRenderer:
             )
         return tuple(rows)
 
+    def delegations_summary(self, delegations: list[DelegationRecord]) -> tuple[str, ...]:
+        """Render a concise post-run summary of recorded delegations with inspection commands."""
+        if not delegations:
+            return ()
+        header = self._style(
+            f"  ↳ {len(delegations)} delegated run(s) recorded — "
+            "inspect with `/delegations <id|#>` or `/nav`:",
+            self.theme.accent,
+        )
+        rows = [header]
+        for idx, rec in enumerate(delegations, start=1):
+            tok = self.format_tokens(rec.usage.total_tokens)
+            task_short = self.fit(rec.task.splitlines()[0].strip(), 52) if rec.task.strip() else ""
+            rows.append(
+                f"    {idx}. #{rec.delegation_id}  d{rec.depth}  [{rec.backend_spec}]  "
+                f"{len(rec.steps)}t · {tok} tok  {task_short}"
+            )
+        return tuple(rows)
+
     def delegations_table(self, delegations: list[DelegationRecord]) -> tuple[str, ...]:
         """Render delegated and swarm child runs recorded in the active session."""
         if not delegations:
@@ -420,10 +512,19 @@ class TuiRenderer:
             )
         return tuple(rows)
 
-    def delegation_detail(self, record: DelegationRecord) -> tuple[str, ...]:
+    def delegation_detail(
+        self,
+        record: DelegationRecord,
+        *,
+        status: str = "",
+    ) -> tuple[str, ...]:
         """Render a full inspectable breakdown of one delegated or swarm child run."""
+        badge = f" [{status}]" if status else ""
         lines = [
-            self._style(f"↳ delegation {record.delegation_id} (depth {record.depth})", self.theme.accent),
+            self._style(
+                f"↳ delegation {record.delegation_id} (depth {record.depth}){badge}",
+                self.theme.accent,
+            ),
             f"  model:   {record.backend_spec}",
             f"  task:    {record.task}",
             f"  tokens:  {record.usage.total_tokens:,} "
@@ -462,7 +563,7 @@ class TuiRenderer:
             )
         ]
         for step in exchange.steps:
-            icon = "✗" if step.error.strip() else "⚙"
+            icon = GLYPHS.err if step.error.strip() else GLYPHS.exec
             code_head = self.code_preview(step.code)
             tok_s = f" · {self.format_tokens(step.tokens)} tok" if step.tokens else ""
             row = f"  ├─ {icon} t{step.turn}  {self.fit(code_head, 42)}{tok_s}"

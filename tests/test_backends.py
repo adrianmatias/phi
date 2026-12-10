@@ -331,3 +331,87 @@ def test_cli_backend_executes_and_decodes_json_and_errors(
     monkeypatch.setattr(subprocess, "run", raise_timeout)
     with pytest.raises(BackendError, match="failed"):
         backend.complete(msgs)
+
+
+def test_cli_model_catalog_live_discovery_and_auth_error_diagnostics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CLI providers expose known + live-discovered models and format exit-41 auth hints cleanly."""
+    agy_out = (
+        "\r⠋ Fetching available models...\rgemini-4-neon-high             Gemini 4 Neon (High)\n"
+        "gemini-4-custom-beta           Gemini 4 Custom Beta\n"
+    )
+    gemini_out = (
+        "Available Gemini Models:\n\n"
+        "auto (Auto)\n"
+        "  Description:   Let Gemini CLI decide\n\n"
+        "gemini-2.5-pro (gemini-2.5-pro)\n"
+        "gemini-3.5-pro-next (Gemini 3.5 Pro Next)\n"
+    )
+    assert CliBackend.parse_models_output(agy_out) == (
+        ("gemini-4-neon-high", "Gemini 4 Neon (High)"),
+        ("gemini-4-custom-beta", "Gemini 4 Custom Beta"),
+    )
+    assert CliBackend.parse_models_output(gemini_out) == (
+        ("auto", "Auto"),
+        ("gemini-2.5-pro", "gemini-2.5-pro"),
+        ("gemini-3.5-pro-next", "Gemini 3.5 Pro Next"),
+    )
+
+    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd[0] == "agy":
+            return subprocess.CompletedProcess(cmd, 0, stdout=agy_out, stderr="")
+        if cmd[0] == "gemini":
+            return subprocess.CompletedProcess(cmd, 0, stdout=gemini_out, stderr="")
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="nope")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.delenv("PHI_NO_CLI_DISCOVERY", raising=False)
+
+    registry = BackendRegistry()
+    gem_specs = [m.spec for m in registry.models_for("gemini-cli")]
+    assert "gemini-cli:default" in gem_specs
+    assert "gemini-cli:gemini-2.5-pro" in gem_specs
+    assert "gemini-cli:gemini-3.5-flash" in gem_specs
+    assert "gemini-cli:gemini-3.5-pro-next" in gem_specs
+    # Cached on second lookup
+    assert len(calls) == 1
+    assert [m.spec for m in registry.models_for("gemini-cli")] == gem_specs
+    assert len(calls) == 1
+
+    agy_specs = [m.spec for m in registry.models_for("agy-cli")]
+    assert "agy-cli:gemini-4-neon-high" in agy_specs
+    assert "agy-cli:gemini-4-custom-beta" in agy_specs
+
+    # Exit-41 JSON auth failure is extracted cleanly with login hint (never cut mid-JSON)
+    gem_backend = CliBackend(next(item for item in CLI_SPECS if item.provider == "gemini-cli"))
+    auth_json = json.dumps(
+        {
+            "session_id": "abc",
+            "error": {
+                "type": "Error",
+                "message": "Please set an Auth method in your settings.json or GEMINI_API_KEY",
+            },
+        }
+    )
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 41, stdout=auth_json, stderr=""),
+    )
+    with pytest.raises(BackendError, match="phi auth login gemini-cli") as exc_info:
+        gem_backend.complete((Message(role=Role.USER, content="hi"),))
+    assert "Please set an Auth method" in str(exc_info.value)
+    assert '"session_id"' not in str(exc_info.value)
+
+    # Graceful fallback when CLI discovery fails or is disabled
+    monkeypatch.setenv("PHI_NO_CLI_DISCOVERY", "1")
+    fresh_reg = BackendRegistry()
+    assert any(m.spec == "gemini-cli:gemini-2.5-pro" for m in fresh_reg.models_for("gemini-cli"))
+    monkeypatch.delenv("PHI_NO_CLI_DISCOVERY", raising=False)
+    monkeypatch.setattr("shutil.which", lambda _name: None)
+    assert gem_backend.discover_models() == ()

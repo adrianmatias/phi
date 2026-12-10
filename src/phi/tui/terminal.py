@@ -166,6 +166,7 @@ class KeyReader:
                 old = termios.tcgetattr(self._fd)
                 self._saved = list(old)
                 mode = list(old)
+                mode[0] = int(mode[0]) & ~termios.IXON
                 mode[3] = int(mode[3]) & ~(termios.ECHO | termios.ICANON | termios.ISIG)
                 cc = list(mode[6])
                 cc[termios.VMIN] = 1

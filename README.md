@@ -1,9 +1,12 @@
+![phi — golden spiral recursive AI harness](assets/phi-banner.svg)
+
 # phi
 
 > *The `phi` that can be fully stated in a README is not the full `phi`.*
 
-A near-native Python harness built around one recursive primitive — `invoke` — with `pydantic` as
-its only runtime dependency. Built with and works naturally alongside
+A near-native Python harness built around one recursive primitive — `invoke` — named for the golden
+ratio (`φ = 1 + 1/φ`), where one self-referential rule generates the fractal geometry of the golden
+spiral. `pydantic` is its only runtime dependency; built with and works naturally alongside
 [ini](https://github.com/adrianmatias/ini).
 
 *The thesis, the TUI section and the lineage below were written by `phi` running in `phi`'s own
@@ -66,6 +69,8 @@ step further into **sovereign decoupling**.
   `gemini-api`, `openai`) and official subscription CLIs (`agy-cli`, `gemini-cli`, `claude-cli`,
   `codex-cli`) swap through a single `complete()` interface.
 
+![phi golden-spiral self-referential architecture](assets/phi-architecture.svg)
+
 ```python
 from phi import BudgetPool, RecursionLimit, ReturnType, TraceHook, delegate, invoke, scope, swarm
 from phi.backends import BackendRegistry
@@ -83,18 +88,21 @@ with scope(backend=backend, model=model, hooks=(guards,)):
 
 ## the TUI (`phi`)
 
-Open plain `phi` in any directory to use the loop interactively — or `phi -l` to pick up your last
-session with a tail preview.
+Open plain `phi` in any directory to launch into the golden-spiral intro (`φ = 1 + 1/φ`) and
+interactive loop — or `phi -l` to pick up your last session with a tail preview.
 
 ![phi interactive TUI walkthrough](assets/phi-tui-demo.gif)
 
 ### live execution, delegation, and Markdown
 
 Root turns and delegated children stream into a live indented tree you can zoom mid-run with
-`Ctrl+O` (`compact` → `normal` → `verbose`) or inspect afterward with `/trace` and `/delegations`.
-The bottom row stays pinned via VT100 scroll margins (`DECSTBM`), resizing with your terminal and
-showing live activity, `dir (branch)`, `provider:model`, effort, tokens, context-window fill,
-KV-cache hit rate, and session ID.
+`Ctrl+O` (`compact` → `normal` → `verbose`), inspect live while running with `Ctrl+T` (`d` when
+paused), steer live with `Ctrl+S`, or browse afterward with `/trace` and `/delegations`.
+The bottom two rows stay pinned via VT100 scroll margins (`DECSTBM`), resizing cleanly with your
+terminal: the telemetry bar shows live activity, `dir (branch)`, `provider:model`, effort, tokens,
+context-window fill, KV-cache hit rate, delegation count (`deleg`), and short session ID (`sess:`),
+while the action bar underneath displays live execution hotkeys (`Ctrl+S` steer, `Ctrl+T` inspect,
+`Esc`/`Ctrl+P` pause, `Ctrl+O` zoom, `Ctrl+X` kill kids, `Ctrl+C`/`Ctrl+\` stop/kill).
 
 ![phi live trace, delegation, Markdown rendering, and pinned flight panel](assets/phi-tui-live.png)
 
@@ -145,6 +153,8 @@ complete workspace paths and attach them to the turn.
 | `Ctrl+U` / `Ctrl+K` | prompt | Clear line before / after cursor |
 | `Ctrl+C` / `Ctrl+D` | prompt | Cancel current line / exit `phi` on an empty line |
 | `Ctrl+O` | running | Cycle live observability zoom (`compact` → `normal` → `verbose`) |
+| `Ctrl+T` (or `d` paused) | running | Open live inspector for running/completed delegated sessions and root turns |
+| `Ctrl+S` (or `s` paused) | running | Steer the active run live without aborting (queued as `[User steering]`) |
 | `Ctrl+P` or bare `Esc` | running | Pause or resume the active run cleanly (`r` / `Enter` also resumes) |
 | `Ctrl+X` | running | Cancel delegated / swarm children while keeping the root session alive |
 | `Ctrl+C` | running | Stop the current turn cleanly and preserve partial telemetry |
@@ -209,3 +219,14 @@ uv run python -m ci gates --prove  # verify every gate rejects its planted defec
 uv run python -m ci domain --write # re-render domain.md ontology from AST
 uv run pytest                      # behaviour test suite alone
 ```
+
+## visual identity
+
+All visual marks derive from the exact golden rectangle (`φ : 1`) and its self-referential
+Fibonacci subdivisions (`src/phi/tui/spiral.py` in the TUI, SVG/PNG in `assets/`):
+
+| asset | use |
+|---|---|
+| [`assets/phi-mark.svg`](assets/phi-mark.svg) · [`phi-icon.png`](assets/phi-icon.png) · [`phi-icon-64.png`](assets/phi-icon-64.png) | App icon, repo avatar, Omarchy/desktop launcher, favicon |
+| [`assets/phi-icon-mono.svg`](assets/phi-icon-mono.svg) | Transparent golden-spiral vector mark for bars, badges, and docs |
+| [`assets/phi-banner.svg`](assets/phi-banner.svg) · [`phi-architecture.svg`](assets/phi-architecture.svg) | Hero header and self-referential fractal architecture diagram |

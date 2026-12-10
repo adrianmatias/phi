@@ -129,6 +129,11 @@ class TraceHook(Hook):
             self.events.append(event)
         return Effect.ok()
 
+    def snapshot(self) -> tuple[StepEvent, ...]:
+        """Return a thread-safe immutable snapshot of recorded lifecycle events so far."""
+        with self._lock:
+            return tuple(self.events)
+
     def summary(self) -> list[dict[str, JsonValue]]:
         """Compact JSON-serializable trace of recorded lifecycle events."""
         return [
@@ -152,6 +157,7 @@ class InterruptController:
         self._resume = threading.Event()
         self._resume.set()
         self._killers: dict[int, tuple[int, Callable[[], None]]] = {}
+        self._steering: list[str] = []
         self._next_token = 1
 
     @property
@@ -193,6 +199,28 @@ class InterruptController:
             if self._level in (InterruptLevel.PAUSE, InterruptLevel.CANCEL_CHILDREN):
                 self._level = InterruptLevel.NONE
                 self._resume.set()
+
+    def steer(self, message: str) -> None:
+        """Queue a live steering instruction for injection into the root invocation."""
+        cleaned = message.strip()
+        if not cleaned:
+            return
+        with self._lock:
+            self._steering.append(cleaned)
+
+    def drain_steering(self, depth: int) -> list[str]:
+        """Consume queued steering instructions when executing at root depth."""
+        if depth > 0:
+            return []
+        with self._lock:
+            notes = list(self._steering)
+            self._steering.clear()
+            return notes
+
+    def pending_steering(self) -> int:
+        """Return count of queued live steering instructions waiting for injection."""
+        with self._lock:
+            return len(self._steering)
 
     def cancel_children(self) -> None:
         """Cancel and kill all active delegated/swarm children (`depth > 0`) while keeping root."""
@@ -245,6 +273,10 @@ class InterruptHook(Hook):
         self.controller = controller
 
     def on_event(self, event: StepEvent) -> Effect:
-        """Pause or abort execution according to the controller's active InterruptLevel."""
+        """Pause, abort, or inject queued live steering according to InterruptController."""
         self.controller.check(event.depth)
+        if event.kind in (EventKind.MODEL_ENTER, EventKind.INVOKE_EXIT) and (
+            notes := self.controller.drain_steering(event.depth)
+        ):
+            return Effect.inject("\n\n".join(f"[User steering]: {note}" for note in notes))
         return Effect.ok()

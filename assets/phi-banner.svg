@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340">
+  <defs>
+    <radialGradient id="bannerBg" cx="0.284" cy="0.661" r="0.68">
+      <stop offset="0%" stop-color="#161E2E"/>
+      <stop offset="48%" stop-color="#0D121C"/>
+      <stop offset="100%" stop-color="#080B11"/>
+    </radialGradient>
+    <linearGradient id="goldGrad" gradientUnits="userSpaceOnUse" x1="54.0" y1="292.4" x2="450.0" y2="47.6">
+      <stop offset="0%" stop-color="#D48B2A"/>
+      <stop offset="50%" stop-color="#F3C567"/>
+      <stop offset="100%" stop-color="#FDE9B2"/>
+    </linearGradient>
+    <filter id="phiGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.9" fill="#334155" opacity="0.28"/>
+    </pattern>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="336" rx="18" fill="url(#bannerBg)" stroke="#243044" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="336" rx="18" fill="url(#dotGrid)"/>
+
+  <rect x="54.00" y="47.63" width="244.74" height="244.74" fill="none" stroke="#2A364A" stroke-width="1.35" stroke-opacity="0.72"/>
+  <rect x="298.74" y="47.63" width="151.26" height="151.26" fill="none" stroke="#2A364A" stroke-width="1.27" stroke-opacity="0.66"/>
+  <rect x="356.52" y="198.89" width="93.48" height="93.48" fill="none" stroke="#2A364A" stroke-width="1.19" stroke-opacity="0.59"/>
+  <rect x="298.74" y="234.60" width="57.78" height="57.78" fill="none" stroke="#2A364A" stroke-width="1.11" stroke-opacity="0.52"/>
+  <rect x="298.74" y="198.89" width="35.71" height="35.71" fill="none" stroke="#2A364A" stroke-width="1.03" stroke-opacity="0.46"/>
+  <rect x="334.45" y="198.89" width="22.07" height="22.07" fill="none" stroke="#2A364A" stroke-width="0.95" stroke-opacity="0.39"/>
+  <rect x="342.88" y="220.96" width="13.64" height="13.64" fill="none" stroke="#2A364A" stroke-width="0.87" stroke-opacity="0.33"/>
+  <rect x="334.45" y="226.17" width="8.43" height="8.43" fill="none" stroke="#2A364A" stroke-width="0.79" stroke-opacity="0.26"/>
+  <rect x="334.45" y="220.96" width="5.21" height="5.21" fill="none" stroke="#2A364A" stroke-width="0.71" stroke-opacity="0.20"/>
+  <rect x="54.00" y="47.63" width="396.00" height="244.74" rx="4" fill="none" stroke="#3E4E68" stroke-width="1.6" stroke-opacity="0.85"/>
+  <text x="66.0" y="69.6" text-anchor="start" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#64748B" opacity="0.85">1</text>
+  <text x="438.0" y="67.6" text-anchor="end" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#64748B" opacity="0.85">1/φ</text>
+  <text x="440.0" y="282.4" text-anchor="end" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#64748B" opacity="0.85">1/φ²</text>
+  <path d="M 54.00 292.37 A 244.74 244.74 0 0 1 298.74 47.63 M 298.74 47.63 A 151.26 151.26 0 0 1 450.00 198.89 M 450.00 198.89 A 93.48 93.48 0 0 1 356.52 292.37 M 356.52 292.37 A 57.78 57.78 0 0 1 298.74 234.60 M 298.74 234.60 A 35.71 35.71 0 0 1 334.45 198.89 M 334.45 198.89 A 22.07 22.07 0 0 1 356.52 220.96 M 356.52 220.96 A 13.64 13.64 0 0 1 342.88 234.60 M 342.88 234.60 A 8.43 8.43 0 0 1 334.45 226.17 M 334.45 226.17 A 5.21 5.21 0 0 1 339.66 220.96" fill="none" stroke="#F5C76B" stroke-width="17.22" stroke-linecap="round" stroke-opacity="0.24" filter="url(#phiGlow)"/>
+  <path d="M 54.00 292.37 A 244.74 244.74 0 0 1 298.74 47.63" fill="none" stroke="url(#goldGrad)" stroke-width="8.20" stroke-linecap="round"/>
+  <path d="M 298.74 47.63 A 151.26 151.26 0 0 1 450.00 198.89" fill="none" stroke="url(#goldGrad)" stroke-width="7.24" stroke-linecap="round"/>
+  <path d="M 450.00 198.89 A 93.48 93.48 0 0 1 356.52 292.37" fill="none" stroke="url(#goldGrad)" stroke-width="6.38" stroke-linecap="round"/>
+  <path d="M 356.52 292.37 A 57.78 57.78 0 0 1 298.74 234.60" fill="none" stroke="url(#goldGrad)" stroke-width="5.63" stroke-linecap="round"/>
+  <path d="M 298.74 234.60 A 35.71 35.71 0 0 1 334.45 198.89" fill="none" stroke="url(#goldGrad)" stroke-width="4.97" stroke-linecap="round"/>
+  <path d="M 334.45 198.89 A 22.07 22.07 0 0 1 356.52 220.96" fill="none" stroke="url(#goldGrad)" stroke-width="4.39" stroke-linecap="round"/>
+  <path d="M 356.52 220.96 A 13.64 13.64 0 0 1 342.88 234.60" fill="none" stroke="url(#goldGrad)" stroke-width="3.87" stroke-linecap="round"/>
+  <path d="M 342.88 234.60 A 8.43 8.43 0 0 1 334.45 226.17" fill="none" stroke="url(#goldGrad)" stroke-width="3.42" stroke-linecap="round"/>
+  <path d="M 334.45 226.17 A 5.21 5.21 0 0 1 339.66 220.96" fill="none" stroke="url(#goldGrad)" stroke-width="3.01" stroke-linecap="round"/>
+  <circle cx="340.55" cy="224.73" r="13.52" fill="#F5C76B" opacity="0.28" filter="url(#phiGlow)"/>
+  <circle cx="340.55" cy="224.73" r="5.20" fill="#FFF5D6"/>
+  <circle cx="340.55" cy="224.73" r="2.86" fill="#F4C15D"/>
+
+  <line x1="480" y1="46" x2="480" y2="294" stroke="#263245" stroke-width="1"/>
+
+  <text x="508" y="128" font-family="JetBrainsMono Nerd Font, monospace" font-size="64" font-weight="700" xml:space="preserve"><tspan fill="url(#goldGrad)">φ</tspan><tspan dx="12" fill="#F1F5F9">phi</tspan></text>
+  <text x="720" y="114" font-family="JetBrainsMono Nerd Font, monospace" font-size="16" fill="#C9A45C" opacity="0.92">φ = 1 + 1/φ ≈ 1.6180339…</text>
+  <text x="508" y="168" font-family="Inter, Adwaita Sans, sans-serif" font-size="20" fill="#CBD5E1">Self-referential minimalism for sovereign AI harnesses.</text>
+  <text x="508" y="202" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" fill="#8191A8">one recursive primitive · isolated Python REPL · algebraic hooks · open models first</text>
+
+  <rect x="508.0" y="248.0" width="78.0" height="30" rx="7" fill="#111827" stroke="#F3C567" stroke-opacity="0.45" stroke-width="1.2"/><text x="547.0" y="267.5" text-anchor="middle" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" fill="#F3C567">invoke</text><rect x="596.0" y="248.0" width="96.0" height="30" rx="7" fill="#111827" stroke="#56D4DD" stroke-opacity="0.45" stroke-width="1.2"/><text x="644.0" y="267.5" text-anchor="middle" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" fill="#56D4DD">delegate</text><rect x="702.0" y="248.0" width="69.0" height="30" rx="7" fill="#111827" stroke="#C084FC" stroke-opacity="0.45" stroke-width="1.2"/><text x="736.5" y="267.5" text-anchor="middle" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" fill="#C084FC">swarm</text><rect x="781.0" y="248.0" width="69.0" height="30" rx="7" fill="#111827" stroke="#56D4DD" stroke-opacity="0.45" stroke-width="1.2"/><text x="815.5" y="267.5" text-anchor="middle" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" fill="#56D4DD">scope</text><rect x="860.0" y="248.0" width="123.0" height="30" rx="7" fill="#111827" stroke="#86EFAC" stroke-opacity="0.45" stroke-width="1.2"/><text x="921.5" y="267.5" text-anchor="middle" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" fill="#86EFAC">Hook | Hook</text><rect x="993.0" y="248.0" width="87.0" height="30" rx="7" fill="#111827" stroke="#F3C567" stroke-opacity="0.45" stroke-width="1.2"/><text x="1036.5" y="267.5" text-anchor="middle" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" fill="#F3C567">Backend</text>
+</svg>

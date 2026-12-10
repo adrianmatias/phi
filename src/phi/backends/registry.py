@@ -69,9 +69,23 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo("openrouter:anthropic/claude-sonnet-4", 200_000, "Claude Sonnet 4 via OpenRouter"),
     ModelInfo("openrouter:google/gemini-2.5-pro", 1_000_000, "Gemini 2.5 Pro via OpenRouter"),
     ModelInfo("agy-cli:default", 1_000_000, "Antigravity CLI plan default"),
-    ModelInfo("gemini-cli:default", 1_000_000, "Gemini CLI plan default"),
+    ModelInfo("agy-cli:gemini-4-neon-high", 1_000_000, "Gemini 4 Neon (High) via Antigravity"),
+    ModelInfo("agy-cli:gemini-4-neon-xhigh", 1_000_000, "Gemini 4 Neon (XHigh) via Antigravity"),
+    ModelInfo("agy-cli:gemini-4-carbon-high", 1_000_000, "Gemini 4 Carbon (High) via Antigravity"),
+    ModelInfo("agy-cli:gemini-4-hydrogen-high", 1_000_000, "Gemini 4 Hydrogen (High) via Antigravity"),
+    ModelInfo("agy-cli:claude-opus-5-5-high", 200_000, "Claude Opus 5.5 (High) via Antigravity"),
+    ModelInfo("agy-cli:claude-sonnet-5-5-high", 200_000, "Claude Sonnet 5.5 (High) via Antigravity"),
+    ModelInfo("gemini-cli:default", 1_048_576, "Gemini CLI plan default (auto)"),
+    ModelInfo("gemini-cli:auto", 1_048_576, "Auto — routes between 2.5 Pro & 3.5 Flash"),
+    ModelInfo("gemini-cli:gemini-2.5-pro", 1_048_576, "Gemini 2.5 Pro via Gemini CLI"),
+    ModelInfo("gemini-cli:gemini-3.5-flash", 1_048_576, "Gemini 3.5 Flash via Gemini CLI"),
+    ModelInfo("gemini-cli:gemini-3.1-flash-lite", 1_048_576, "Gemini 3.1 Flash Lite via Gemini CLI"),
     ModelInfo("claude-cli:default", 200_000, "Claude Code plan default"),
+    ModelInfo("claude-cli:opus", 200_000, "Claude Opus via Claude Code"),
+    ModelInfo("claude-cli:sonnet", 200_000, "Claude Sonnet via Claude Code"),
+    ModelInfo("claude-cli:haiku", 200_000, "Claude Haiku via Claude Code"),
     ModelInfo("codex-cli:default", 200_000, "Codex CLI plan default"),
+    ModelInfo("codex-cli:o3", 200_000, "OpenAI o3 via Codex CLI"),
     ModelInfo("gemini-api:gemini-2.5-flash", 1_000_000, "Gemini API fast"),
     ModelInfo("gemini-api:gemini-2.5-pro", 1_000_000, "Gemini API pro"),
     ModelInfo("openai:gpt-4.1-mini", 1_000_000, "OpenAI GPT-4.1 mini"),
@@ -139,6 +153,7 @@ class BackendRegistry:
     def __init__(self, store: CredentialStore | None = None) -> None:
         self.store = store or CredentialStore()
         self._backends: dict[str, Backend] = {}
+        self._discovered: dict[str, tuple[ModelInfo, ...]] = {}
         for http_spec in HTTP_SPECS:
             self.register(OpenAICompatibleBackend(http_spec, store=self.store))
         self.register(GeminiApiBackend(store=self.store))
@@ -148,13 +163,16 @@ class BackendRegistry:
     def register(self, backend: Backend) -> None:
         """Register or replace a backend under its provider name."""
         self._backends[backend.provider] = backend
+        self._discovered.pop(backend.provider, None)
 
     def backend(self, provider: str) -> Backend:
         """Look up one registered backend by provider name or raise BackendError."""
         found = self._backends.get(provider.strip())
         if found is None:
             known = ", ".join(sorted(self._backends))
-            raise BackendError(f"unknown backend `{provider}`; available: {known}")
+            raise BackendError(
+                f"unknown backend `{provider}`; available: {known} (use `provider:model`)"
+            )
         return found
 
     def resolve(self, spec: str) -> tuple[Backend, str]:
@@ -210,13 +228,35 @@ class BackendRegistry:
         """Format the canonical `provider:model` string for a resolved Backend and model name."""
         return f"{backend.provider}:{model or 'default'}"
 
+    def _cli_discovered_models(self, backend: CliBackend) -> tuple[ModelInfo, ...]:
+        if backend.provider in self._discovered:
+            return self._discovered[backend.provider]
+        if os.environ.get("PHI_NO_CLI_DISCOVERY", "").strip() in ("1", "true", "yes"):
+            return ()
+        window = PROVIDER_WINDOWS.get(backend.provider, DEFAULT_CONTEXT_WINDOW)
+        entries = tuple(
+            ModelInfo(f"{backend.provider}:{slug}", window, note)
+            for slug, note in backend.discover_models()
+        )
+        self._discovered[backend.provider] = entries
+        return entries
+
     def models_for(self, provider: str) -> tuple[ModelInfo, ...]:
-        """Return known catalog presets for one provider, falling back to its default model."""
+        """Return catalog and live-discovered models for one provider, falling back to default."""
         prefix = f"{provider}:"
-        matched = tuple(entry for entry in MODEL_CATALOG if entry.spec.startswith(prefix))
-        if matched:
-            return matched
+        static = [entry for entry in MODEL_CATALOG if entry.spec.startswith(prefix)]
         target = self.backend(provider)
+        discovered = (
+            self._cli_discovered_models(target) if isinstance(target, CliBackend) else ()
+        )
+        merged: list[ModelInfo] = list(static)
+        seen = {entry.spec for entry in merged}
+        for entry in discovered:
+            if entry.spec not in seen:
+                seen.add(entry.spec)
+                merged.append(entry)
+        if merged:
+            return tuple(merged)
         spec = self.canonical_spec(target, target.default_model)
         return (ModelInfo(spec, self.context_window(spec), f"{provider} default"),)
 

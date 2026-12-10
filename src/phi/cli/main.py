@@ -128,7 +128,7 @@ def _add_tui_session_flags(
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="phi",
-        description="Minimal near-native AI harness. Plain `phi` launches the interactive TUI.",
+        description="φ — minimal near-native recursive AI harness. Plain `phi` launches the TUI.",
     )
     _add_shared_runtime_flags(parser, suppress=True)
     _add_tui_session_flags(parser, suppress=True)

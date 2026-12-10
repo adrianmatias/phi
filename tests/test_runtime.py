@@ -412,3 +412,49 @@ def test_interrupt_controller_pause_cancel_children_stop_and_emergency_kill() ->
     ):
         invoke("Killed before start")
     assert kill_exc.value.level == str(InterruptLevel.EMERGENCY_KILL)
+
+
+def test_live_steering_and_runtime_model_awareness() -> None:
+    """Queued live steering injects at root without hijacking children; REPL exposes phi_model."""
+    ctrl = InterruptController()
+    ctrl.steer("   ")
+    assert ctrl.pending_steering() == 0
+    ctrl.steer("Use swarm for web lookups")
+    assert ctrl.pending_steering() == 1
+    assert ctrl.drain_steering(1) == []
+    assert ctrl.pending_steering() == 1
+
+    # Queue a second steering message right before done() on turn 1 to force a guided turn 2
+    class _SteerOnExit(Hook):
+        def __init__(self) -> None:
+            self.sent = False
+
+        def on_event(self, event: StepEvent) -> Effect:
+            if event.kind is EventKind.EXEC_EXIT and not self.sent:
+                self.sent = True
+                ctrl.steer("Also report phi_model and phi_backends")
+            return Effect.ok()
+
+    backend = ScriptedBackend(
+        "aware",
+        [
+            "```python\ndone('premature')\n```",
+            "```python\ndone({'model': phi_model, 'has_self': 'aware' in phi_backends})\n```",
+        ],
+    )
+    reg = BackendRegistry()
+    reg.register(backend)
+    with scope(
+        backend=backend,
+        registry=reg,
+        hooks=(_SteerOnExit() | InterruptHook(ctrl),),
+    ):
+        result = invoke("Check identity and steering")
+
+    assert result == {"model": "aware:scripted", "has_self": True}
+    assert "Runtime: active model = aware:scripted" in backend.seen_messages[0][1].content
+    assert "Use swarm for web lookups" in backend.seen_messages[0][1].content
+    assert "[User steering]: Also report phi_model and phi_backends" in (
+        backend.seen_messages[1][-1].content
+    )
+    assert ctrl.pending_steering() == 0

@@ -25,7 +25,7 @@ from phi.runtime.engine import Runtime
 from phi.runtime.scope import Scope, ScopeFrame
 from phi.tui.activity import ActivityHook, TraceZoom
 from phi.tui.commands import CommandRouter, SelectionHooks
-from phi.tui.interrupt import InterruptWatcher
+from phi.tui.interrupt import InterruptWatcher, WatcherCallbacks
 from phi.tui.panel import FlightPanel
 from phi.tui.render import TuiRenderer
 from phi.tui.session import (
@@ -131,8 +131,7 @@ class TuiApp:
         return self.store.create(canonical, self.config.effort, window)
 
     def _write(self, text: str) -> None:
-        self.out_stream.write(text + "\n")
-        self.out_stream.flush()
+        self.panel.write(text + "\n")
 
     def _sync_status(self) -> None:
         if self.panel.active:
@@ -238,11 +237,27 @@ class TuiApp:
 
     @classmethod
     def _extract_delegations(cls, trace: TraceHook, now: str) -> list[DelegationRecord]:
+        return [rec for rec, _ in cls._live_delegations(trace, now)]
+
+    @classmethod
+    def _live_delegations(
+        cls,
+        trace: TraceHook,
+        now: str = "",
+    ) -> list[tuple[DelegationRecord, bool]]:
+        stamp = now or datetime.now(UTC).isoformat(timespec="seconds")
         grouped: dict[str, list[StepEvent]] = {}
-        for ev in trace.events:
+        for ev in trace.snapshot():
             if ev.depth > 0 and ev.run_id:
                 grouped.setdefault(ev.run_id, []).append(ev)
-        return [cls._build_delegation(rid, evs, now) for rid, evs in grouped.items()]
+        results: list[tuple[DelegationRecord, bool]] = []
+        for rid, evs in grouped.items():
+            running = not any(ev.kind is EventKind.INVOKE_EXIT for ev in evs)
+            rec = cls._build_delegation(rid, evs, stamp)
+            if running and not rec.result:
+                rec = rec.model_copy(update={"result": "(running…)"})
+            results.append((rec, running))
+        return results
 
     def _composed_hooks(
         self,
@@ -323,8 +338,8 @@ class TuiApp:
             self._write(self.renderer.repl_output(root_stdout))
         self._write(self.renderer.answer(answer_text))
         if delegations:
-            count = len(delegations)
-            self._write(f"  ↳ {count} delegated run(s) recorded — inspect with /delegations")
+            for line in self.renderer.delegations_summary(delegations):
+                self._write(line)
         self._sync_status()
 
     def _ask_continue(
@@ -391,6 +406,62 @@ class TuiApp:
         self.zoom = activity.cycle_zoom()
         return f"🔍 live zoom: {self.zoom}"
 
+    def _prompt_steer(self, activity: ActivityHook) -> str | None:
+        activity.set_modal("steer")
+        try:
+            editor = LineEditor(self.renderer, prompt="steer> ")
+            return editor.read_line(self._reader, self.out_stream, [], on_clear=self.panel.refresh)
+        finally:
+            activity.set_modal("")
+
+    def _live_entry_label(self, rec: DelegationRecord, running: bool) -> str:
+        badge = "● running" if running else "✓ done   "
+        tok = self.renderer.format_tokens(rec.usage.total_tokens)
+        head = rec.task.splitlines()[0][:40] if rec.task.strip() else ""
+        return f"{badge}  d{rec.depth} #{rec.delegation_id} [{rec.backend_spec}] {len(rec.steps)}t {tok}  {head}"
+
+    def _render_live_choice(
+        self,
+        chosen: int,
+        items: list[tuple[DelegationRecord, bool]],
+        root_steps: list[DelegationStep],
+    ) -> None:
+        if chosen < len(items):
+            rec, running = items[chosen]
+            status = "running" if running else "done"
+            for line in self.renderer.delegation_detail(rec, status=status):
+                self._write(line)
+            return
+        for step in root_steps[-6:]:
+            for line in self.renderer.step_detail(step):
+                self._write(line)
+
+    def inspect_live(self, trace: TraceHook, activity: ActivityHook) -> str:
+        """Open the inline live inspector over running/completed delegations and recent root turns."""
+        items = self._live_delegations(trace)
+        root_steps = self._build_steps([ev for ev in trace.snapshot() if ev.depth == 0])
+        if not items and not root_steps:
+            return "↳ no live delegations or turns to inspect yet"
+        labels = [self._live_entry_label(rec, running) for rec, running in items]
+        if root_steps:
+            labels.append(
+                f"▼ root       d0          [{self.session.backend_spec}] {len(root_steps)}t  recent root turns"
+            )
+        activity.set_modal("inspect")
+        try:
+            chosen = self._picker.choose(
+                "Live Delegations & Trace (Enter inspect · Esc back)",
+                tuple(labels),
+                0,
+                self._reader,
+                self.out_stream,
+            )
+            if chosen is not None:
+                self._render_live_choice(chosen, items, root_steps)
+        finally:
+            activity.set_modal("")
+        return ""
+
     def _start_monitors(
         self,
         trace: TraceHook,
@@ -406,8 +477,12 @@ class TuiApp:
         watcher = InterruptWatcher(
             self.in_stream,
             controller,
-            on_notice=self._write,
-            on_zoom=lambda: self._cycle_live_zoom(activity),
+            WatcherCallbacks(
+                on_notice=self._write,
+                on_zoom=lambda: self._cycle_live_zoom(activity),
+                on_steer=lambda: self._prompt_steer(activity),
+                on_inspect=lambda: self.inspect_live(trace, activity),
+            ),
         )
         hooks = self._composed_hooks(trace, activity, controller)
         frame = ScopeFrame(registry=self.registry, hooks=hooks, system_prefix=self._static_prefix)

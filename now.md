@@ -4,30 +4,27 @@ What is true today; rewritten every round.
 
 ## state
 
-- 2026-12-09 (round 20, phase: compressed): closed `log/mat.md:133-135` — commit, push, and the
-  Gödelian footnote:
-  - `phi` wrote its own README (rounds 17–19) from inside `phi`: low-friction install, the code
-    thesis, and the explicit lineage (JAZ, Freehand, DHH/Omarchy, ini + sovereign decoupling).
-  - `README.md` states it as an aside under its opening claim — the thesis, TUI section and lineage
-    below were written by `phi` running in `phi`'s own repository: *the account it gives is always
-    shorter than the account.*
-- Working tree carried rounds 17–20 and is committed and pushed to `main` in this round:
-  - `src/phi/cli/worker.py`: wire protocol detached onto `O_CLOEXEC` fds; OS fd 0/1/2 pointed at
-    `/dev/null`, so a child command reading stdin (`wc -l`, `cat`) gets EOF instead of a 300 s hang
-    and a raw `os.write(1, ...)` cannot corrupt the JSON-line wire (regression test in
-    `tests/test_repl.py`).
-  - `src/phi/tui/{render,activity,commands}.py`: `TuiRenderer.code_preview` skips leading
-    imports/comments for turn previews; live signal/pass detection moved to anchored regexes so
-    `errors.py` and prose like "turned five gates red" no longer masquerade as failures
-    (regression test in `tests/test_tui.py`).
-  - `assets/`: TUI walkthrough GIF and two screenshots, referenced by `README.md`.
-- Proved: `uv run python -m ci gates` **13/13 green** (44/44 behaviour tests passing).
-- `phi backends` on this machine: `deepseek`, `openrouter`, `local` HTTP ready; `agy-cli`,
-  `gemini-cli`, `claude-cli`, `codex-cli` ready; `gemini-api`, `openai` unset.
+- 2026-12-10 (round 24, phase: compress): closed `log/mat.md:165-167` — committed and pushed
+  rounds 21–24 to `origin/main` through `.githooks/pre-push`:
+  - **Round 21**: live `Ctrl+S` root steering, two-row DECSTBM `FlightPanel` with live action hints
+    and clear `deleg N` / `sess:xxxx` labels, runtime self-awareness (`phi_model`, `phi_backends`)
+    and parallel `swarm()` guidance, delegation inspection hints, and live CLI model discovery
+    (`agy models`, `gemini --list-models`).
+  - **Round 22**: async-signal-safe `FlightPanel` resize/zoom fix (`\x1b[?2026h/l` synchronized
+    redraws, cursor save/restore, serialized writes) and `Ctrl+T` live in-flight delegation
+    inspector.
+  - **Round 23**: golden-ratio (`φ = 1 + 1/φ`) visual identity — `GoldenSpiral` Braille launch
+    intro & unified `GLYPHS` iconography (`src/phi/tui/spiral.py`), exact golden-spiral SVG/PNG
+    identity kit + regenerated live TUI screenshots/GIF (`assets/`), and updated `README.md`.
+  - **Round 24**: ignored ad-hoc Obsidian `Pasted image *.png` captures in `.gitignore`, verified
+    all 13 gates green, committed, and pushed `main`.
+- Working tree is clean and synced with `origin/main`.
+- Proved: `uv run python -m ci gates` **13/13 green** (49/49 behaviour tests passing).
 - Open conjectures in `wiki/conjectures.md`: `c1`, `c2`, `c3` (`c4` promoted, 98% KV-cache hit).
 
 ## next
 
-1. Daily `phi` / `phi -l` runs to test open conjectures `c1` (recursive REPL latency/serialisation)
-   and `c2` (headless CLI bridges as REPL step drivers).
-2. Next director prompt.
+1. Daily `phi` runs testing live `Ctrl+S` steering, `Ctrl+T` live inspection, parallel `swarm()`,
+   and cross-family critic delegation against open conjectures `c1` and `c2`.
+2. Watch `c3` (kernel LOC budget) on the next structural round and compress any growing TUI/runtime
+   surfaces before adding new features.

@@ -44,7 +44,9 @@ SYSTEM_PROMPT = (
     "- delegate(task, *, model='', **inputs): delegate a scoped sub-task to an inspectable child.\n"
     "- swarm(tasks, *, model='', max_workers=4, **inputs): run independent sub-tasks in parallel.\n"
     "- transcript: list of prior turns (code, stdout, stderr, error) for self-inspection.\n"
-    "For invoke/delegate/swarm, leave model='' to inherit the active backend, or pass `provider:model`.\n"
+    "For invoke/delegate/swarm, leave model='' to inherit the active backend, or pass `provider:model` (with `:`, not `/`).\n"
+    "When a task splits into 3+ independent web lookups, searches, or analyses, fan them out in parallel with swarm(tasks, max_workers=4) (or concurrent.futures.ThreadPoolExecutor for pure HTTP/file I/O) instead of slow serial loops.\n"
+    "Your active backend is `phi_model` and ready backends on this machine are in `phi_backends` (also shown under Runtime:). Never call your own model family as a cross-family critic — pick a different family from `phi_backends`, or state explicitly when no alternate family is ready.\n"
     "All provided inputs are already bound as top-level Python variables.\n"
     "Execute the task completely rather than echoing instructions, then pass the full outcome to done(value)."
 )
@@ -70,14 +72,27 @@ class PromptBuilder:
     """Constructs initial prompts and formatted REPL turn observations."""
 
     @staticmethod
+    def _runtime_header(model_spec: str, ready_backends: tuple[str, ...]) -> str:
+        parts: list[str] = []
+        if model_spec:
+            parts.append(f"active model = {model_spec}")
+        if ready_backends:
+            parts.append(f"ready backends = {', '.join(ready_backends)}")
+        return f"Runtime: {' | '.join(parts)}\n" if parts else ""
+
+    @staticmethod
     def initial_messages(
         invocation: Invocation,
         inputs: dict[str, JsonValue],
         system_prefix: str = "",
+        *,
+        model_spec: str = "",
+        ready_backends: tuple[str, ...] = (),
     ) -> list[Message]:
         """Build or extend the append-only message list preserving the exact KV-cache prefix."""
         names = ", ".join(sorted(inputs)) or "(none)"
-        user_text = f"Task:\n{invocation.task}\n\nBound input variables: {names}"
+        runtime_line = PromptBuilder._runtime_header(model_spec, ready_backends)
+        user_text = f"Task:\n{invocation.task}\n\n{runtime_line}Bound input variables: {names}"
         if invocation.prefix_messages:
             messages = list(invocation.prefix_messages)
             if messages[-1].role is Role.USER:
@@ -299,8 +314,25 @@ class Runtime:
                 )
             )
 
+    def _ready_providers(self, frame: ScopeFrame) -> tuple[str, ...]:
+        registry = frame.registry or self._registry
+        return tuple(status.provider for status in registry.statuses() if status.available)
+
+    @staticmethod
+    def _append_feedback(messages: list[Message], feedback: list[str]) -> None:
+        if not feedback:
+            return
+        note = "\n".join(feedback)
+        if messages and messages[-1].role is Role.USER:
+            messages[-1] = Message(role=Role.USER, content=f"{messages[-1].content}\n\n{note}")
+        else:
+            messages.append(Message(role=Role.USER, content=note))
+
     def _step(self, state: _RunState, turn_index: int) -> tuple[bool, object]:
-        self._dispatch_hooks(state.hooks, state.event(EventKind.MODEL_ENTER, turn_index))
+        model_feedback = self._dispatch_hooks(
+            state.hooks, state.event(EventKind.MODEL_ENTER, turn_index)
+        )
+        self._append_feedback(state.messages, model_feedback)
         completion = state.backend.complete(
             tuple(state.messages),
             model=state.model,
@@ -379,8 +411,14 @@ class Runtime:
         all_hooks = (*frame.hooks, *hooks)
         backend, model = self._resolve_backend(invocation, frame)
         model_spec = BackendRegistry.canonical_spec(backend, model)
+        ready_backends = self._ready_providers(frame)
         run_id = secrets.token_hex(3)
-        merged_inputs = {**frame.binding_map(), **invocation.inputs}
+        merged_inputs: dict[str, JsonValue] = {
+            "phi_model": model_spec,
+            "phi_backends": list(ready_backends),
+            **frame.binding_map(),
+            **invocation.inputs,
+        }
         self._dispatch_hooks(
             all_hooks,
             StepEvent(
@@ -396,6 +434,8 @@ class Runtime:
             invocation,
             merged_inputs,
             system_prefix=frame.system_prefix,
+            model_spec=model_spec,
+            ready_backends=ready_backends,
         )
         controller = self._interrupt_controller(all_hooks)
         with SubprocessRepl(timeout_seconds=invocation.timeout_seconds) as repl:

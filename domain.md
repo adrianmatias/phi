@@ -178,12 +178,13 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `CommandOutcome` | value |  | SessionRecord, TraceZoom | Result of executing one slash command: updated session, lines, delegation tasks, exit flag. |
 | `CommandRouter` | component |  |  | Parses, completes, and executes `/` commands against BackendRegistry and SessionStore. |
 | `FileTreeCompleter` | value |  |  | Completes `@folder/file` tokens against the local workspace directory tree. |
+| `WatcherCallbacks` | value |  |  | Optional live UI callbacks invoked by InterruptWatcher on zoom, steer, inspect, and notice. |
 | `InterruptWatcher` | component |  |  | Watches a TTY non-blockingly during invoke() and dispatches escalating interrupt hotkeys. |
 | `Theme` | value |  |  | Declarative ANSI color schema shared across prompts, markdown, highlighting, and pickers. |
 | `Highlighter` | value |  | Theme | Syntax and slash-command highlighter using stdlib tokenize and the active Theme. |
 | `MarkdownRenderer` | value |  | Theme | Minimal terminal Markdown renderer for headings, inline styles, lists, quotes, tables, fences. |
-| `FlightPanel` | component |  |  | Pins a live single-line telemetry and activity bar to the bottom row of a TTY. |
-| `LiveMetrics` | value |  | Usage | In-flight activity, workspace/branch label, and mid-turn token delta for FlightPanel. |
+| `FlightPanel` | component |  |  | Pins a live two-row telemetry and action bar to the bottom of a TTY. |
+| `LiveMetrics` | value |  | Usage | In-flight activity, action bar hints, workspace/branch, and mid-turn tokens for FlightPanel. |
 | `TuiRenderer` | value |  | Theme | Renders headers, status bars, responses, suggestions, pickers, and command tables. |
 | `TurnTelemetry` | value |  | Usage | Measured token, cache, status, and wall-clock telemetry from one completed exchange. |
 | `SessionStats` | wire |  |  | Cumulative token, context-window, and prompt-cache telemetry for one session. |
@@ -193,6 +194,8 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `SessionRecord` | wire |  | DelegationRecord, Effort, Exchange, Message, SessionStats | Persistent conversation state, workspace metadata, and telemetry for one phi TUI session. |
 | `WorkspaceProbe` | component |  |  | Zero-subprocess inspector for working directory, git branch, and descriptive titles. |
 | `SessionStore` | component |  |  | Atomic JSON persistence for phi TUI sessions under XDG_STATE_HOME. |
+| `Glyphs` | value |  |  | Cohesive golden-spiral and φ iconography shared across TUI prompts, panels, and traces. |
+| `GoldenSpiral` | value |  |  | Computes a self-referential Fibonacci golden spiral as framed Braille terminal art. |
 | `KeyKind` | vocabulary |  |  | Decoded terminal keystroke event kind. |
 | `KeyEvent` | value |  | KeyKind | Single decoded keystroke from the interactive terminal. |
 | `CompletionItem` | value |  |  | One prefix-matching command, argument, or `@file` candidate for autocomplete display. |

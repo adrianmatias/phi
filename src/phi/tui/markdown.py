@@ -26,6 +26,7 @@ class Theme:
     bold: str = "\x1b[1m"
     dim: str = "\x1b[2m"
     italic: str = "\x1b[3m"
+    gold: str = "\x1b[1;33m"
     accent: str = "\x1b[1;36m"
     command: str = "\x1b[1;35m"
     arg: str = "\x1b[33m"

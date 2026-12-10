@@ -152,7 +152,7 @@ def test_cli_auth_set_rotate_status_remove_and_login(
 @pytest.mark.parametrize(
     ("provider", "expected_cmd"),
     [
-        ("agy-cli", ["agy"]),
+        ("agy-cli", ["agy", "login"]),
         ("gemini-cli", ["gemini"]),
         ("claude-cli", ["claude", "auth", "login"]),
         ("codex-cli", ["codex", "login"]),

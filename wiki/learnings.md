@@ -36,6 +36,12 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   command waiting for EOF (`wc -l`, `cat`) until the 300s timeout (and raw fd 1 writes corrupt the
   protocol), and un-drained `0x1b` turns focus/scroll sequences into phantom pauses; detach wire
   pipes onto `O_CLOEXEC` fds and point OS fd 0/1/2 at `/dev/null` (2026-12-09).
+- **Treat `DECSTBM` scroll-margin updates as cursor-homing, signal-unsafe, and reflow-sensitive.**
+  Writing `\x1b[1;bottomr` inside `SIGWINCH` without `\x1b7…\x1b8`, leaving old panel rows unwiped
+  on zoom-out, and padding reverse-video bars with `.ljust(width)` stamped repeated ghost bars
+  across scrollback; defer resize in `SIGWINCH`, wipe old rows first, clamp/restore cursor inside
+  synchronized output (`\x1b[?2026h/l`), serialize all TTY writes on one lock, and omit trailing
+  space padding (2026-12-10).
 
 ## 2. Requirements and agents
 
@@ -95,6 +101,9 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   strong models for targeted review or synthesis (2026-11-19).
 - **Package lanes compress packages; concepts that span packages need one lane per concept.** Eight
   package lanes took 5 % out; the cross-package concepts went in a second wave (2026-11-12).
+- **Expose each agent's active model and ready sibling backends at runtime.** Without runtime
+  self-identity (`phi_model`, `phi_backends`), a DeepSeek Flash session assumed it was another
+  family and called `deepseek` as its own "cross-family critic" (2026-12-10).
 
 ## 6. Environment
 
