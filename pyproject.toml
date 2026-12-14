@@ -13,6 +13,7 @@ license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
     "pydantic>=2.14",
+    "rich>=15.0.0",
 ]
 
 [project.scripts]

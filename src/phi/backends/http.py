@@ -1,6 +1,7 @@
 """Direct stdlib HTTP backends for OpenAI-compatible APIs (DeepSeek, OpenRouter, OpenAI, local) and Gemini."""
 
 import json
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -11,6 +12,9 @@ from phi.backends.auth import AuthStatus, CredentialStore
 from phi.backends.base import Backend, BackendStatus
 from phi.core.errors import BackendError
 from phi.core.models import Completion, Effort, Message, Role, Usage
+
+RETRYABLE_HTTP_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+HTTP_RETRY_DELAYS: tuple[float, ...] = (0.15, 0.45)
 
 
 class _OpenAIMessage(BaseModel):
@@ -101,14 +105,23 @@ def _post_json(
         headers={"Content-Type": "application/json", **headers},
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read().decode("utf-8")
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:300]
-        raise BackendError(f"HTTP {exc.code} from {url}: {detail}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise BackendError(f"network error calling {url}: {exc}") from exc
+    delays = (*HTTP_RETRY_DELAYS, 0.0)
+    for attempt, delay in enumerate(delays):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            if exc.code in RETRYABLE_HTTP_CODES and attempt < len(HTTP_RETRY_DELAYS):
+                time.sleep(delay)
+                continue
+            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            raise BackendError(f"HTTP {exc.code} from {url}: {detail}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if attempt < len(HTTP_RETRY_DELAYS):
+                time.sleep(delay)
+                continue
+            raise BackendError(f"network error calling {url}: {exc}") from exc
+    raise BackendError(f"request to {url} failed after retries")
 
 
 @dataclass(frozen=True, slots=True)

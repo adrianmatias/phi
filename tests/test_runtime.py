@@ -340,7 +340,10 @@ def test_hook_composition_delegate_and_parallel_swarm() -> None:
 
     dsml = ScriptedBackend(
         "dsml",
-        ["<\uff5c\uff5cDSML\uff5c\uff5c calls>\n</\uff5cDSML\uff5c>", "```python\ndone('python-ok')\n```"],
+        [
+            "<\uff5c\uff5cDSML\uff5c\uff5c calls>\n</\uff5cDSML\uff5c>",
+            "```python\ndone('python-ok')\n```",
+        ],
     )
     with scope(backend=dsml):
         assert invoke("Avoid DSML") == "python-ok"
@@ -407,7 +410,10 @@ def test_interrupt_controller_pause_cancel_children_stop_and_emergency_kill() ->
     kill_ctrl = InterruptController()
     kill_ctrl.emergency_kill()
     with (
-        scope(backend=ScriptedBackend("k", ["```python\ndone(1)\n```"]), hooks=(InterruptHook(kill_ctrl),)),
+        scope(
+            backend=ScriptedBackend("k", ["```python\ndone(1)\n```"]),
+            hooks=(InterruptHook(kill_ctrl),),
+        ),
         pytest.raises(RunInterruptedError) as kill_exc,
     ):
         invoke("Killed before start")
@@ -458,3 +464,69 @@ def test_live_steering_and_runtime_model_awareness() -> None:
         backend.seen_messages[1][-1].content
     )
     assert ctrl.pending_steering() == 0
+
+
+def test_empty_model_completions_surface_errors_and_abort_fast() -> None:
+    """Empty model outputs never silently spin as no-op REPL turns; abort after 3 consecutive."""
+    trace = TraceHook()
+    backend = ScriptedBackend("empty", ["", "   ", "\n\t", "```python\ndone('never')\n```"])
+    with (
+        scope(backend=backend, hooks=(trace,)),
+        pytest.raises(ReturnValidationError, match="no executable Python"),
+    ):
+        invoke("Do something")
+    exec_exits = [ev for ev in trace.events if ev.kind is EventKind.EXEC_EXIT]
+    assert len(exec_exits) == 2
+    assert all("No executable Python" in ev.error for ev in exec_exits)
+    assert len(backend.seen_messages) == 3
+
+
+def test_code_extractor_handles_inner_fences_prose_doubled_fences_and_dsml_hygiene() -> None:
+    """CodeExtractor preserves inner Markdown fences, skips prose, and strips DSML from history."""
+    bar = "\uff5c"
+    # 1) Doubled fence + trailing DSML + inner backticks in triple-quoted string + DSML history hygiene
+    backend = ScriptedBackend(
+        "hardened",
+        [
+            # Turn 1: prose with bare copy-paste fences -> rejected cleanly instead of SyntaxError
+            "Draft A:\n```\nHey friend!\n```\nDraft B:\n```\nHello!\n```\n",
+            # Turn 2: non-python json block + doubled python fence + trailing DSML + inner bash fence
+            (
+                'Plan:\n```json\n{"k": 1}\n```\n'
+                f"<{bar}DSML{bar} calls>\n```python\n```python\n"
+                "doc = '''# Guide\n```bash\nuv run pytest\n```\n'''\n"
+                "assert 'uv run pytest' in doc\n"
+                f"```\n</{bar}DSML{bar} parameter>\n</{bar}DSML{bar} calls>"
+            ),
+            # Turn 3: DSML invoke name="python" recovery (no backticks) + verify transcript length
+            (
+                f'<{bar}DSML{bar} calls>\n<{bar}DSML{bar} invoke name="python">\n'
+                f'<{bar}DSML{bar} parameter name="code">done({{"doc": doc, "t": len(transcript)}})'
+                f"</{bar}DSML{bar} parameter>\n</{bar}DSML{bar} invoke>\n</{bar}DSML{bar} calls>"
+            ),
+        ],
+    )
+    with scope(backend=backend):
+        result = invoke("Exercise fence and DSML edge cases")
+
+    assert isinstance(result, dict)
+    assert "uv run pytest" in str(result["doc"])
+    assert result["t"] == 2
+    # Turn 2 and Turn 3 stored assistant history must never retain raw DSML tags
+    asst_msgs = [m.content for m in backend.seen_messages[-1] if m.role == "assistant"]
+    assert all("DSML" not in text for text in asst_msgs)
+
+    # 2) Mid-message non-python DSML rejected; syntax-error fence & unclosed EOF fence handled cleanly
+    bad_dsml = ScriptedBackend(
+        "bad-dsml",
+        [
+            f'Checking.\n<{bar}DSML{bar} calls>\n<{bar}DSML{bar} invoke name="done">'
+            f'<{bar}DSML{bar} parameter name="value">x</{bar}DSML{bar} parameter></{bar}DSML{bar} calls>',
+            "```python\nif True print(1)\n```",
+            "```python\ndone('safe')",
+        ],
+    )
+    with scope(backend=bad_dsml):
+        assert invoke("Reject fake done DSML") == "safe"
+    assert "DSML/XML tool-call markup is not supported" in bad_dsml.seen_messages[1][-1].content
+    assert "SyntaxError" in bad_dsml.seen_messages[2][-1].content

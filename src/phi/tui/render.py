@@ -10,10 +10,12 @@ from phi.backends.registry import ModelInfo
 from phi.core.models import Usage
 from phi.tui.markdown import DEFAULT_THEME, Highlighter, MarkdownRenderer, Theme
 from phi.tui.session import DelegationRecord, DelegationStep, Exchange, SessionRecord
-from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS
+from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS, SpiralTone
 
 METER_WIDTH = 10
 BANNER_SPIRAL_MIN_WIDTH = 72
+MAX_ERROR_CHARS = 600
+MAX_ERROR_LINES = 6
 EDITOR_KEYS_HELP: tuple[tuple[str, str], ...] = (
     ("← / →", "Move cursor one character left / right."),
     ("Ctrl+← / Ctrl+→", "Jump cursor one word left / right (Alt+B / Alt+F)."),
@@ -59,8 +61,8 @@ class TuiRenderer:
 
     @property
     def markdown(self) -> MarkdownRenderer:
-        """Return a MarkdownRenderer bound to this renderer's color setting and Theme."""
-        return MarkdownRenderer(color=self.color, theme=self.theme)
+        """Return a MarkdownRenderer bound to this renderer's color setting, Theme, and width."""
+        return MarkdownRenderer(color=self.color, theme=self.theme, width=self.term_width())
 
     def _style(self, text: str, code: str) -> str:
         return f"{code}{text}{self.theme.reset}" if self.color else text
@@ -103,27 +105,32 @@ class TuiRenderer:
         """Render the styled interactive input prompt marker."""
         return self._style(GLYPHS.prompt, self.theme.gold)
 
-    def _style_spiral_row(self, left: str, inner: str, right: str) -> str:
-        if not inner:
-            return self._style(left, self.theme.dim)
-        return (
-            self._style(left, self.theme.dim)
-            + self._style(inner, self.theme.gold)
-            + self._style(right, self.theme.dim)
+    def _style_spiral_spans(self, spans: tuple[tuple[str, SpiralTone], ...]) -> str:
+        tone_styles = {
+            SpiralTone.FRAME: self.theme.dim,
+            SpiralTone.CUT: self.theme.dim,
+            SpiralTone.OUTER: self.theme.arg,
+            SpiralTone.INNER: self.theme.gold,
+            SpiralTone.EMPTY: "",
+        }
+        return "".join(
+            self._style(text, tone_styles[tone]) if tone_styles[tone] else text
+            for text, tone in spans
         )
 
     def _format_key_pairs(self, pairs: tuple[tuple[str, str], ...]) -> str:
-        return "  ".join(f"{self._style(key, self.theme.arg)} {desc}" for key, desc in pairs)
+        sep = self._style(" · ", self.theme.dim)
+        return sep.join(f"{self._style(key, self.theme.arg)} {desc}" for key, desc in pairs)
 
     def _banner_info_rows(self, session: SessionRecord) -> tuple[str, ...]:
         mark = self._style(f"{GLYPHS.phi} phi", self.theme.gold)
         tagline = self._style("composable recursive AI harness", self.theme.accent)
         ratio = self._style(
             f"{GLYPHS.phi} = 1 + 1/{GLYPHS.phi} · open models first · "
-            "isolated Python REPL · algebraic hooks",
+            "isolated REPL · algebraic hooks",
             self.theme.dim,
         )
-        cmds = "  ".join(
+        cmds = " ".join(
             self._style(name, self.theme.command)
             for name in (
                 "/select",
@@ -133,13 +140,12 @@ class TuiRenderer:
                 "/zoom",
                 "/delegations",
                 "/swarm",
-                "/stats",
                 "/help",
             )
         )
         nav_keys = self._format_key_pairs(
             (
-                ("↑/↓", "history"),
+                ("↑/↓", "hist"),
                 ("Tab", "complete"),
                 ("@", "files"),
                 ("Ctrl+O", "zoom"),
@@ -150,8 +156,8 @@ class TuiRenderer:
             (
                 ("Ctrl+S", "steer"),
                 ("Esc/Ctrl+P", "pause"),
-                ("Ctrl+X", "kill kids"),
-                ("Ctrl+C/\\", "stop/kill"),
+                ("Ctrl+X", "kids"),
+                ("Ctrl+C/\\", "stop"),
             )
         )
         short_id = session.session_id.rsplit("-", 1)[-1]
@@ -162,12 +168,15 @@ class TuiRenderer:
             f"{self._style(f'sess:{short_id}', self.theme.dim)}"
         )
         return (
+            "",
             f"{mark}  {tagline}",
             ratio,
+            "",
             f"{self._style('cmds', self.theme.dim)}  {cmds}",
             f"{self._style('keys', self.theme.dim)}  {nav_keys}",
             f"{self._style('live', self.theme.dim)}  {live_keys}",
             spec_line,
+            "",
         )
 
     def banner(
@@ -181,13 +190,15 @@ class TuiRenderer:
         cols = self.term_width() if width is None else width
         info = self._banner_info_rows(session)
         if cols >= BANNER_SPIRAL_MIN_WIDTH:
-            spiral = DEFAULT_SPIRAL.framed_rows()
+            spiral = DEFAULT_SPIRAL.framed_spans()
             lines = [
-                f"{self._style_spiral_row(left, inner, right)}  {text}"
-                for (left, inner, right), text in zip(spiral, info, strict=True)
+                f"{self._style_spiral_spans(spans)}  {text}"
+                if text
+                else self._style_spiral_spans(spans)
+                for spans, text in zip(spiral, info, strict=True)
             ]
         else:
-            lines = [info[0], f"  {info[2]}", f"  {info[3]}", f"  {info[4]}"]
+            lines = [info[1], f"  {info[4]}", f"  {info[5]}", f"  {info[6]}"]
         if show_status:
             lines.append(self.status_bar(session))
         return "\n".join(lines)
@@ -332,10 +343,31 @@ class TuiRenderer:
         sep = "\n" if "\n" in text else " "
         return f"{prefix}{sep}{body}"
 
+    def prompt_verification(
+        self,
+        prompt: str,
+        backend_spec: str,
+        effort: str,
+        previews: tuple[tuple[str, str], ...] = (),
+    ) -> tuple[str, ...]:
+        """Render an immediate start-of-run verification block showing task, backend, and `@file` previews."""
+        head = self.fit(prompt.splitlines()[0].strip() if prompt.strip() else "", 88)
+        meta = f"[{backend_spec} · {effort}]"
+        lines = [
+            f"{self._style('▸ task', self.theme.dim)}  {head}  {self._style(meta, self.theme.dim)}"
+        ]
+        for ref, snippet in previews:
+            lines.append(self._style(f"  @{ref}:", self.theme.builtin))
+            for row in snippet.splitlines():
+                lines.append(self._style(f"  │ {self.fit(row, 96)}", self.theme.dim))
+        return tuple(lines)
+
     def repl_output(self, stdout: str, max_lines: int = 12) -> str:
         """Format bounded intermediate REPL stdout so executed output never drowns the answer."""
         raw_lines = stdout.rstrip().splitlines()
-        clipped = raw_lines[-max_lines:] if max_lines > 0 and len(raw_lines) > max_lines else raw_lines
+        clipped = (
+            raw_lines[-max_lines:] if max_lines > 0 and len(raw_lines) > max_lines else raw_lines
+        )
         omitted = len(raw_lines) - len(clipped)
         header = self._style(
             f"{GLYPHS.exec} output ({omitted} earlier line(s) omitted):"
@@ -356,9 +388,17 @@ class TuiRenderer:
         return (header, *rows)
 
     def error(self, message: str) -> str:
-        """Format an inline domain or command error."""
+        """Format a bounded inline domain or command error so huge dumps never flood the TUI."""
         prefix = self._style("error:", self.theme.err)
-        return f"{prefix} {message}"
+        lines = message.splitlines() or [message]
+        if len(lines) > MAX_ERROR_LINES:
+            omitted = len(lines) - MAX_ERROR_LINES
+            clipped = "\n".join([*lines[:MAX_ERROR_LINES], f"… (+{omitted} more line(s))"])
+        else:
+            clipped = message
+        if len(clipped) > MAX_ERROR_CHARS:
+            clipped = f"{clipped[: MAX_ERROR_CHARS - 14]}… (truncated)"
+        return f"{prefix} {clipped}"
 
     @staticmethod
     def term_width() -> int:
@@ -414,7 +454,9 @@ class TuiRenderer:
         """Render a single-row-safe arrow-key selection menu with active cursor highlight."""
         width = self.term_width()
         header = self._style(self.fit(title, width), self.theme.accent)
-        hint = self._style(self.fit("  ↑/↓ move   Enter select   Esc cancel", width), self.theme.dim)
+        hint = self._style(
+            self.fit("  ↑/↓ move   Enter select   Esc cancel", width), self.theme.dim
+        )
         rows = [header]
         for idx, label in enumerate(options):
             text = self.fit(f"  > {label}" if idx == cursor else f"    {label}", width)
@@ -473,9 +515,7 @@ class TuiRenderer:
             )
             tag = self._style("open", self.theme.builtin) if entry.open_weights else "prop"
             win = self.format_tokens(entry.context_window)
-            rows.append(
-                f"{marker} {entry.spec:<38} [{tag}] ctx={win:<6} [{state}]  {entry.note}"
-            )
+            rows.append(f"{marker} {entry.spec:<38} [{tag}] ctx={win:<6} [{state}]  {entry.note}")
         return tuple(rows)
 
     def delegations_summary(self, delegations: list[DelegationRecord]) -> tuple[str, ...]:

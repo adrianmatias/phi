@@ -19,15 +19,16 @@ phi is a **sovereign personal instrument** (no kill date — milestone targets o
 2. **Sovereign backends**: the same `invoke` loop swaps cleanly between direct HTTP APIs (DeepSeek,
    Gemini API, OpenAI-compatible/local) and sanctioned plan-backed CLIs (`agy`, `gemini`, `claude`,
    `codex`), including heterogeneous parent/child recursion across backends.
-3. **Essence budget**: the core kernel (`core`, `hooks`, `repl`, `backends`) stays readable in one
-   sitting (target ≤ 1,000 lines of Python) with `pydantic` as its sole runtime dependency.
+3. **Essence budget**: the core execution kernel (`core`, `hooks`, `repl`, `runtime`) stays lean and
+   readable in one sitting, and runtime dependencies stay pragmatic and small (`pydantic` at the
+   wire, `rich` for terminal rendering — zero agent or orchestration frameworks).
 
 ## success scenarios
 
 1. A parent `invoke` writes Python in the isolated REPL that calls `invoke(...)` recursively on a
    different backend and returns a Pydantic-validated value through `done(value)`.
 2. A single CLI command (`uv run phi run "..." --backend gemini-cli:default`) executes a task under
-   an existing provider plan via its official CLI, or via `--backend deepseek:deepseek-chat` over
+   an existing provider plan via its official CLI, or via `--backend deepseek:deepseek-flash` over
    direct HTTP, with identical hooks and trace output.
 3. Every change to `phi` passes `uv run python -m ci gates` (13/13) and `--prove` (13/13) with zero
    framework lock-in and zero `eval`/`exec` in host code.

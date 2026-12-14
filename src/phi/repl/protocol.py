@@ -37,9 +37,12 @@ class EvalRequest(BaseModel):
         default_factory=dict,
         description="Variable bindings injected into the REPL namespace before execution.",
     )
-    transcript: list[dict[str, JsonValue]] = Field(
-        default_factory=list,
-        description="Prior turn records exposed as the `transcript` variable inside the REPL.",
+    transcript: list[dict[str, JsonValue]] | None = Field(
+        default=None,
+        description=(
+            "Optional full transcript override (sent on restart or explicit calls); "
+            "None preserves and appends to the worker's in-memory transcript."
+        ),
     )
 
 

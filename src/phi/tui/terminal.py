@@ -133,9 +133,7 @@ class HistoryStore:
             return []
         try:
             lines = [
-                line
-                for line in self.path.read_text(encoding="utf-8").splitlines()
-                if line.strip()
+                line for line in self.path.read_text(encoding="utf-8").splitlines() if line.strip()
             ]
         except OSError:
             return []
@@ -173,7 +171,7 @@ class KeyReader:
                 cc[termios.VTIME] = 0
                 mode[6] = cc
                 termios.tcsetattr(self._fd, termios.TCSADRAIN, mode)
-            except (OSError, termios.error):
+            except OSError, termios.error:
                 self._fd = None
                 self._saved = None
         return self
@@ -195,7 +193,7 @@ class KeyReader:
         """Return the underlying OS file descriptor when stream is an interactive TTY."""
         try:
             fd = stream.fileno()
-        except (AttributeError, OSError, io.UnsupportedOperation):
+        except AttributeError, OSError, io.UnsupportedOperation:
             return None
         return fd if os.isatty(fd) else None
 
@@ -370,7 +368,9 @@ class _EditBuffer:
         if self.hist_idx >= len(self.history):
             return
         self.hist_idx += 1
-        self.text = self.draft if self.hist_idx == len(self.history) else self.history[self.hist_idx]
+        self.text = (
+            self.draft if self.hist_idx == len(self.history) else self.history[self.hist_idx]
+        )
         self.cursor = len(self.text)
         self._reset_tab()
 

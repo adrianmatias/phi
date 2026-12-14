@@ -41,3 +41,8 @@ class Backend(ABC):
     @abstractmethod
     def auth_status(self) -> AuthStatus:
         """Inspect secret-free authentication source and rotation metadata."""
+
+    def cancel(self, thread_id: int | None = None) -> None:
+        """Abort in-flight backend work for thread_id (or all threads when None); no-op by default."""
+        _ = thread_id
+        return None

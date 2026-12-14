@@ -1,0 +1,19 @@
+date	a	b	verdict	note
+2026-12-10	ci/gates/ruff.py	wiki/conjectures.md	killed	not new: objective.md and code-standard.md already state surface enforces zero eval/exec
+2026-12-10	src/phi/hooks/base.py	skills/compress/SKILL.md	killed	generator returned none
+2026-12-10	src/phi/backends/http.py	wiki/learnings.md	killed	generator returned none
+2026-12-10	src/phi/repl/worker.py	README.md	killed	generator returned none (direct docs)
+2026-12-10	src/phi/backends/cli.py	skills/harvest/SKILL.md	killed	analogy only; not actionable beyond existing foundation/code-standard rules
+2026-12-10	src/phi/tui/session.py	skills/delegate/SKILL.md	killed	false after context check: Exchange.backend_spec and DelegationRecord.backend_spec already persist resolved model
+2026-12-10	src/phi/backends/http.py	skills/compress/SKILL.md	killed	generator returned none (generic boilerplate match)
+2026-12-10	src/phi/backends/registry.py	wiki/conjectures.md	kept	CLI catalog (17 presets + live discovery) raced ahead of c2 (0 completed live multi-turn CLI runs)
+2026-12-10	pyproject.toml	skills/harvest/SKILL.md	killed	already enforced: ci/core/project.py validates [tool.ini] on every gate run
+2026-12-10	src/phi/runtime/engine.py	skills/delegate/SKILL.md	kept	swarm() fans out max_workers=4 with no guard against plan-backed CliBackend routes, contradicting skills/delegate quota invariant
+2026-12-10	pyproject.toml	skills/dream/SKILL.md	killed	generator returned none
+2026-12-10	src/phi/runtime/scope.py	AGENTS.md	killed	generator returned none
+2026-12-10	src/phi/cli/main.py	foundation.md	killed	generator returned none
+2026-12-10	src/phi/tui/panel.py	wiki/learnings.md	killed	already settled: learnings entry was written directly from Round 22 panel.py fix
+2026-12-10	ci/gates/ruff.py	objective.md	killed	not useful: adding a gate-count linter adds noise without moving objective.md
+2026-12-10	src/phi/tui/activity.py	skills/review/SKILL.md	killed	generator returned none
+2026-12-10	src/phi/tui/activity.py	now.md	killed	already covered by tests/test_runtime.py and tests/test_tui.py across all 4 InterruptLevels
+2026-12-10	src/phi/tui/interrupt.py	README.md	killed	false after context check: _handle_ctrl_c triggers emergency_kill whenever level is already STOP_TURN regardless of 1.5s window and prints an explicit prompt

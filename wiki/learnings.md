@@ -42,6 +42,25 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   across scrollback; defer resize in `SIGWINCH`, wipe old rows first, clamp/restore cursor inside
   synchronized output (`\x1b[?2026h/l`), serialize all TTY writes on one lock, and omit trailing
   space padding (2026-12-10).
+- **Intercept model-native tool markup before code-mode execution.** Models trained on XML/DSML
+  tool calling leak tags (`<｜DSML｜...>`) into Python REPL loops until caught pre-eval and steered
+  back to plain Python (2026-12-09).
+- **Test silent truncation budgets against the real workspace, not toy fixtures.** A 36,000-char
+  static-prefix cap silently dropped `code-standard.md` once `domain.md` grew to 14 KB while telling
+  the model all anchors were preloaded (2026-12-10).
+- **Constrain headless agentic CLIs against inner tool loops and fail fast on empty completions.**
+  Without a `[CLI BRIDGE]` no-tool directive, status check, and empty-code guard, `agy --print` ran
+  its own tool loop (242.6k tok/turn, empty `"response"`), spinning 27 turns over 34 minutes;
+  guarding it cut single-turn latency to 3.98s (`log/ext.md:450-482`, 2026-12-10).
+- **Stream persistent NDJSON sessions for plan-backed CLIs and never format raw `TimeoutExpired` argv.**
+  Stateless `--print=<prompt>` re-sent growing transcripts at `0%` cache and dumped 85 KB of argv
+  into TUI scrollback and session titles on timeout (`sess:8b60`, `log/ext.md:568`); warm
+  `stream-json` sessions pushed `agy-cli` turn-2+ cache to 82–85% and cut OOF uncached tokens 39%
+  (2026-12-14).
+- **Parse code fences line-by-line with syntax checks and strip tool-tag wrappers before storing history.**
+  Non-greedy regexes silently deleted inner Markdown fences inside triple-quoted Python strings,
+  inverted doubled fences (`sess:bfb1` t36), and ran bare prose fences as Python (`sess:0ade` t1);
+  appending raw `<｜DSML｜>` wrappers poisoned 59/65 turns autoregressively (2026-12-14).
 
 ## 2. Requirements and agents
 
@@ -87,6 +106,10 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   a deleted build entry while the suite stayed green (2026-11-12).
 - **Never pin a shared browser profile in a test.** A fixed profile's lock file failed every second
   run and parallel worktree; allocate a fresh temporary directory per launch (2026-11-11).
+- **Separate dev tuning tasks from a frozen held-out OOF fold during harness optimization.**
+  Iterating on dev tasks and scoring a frozen 6-task OOF fold across both API and CLI backends
+  proved `0.0%` OOF error turns and `-28%` to `-39%` uncached token reduction without overfitting
+  (2026-12-14).
 
 ## 5. Delegation
 
@@ -107,8 +130,11 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
 
 ## 6. Environment
 
-- **One dependency home.** Declared in `pyproject.toml`, pinned in `uv.lock`, installed everywhere
-  the code runs from that one declaration (2026-11-10).
+- **One dependency home — refresh every installed editable env when dependencies change.** Declared in
+  `pyproject.toml`, pinned in `uv.lock`, installed everywhere the code runs from that one
+  declaration (2026-11-10); adding `rich` and running `uv sync` updated `.venv/` while leaving the
+  global `uv tool install -e .` env missing `rich` (`log/ext.md:490-506`, 2026-12-11) — reinstall
+  with `uv tool install --reinstall -e .` whenever `pyproject.toml` dependencies grow.
 - **Run the gates from a clean shell.** A harness that exported `PYTHONPATH` made the venv import a
   foreign `pydantic_core` and turned five gates red on a green tree (2026-11-11). ini's tools
   run with the import path reset for this reason.

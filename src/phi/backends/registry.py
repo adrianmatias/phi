@@ -72,14 +72,20 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo("agy-cli:gemini-4-neon-high", 1_000_000, "Gemini 4 Neon (High) via Antigravity"),
     ModelInfo("agy-cli:gemini-4-neon-xhigh", 1_000_000, "Gemini 4 Neon (XHigh) via Antigravity"),
     ModelInfo("agy-cli:gemini-4-carbon-high", 1_000_000, "Gemini 4 Carbon (High) via Antigravity"),
-    ModelInfo("agy-cli:gemini-4-hydrogen-high", 1_000_000, "Gemini 4 Hydrogen (High) via Antigravity"),
+    ModelInfo(
+        "agy-cli:gemini-4-hydrogen-high", 1_000_000, "Gemini 4 Hydrogen (High) via Antigravity"
+    ),
     ModelInfo("agy-cli:claude-opus-5-5-high", 200_000, "Claude Opus 5.5 (High) via Antigravity"),
-    ModelInfo("agy-cli:claude-sonnet-5-5-high", 200_000, "Claude Sonnet 5.5 (High) via Antigravity"),
+    ModelInfo(
+        "agy-cli:claude-sonnet-5-5-high", 200_000, "Claude Sonnet 5.5 (High) via Antigravity"
+    ),
     ModelInfo("gemini-cli:default", 1_048_576, "Gemini CLI plan default (auto)"),
     ModelInfo("gemini-cli:auto", 1_048_576, "Auto — routes between 2.5 Pro & 3.5 Flash"),
     ModelInfo("gemini-cli:gemini-2.5-pro", 1_048_576, "Gemini 2.5 Pro via Gemini CLI"),
     ModelInfo("gemini-cli:gemini-3.5-flash", 1_048_576, "Gemini 3.5 Flash via Gemini CLI"),
-    ModelInfo("gemini-cli:gemini-3.1-flash-lite", 1_048_576, "Gemini 3.1 Flash Lite via Gemini CLI"),
+    ModelInfo(
+        "gemini-cli:gemini-3.1-flash-lite", 1_048_576, "Gemini 3.1 Flash Lite via Gemini CLI"
+    ),
     ModelInfo("claude-cli:default", 200_000, "Claude Code plan default"),
     ModelInfo("claude-cli:opus", 200_000, "Claude Opus via Claude Code"),
     ModelInfo("claude-cli:sonnet", 200_000, "Claude Sonnet via Claude Code"),
@@ -246,9 +252,7 @@ class BackendRegistry:
         prefix = f"{provider}:"
         static = [entry for entry in MODEL_CATALOG if entry.spec.startswith(prefix)]
         target = self.backend(provider)
-        discovered = (
-            self._cli_discovered_models(target) if isinstance(target, CliBackend) else ()
-        )
+        discovered = self._cli_discovered_models(target) if isinstance(target, CliBackend) else ()
         merged: list[ModelInfo] = list(static)
         seen = {entry.spec for entry in merged}
         for entry in discovered:

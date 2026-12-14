@@ -632,3 +632,235 @@ Completed `log/mat.md:165-167`:
 - **Deltas & proof:** `.gitignore` `+1` line; `now.md` rewritten; `uv run python -m ci gates`
   **13/13 green** (49/49 behaviour tests passing); conjectures unchanged (`c1`–`c3` open, `c4`
   promoted).
+
+
+## dream consolidation cycle, benchmark bet, and ruff/Rust trade-off (compress)
+
+Completed `log/mat.md:169-189` (first full `skills/dream` consolidation across rounds 1–24):
+
+- **Replay (rounds 1–24 vs anchors, conjectures, learnings):**
+  - Caught and fixed a silent break in `src/phi/runtime/context.py`: `MAX_STATIC_PREFIX_CHARS = 36_000`
+    was silently dropping `code-standard.md` in `phi`'s own repo (anchors totalled 36,191 chars once
+    `domain.md` reached 14,176 chars). Verified failing-then-passing regression against the real repo
+    root in `tests/test_tui.py` and raised the cap to `64_000`.
+  - **Conjectures (`wiki/conjectures.md`):** destroyed `c3` (`core+hooks+repl+runtime` = 1,618 LOC >
+    1,500 falsifier; `core+hooks+repl+backends` = 2,044 LOC; full `src/phi/` = 7,558 LOC, while
+    `pydantic` stayed the sole runtime dependency); measured `c1` (`0.04 ms` median empty-turn /
+    `121 ms` cold spawn); opened `c5` for mat's upcoming harness benchmark (`phi` vs `hermes`, `pi`,
+    `dsh`, `freehand`, `jaz` across ≥ 15 held-out apps/DS/ML/agentic/applied-SWE tasks).
+  - Updated stale `deepseek:deepseek-chat` in `objective.md:30` → `deepseek:deepseek-flash`,
+    clarified `code-standard.md:86` (`bandit` → `ruff S`), and folded DSML interception + real-workspace
+    truncation checks into `wiki/learnings.md` (119 → 125/160 lines).
+- **Cross-family daydream (`wiki/dreams/dream-2026-12-10.md`, `wiki/dreams/pairs.tsv`):**
+  - Generator: `deepseek-flash` (3 batches × 6 pairs, byte-stable system prompt); Judge: Gemini 4.
+  - 18 unlinked code × anchor/skill pairs sampled (seed `20261210`) → 8 `none`, 10 grounded / **0
+    ungrounded** → **2 kept** (`11.1%`), **16 killed** (including 2 false alarms refuted by reading
+    surrounding context: `p06` and `p18`).
+  - Kept `p08` (`backends/registry.py` × `wiki/conjectures.md`): freeze CLI catalog growth until one
+    recorded live multi-turn CLI run tests `c2`.
+  - Kept `p10` (`runtime/engine.py` × `skills/delegate/SKILL.md`): opened `c6` — `swarm()` currently
+    fans out `max_workers=4` with no guard against plan-backed `CliBackend` quotas.
+- **Answered "why not migrating to ruff" (both literal Ruff and Rust-typo readings):**
+  - `phi` already runs `ruff==0.17.5` for 5/13 gates (`lint`, `docs`, `annotations`, `complexity`,
+    `surface` + `ruff format`); `ty`, `vulture`, and `pylint.checkers.symilar` cover whole-program
+    typing, cross-file dead code, and clone detection that `ruff` does not implement.
+  - Against a Rust rewrite: `phi`'s core thesis is an isolated Python REPL + malleable in-place
+    self-editing; >99% of wall-clock latency is LLM I/O (seconds vs `0.04 ms` REPL turn), and
+    `code-standard.md:104` already records no case for a language migration on safety grounds.
+- **Deltas & proof:** `src/phi/` 7,558 LOC (`+0` net, 89 public classes, 6 free funcs); `tests/`
+  2,656 → 2,660 LOC (`+4`, 49/49 passing); `AGENTS.md` 92, `skills/` 550 (unchanged);
+  `wiki/learnings.md` 119 → 125 LOC; `wiki/conjectures.md` 31 → 33 LOC; new
+  `wiki/dreams/dream-2026-12-10.md` + `wiki/dreams/pairs.tsv` (19 lines). `uv run python -m ci gates`
+  **13/13 green** and `--prove` **13/13 rejected**.
+
+
+## stabilize agy-cli bridge, fail fast on empty turns, start-of-run prompt check, and Rich Markdown (expand → compress)
+
+Completed `log/mat.md:191-196` and diagnosed `sess:dab9` (`log/ext.md:438-483`, 27 turns, 2.6M tok,
+2,041.7s, `0% cache`):
+
+- **Root-cause diagnosis of `sess:dab9` (live `agy` JSON probe):**
+  - `agy --print` boots a 13k-token full agent harness with its own built-in tools; without an
+    explicit CLI-bridge constraint it ran its own multi-step tool loop (75k–242.6k tok/turn) and
+    returned empty `"response": ""`, which `CliBackend.decode_output` accepted silently and
+    `Runtime` ran as silent no-op REPL turns (`⚙ tN python`, 27× in a row).
+  - `agy` reports prompt cache hits under `usage.cache_read_tokens`, which `CliBackend._extract_usage`
+    did not read (`0% cache`).
+- **Core stability fixes (`src/phi/backends/cli.py`, `src/phi/runtime/engine.py`, `src/phi/tui/{files,render,activity,app}.py`):**
+  - Prepended `[CLI BRIDGE]` no-tool directive in `CliBackend.render_prompt` (live `agy` probe
+    dropped to `3.98s`, `13.6k tok`, `num_turns: 1`, clean fenced Python); decoded
+    `cache_read_tokens`; refused non-success JSON `status` and empty responses/outputs with
+    `BackendError`.
+  - Added `MAX_CONSECUTIVE_EMPTY_TURNS = 3` in `Runtime._eval_turn` so empty completions emit an
+    explicit error immediately and abort after 3 consecutive empty turns instead of spinning.
+  - Added `FileTreeCompleter.preview_references` and `TuiRenderer.prompt_verification` called at
+    the start of `TuiApp._run_prompt` before turn 1, displaying task, active model/effort, and
+    the latest `## ` section / tail of referenced `@file` paths (e.g. `@log/mat.md`); changed empty
+    code fallback in `ActivityHook` from `"python"` to `"(no python)"`.
+- **Pragmatic `rich` adoption & `code-standard.md` refinement (Decisions 1 & 2):**
+  - Added `rich` (`uv add rich`; runtime deps now `pydantic` + `rich`, zero frameworks), replacing
+    hand-rolled regex Markdown/tables/fences in `src/phi/tui/markdown.py` (`321 → 188 LOC`,
+    `-133 LOC`, `code_theme="ansi_dark"` with reflow-safe line trimming and plain `NO_COLOR` mode),
+    dropped dead `Theme.italic`, and formatted 12 files cleanly via `ruff format`.
+  - Updated `objective.md` target #3 and `README.md` for Decision 1; moved `c6` to `## destroyed`
+    in `wiki/conjectures.md` per Decision 2; updated `c2` with live `agy-cli` evidence; recorded
+    the CLI-bridge lesson in `wiki/learnings.md` (`129/160` lines).
+- **Deltas & proof:** `src/phi/` 7,558 → 7,565 LOC (`+7` net: `markdown.py` `-133`, `tui/` `-57`
+  net, `backends/cli.py` `+37`, `runtime/engine.py` `+20`); `tests/` 2,660 → 2,790 LOC (`+130`,
+  51/51 passing); `wiki/learnings.md` 125 → 129 LOC; `README.md` 232 → 234 LOC; `domain.md`
+  re-rendered. `uv run python -m ci gates` **13/13 green** and `--prove` **13/13 rejected**.
+
+
+# 2026-12-11
+
+## fix global phi tool rich dependency and upgrade TUI golden spiral (expand → compress)
+
+Completed `log/mat.md:197-201` and resolved `log/ext.md:486-506`:
+
+- **Fixed `ModuleNotFoundError: No module named 'rich'` on global `phi`:**
+  - Root cause: `/home/mat/.local/bin/phi` runs the editable `uv tool` venv
+    (`~/.local/share/uv/tools/phi/`) installed on 2026-12-08; round 26 added `rich` to
+    `pyproject.toml` and synced `.venv/` without refreshing the global tool environment.
+  - Refreshed via `uv tool install --reinstall -e .` (installed `rich==15.0.0`, `markdown-it-py`,
+    `mdurl`, `pygments` alongside `pydantic==2.14.4`), verified live global `phi` launch (`exit 0`),
+    and folded the editable-tool refresh rule into `wiki/learnings.md` §6 (`132/160` lines).
+- **Upgraded TUI launch golden spiral (`src/phi/tui/spiral.py`, `src/phi/tui/render.py`):**
+  - Replaced the cramped `14×4` quarter-arc spiral with a `23×7` (`46×28` sub-pixels, `1.64 ≈ φ`)
+    true logarithmic golden spiral (`r(θ) = r₀ · φ^(-2θ/π)`) converging into the exact golden eye
+    with an uncluttered open curl (`min_radius=1.05`).
+  - Derived frame notches (`┬`, `┴`, `┤`) and subtle dotted primary golden-rectangle construction
+    cuts directly from the first two subdivisions; introduced `SpiralTone` (`EMPTY`, `FRAME`, `CUT`,
+    `OUTER`, `INNER`) and run-length `framed_spans()` so `TuiRenderer` shades outer sweep
+    (`theme.arg`) into bold inner curl (`theme.gold`) over `theme.dim` cuts/frame (theme-native on
+    both dark and light terminals).
+  - Removed unused `braille_rows()` and `framed_rows()` facades, balanced the 9-row side-by-side
+    launch banner within `<= 100` columns, updated `tests/test_tui.py`, and re-rendered `domain.md`.
+- **Deltas & proof:** `src/phi/` 7,565 → 7,669 LOC (`+104` net: `spiral.py` `+93`, `render.py`
+  `+10`, `+1` public enum `SpiralTone`); `tests/` 2,790 → 2,802 LOC (`+12`, 51/51 passing);
+  `wiki/learnings.md` 129 → 132 LOC; `domain.md` refreshed. `uv run python -m ci gates` **13/13
+  green**; global `/home/mat/.local/bin/phi` smoke-tested live.
+
+
+## rebuild TUI golden spiral around recursive golden squares (expand → compress)
+
+Completed `log/mat.md:203-205` ("the key of the spiral is the rectangle leaves behind a square"):
+
+- **Exact Fibonacci golden-square subdivision (`src/phi/tui/spiral.py`):**
+  - Rebuilt `GoldenSpiral` on a `25×7` inner (`27×9` framed, `26:16 = 1.625 ≈ φ`) cell grid where
+    each recursive cut leaves behind an exact `1:1` visual square (`8, 5, 3, 2, 1, 1` rows ×
+    `16, 10, 6, 4, 2, 2` cols) bounded by unbroken box-drawing walls (`│`, `─`, `├`, `┤`, `┬`, `┴`).
+  - Stamped each square's inset quarter-circle Braille arc so the spiral flows corner-to-corner
+    across every square wall without borders clipping the apexes, shaded `theme.arg` (outer square)
+    → bold `theme.gold` (inner squares) over `theme.dim` geometry.
+- **Banner fit & verification (`src/phi/tui/render.py`, `tests/test_tui.py`, `domain.md`):**
+  - Tightened right-hand intro lines so the wider 27-col spiral + guide fits cleanly within `<= 99`
+    columns; updated `test_golden_spiral_launch_banner_and_phi_iconography` to assert the nested
+    square junctions (`├`, `┴`) and `<= 100`-col width; refreshed `domain.md`.
+- **Deltas & proof:** `src/phi/` 7,669 → 7,701 LOC (`+32` net: `spiral.py` `+33`, `render.py` `-1`);
+  `tests/` 2,802 → 2,803 LOC (`+1`, 51/51 passing); `domain.md` refreshed. `uv run python -m ci gates`
+  **13/13 green**; global `/home/mat/.local/bin/phi` launch smoke-tested live.
+
+
+# 2026-12-14
+
+## autoresearch debugging loop, stream-json CLI bridge, OOF validation, and TUI error hygiene (expand → compress)
+
+Completed `log/mat.md:207-222` (diagnosing `sess:8b60` in `log/ext.md:508-572` and running a
+structured autoresearch debugging and optimization loop grounded in 36 real sessions and a frozen
+held-out OOF evaluation suite):
+
+- **Forensic diagnosis of `sess:8b60` and 11 mature sessions (`2026-12-09` to `2026-12-14`):**
+  - `sess:8b60` (`agy-cli:gemini-4-neon-xhigh`, `log/ext.md:547-572`) ran 3 clean turns in `44s` at
+    `0%` cache (`82.5k` uncached tok) via stateless `--print=<prompt>`, timed out at `600s` on turn 4,
+    and dumped `~85 KB` of raw `subprocess.TimeoutExpired` `cmd` argv onto the TUI and into
+    `Exchange.answer` + `SessionRecord.title`.
+  - Across mature sessions (`2a19`, `5bc9`, `1951`, `f62c`, `0ade`, `d31c`, `c317`, `bfb1`, `8b60`):
+    naive `FENCED_PYTHON` regex silently stripped inner Markdown fences inside Python strings
+    (`2a19` t1, `5bc9` t15), inverted doubled opening fences (`bfb1` t36), executed bare prose copy
+    blocks (`0ade` t1), and failed on non-Python fences preceding Python; appending raw `<｜DSML｜>`
+    tags poisoned `59/65` turns in `bfb1`; `Runtime` re-serialized full `transcript` on every turn
+    (`7,120.8 KB` over 60 turns); `agy-cli` excluded `cache_read_tokens` from `input_tokens`; and
+    `WorkspaceProbe.derive_title` latched onto generic `"Done"` (`c317`) and raw `"Command '["` dumps.
+- **Autoresearch experiments (all 4 kept on Pareto frontier, verified against `ci gates` 13/13):**
+  1. **`CodeExtractor` + DSML history hygiene + `SYSTEM_PROMPT` (`src/phi/runtime/engine.py`):**
+     line-aware fence parser with two-pass syntax-checked closing (`_pick_python_close`), duplicate
+     opener skipping, inner triple-backtick preservation, prose/fake-DSML rejection, compiling
+     `<invoke name="python">` recovery, `sanitize_history` (zero DSML persisted in `messages`), and
+     single-batched-block prompt guidance.
+  2. **Warm `stream-json` CLI bridge + accurate usage + HTTP retry + per-thread cancel
+     (`src/phi/backends/{base,cli,http}.py`, `src/phi/runtime/engine.py`):** persistent NDJSON
+     `_CliStreamSession` pool (`MAX_IDLE_STREAMS=8`, prefix-keyed reuse sending only turn deltas,
+     zero argv limit, `weakref.finalize` + idempotent `close()`), declarative
+     `CliSpec.input_excludes_cached`, concise timeout errors (zero argv leak), per-thread
+     `Backend.cancel(thread_id)` wired to `InterruptController`, and bounded HTTP retries on
+     `429/500/502/503/504`/`URLError`/`TimeoutError`.
+  3. **$O(1)$ incremental REPL IPC (`src/phi/repl/{protocol,worker}.py`, `src/phi/runtime/engine.py`):**
+     worker-owned `_transcript` with optional full sync on turn 1 / restart / rejected turns (`60`-turn
+     IPC dropped `7,120.8 KB → 6.1 KB`, `-99.91%`, and stopped clobbering mutated input variables).
+  4. **TUI error & title hygiene (`src/phi/tui/{render,session,app}.py`):** bounded `TuiRenderer.error`
+     (`<= 6` lines / `<= 600` chars), bounded `_record_interrupted` (`<= 400` chars), and
+     `WorkspaceProbe.derive_title` skipping generic headings (`Done`, `Summary`, etc.) and raw
+     `Command '[` dumps while preserving existing titles on interruption.
+- **Measured Pareto & frozen OOF generalization results (40 live runs + Tier A + `c2` proof):**
+  - **Tier A (production failure replay + 60-turn IPC):** replay `3/14 → 14/14` (`+78.6 pp`);
+    60-turn IPC `7,120.8 KB → 6.1 KB` (`-99.91%`).
+  - **Dev fold (`n=4`, `9` checks):**
+    - `deepseek:deepseek-flash`: `4/4 → 4/4`, error turns `6.2% → 0.0%`, turns med `4.0 → 3.5`,
+      total tok `115,114 → 22,848` (`-80.2%`), uncached `25,089 → 7,851` (`-68.7%`), wall
+      `116.2s → 27.3s` (`-76.5%`).
+    - `agy-cli:gemini-4-hydrogen-high`: `4/4 → 4/4`, error turns `0.0% → 0.0%`, turns med
+      `2.5 → 2.0`, cache `0.0% → 47.8%`, uncached `142,112 → 67,540` (`-52.5%`), wall
+      `67.1s → 47.0s` (`-30.0%`).
+  - **Frozen unseen OOF fold (`n=6`, SWE/DS/ML/Agentic/App/Refactor, `19` checks — never inspected
+    during tuning):**
+    - `deepseek:deepseek-flash`: `6/6 → 6/6`, error turns `8.0% → 0.0%`, uncached
+      `17,357 → 12,536` (`-27.8%`), cache `42.0% → 60.8%` (`+18.8 pp`), median wall `9.7s → 8.1s`
+      (`-16.5%`; total `69.1s → 107.9s` due to two long-thinking single turns).
+    - `agy-cli:gemini-4-hydrogen-high`: `6/6 → 6/6`, error turns `5.0% → 0.0%`, turns med
+      `3.0 → 2.5`, uncached `281,341 → 170,554` (`-39.4%`), cache `0.0% → 34.1%` (`+34.1 pp`),
+      wall `125.6s → 116.1s` (`-7.6%`).
+  - **Live multi-turn repo-anchor `c2` proof (`TuiApp` on `agy-cli:gemini-4-hydrogen-high`):**
+    `3` turns + `pytest` + `@log/mat.md` preview in `15.23s` (`5.1s`/turn), `85.1%` turn-2 / `82.9%`
+    last-turn cache hit, `0` errors. Promoted `c1` and `c2` in `wiki/conjectures.md`.
+- **Cross-family adversarial review (`deepseek-flash` critic via MCP; author = Gemini 4):**
+  - 5 findings returned; **2 accepted** (`cli.py` idempotent `close()` draining active+idle procs +
+    per-thread `cancel(thread_id)` isolation + `MAX_IDLE_STREAMS=8`; `engine.py` two-pass `'ok'`-first
+    `_pick_python_close`); **3 rejected** with direct code counter-evidence (`_lock` already guarded
+    `_active_procs`, `try/finally` already existed around `exchange`, and clearing `_namespace` on
+    transcript resync would destroy user REPL variables after a rejected turn).
+- **Deltas & proof:** `src/phi/` `7,701 → 8,233 LOC` (`+532` net, 93 public classes, 6 free funcs);
+  `tests/` `2,803 → 2,996 LOC` (`+193`, 53/53 passing); `AGENTS.md` 92, `skills/` 550 (unchanged);
+  `wiki/learnings.md` `132 → 145 LOC` (`<= 160`); `wiki/conjectures.md` `33 → 33 LOC`; `domain.md`
+  refreshed. `uv run python -m ci gates` **13/13 green** and `--prove` **13/13 rejected**.
+
+## round insight: today's autoresearch results and current phi capabilities (compress)
+
+Closed `log/mat.md:224-226` — delivered mat the requested clear insight on today's round (round 29)
+and phi's current capabilities, verified live against the tree (`ci gates`, `pytest`, `phi backends`,
+`phi auth status`, one `phi run` smoke):
+
+- **Today's round (29) in one picture:** a forensic/autoresearch loop over 36 mature sessions and a
+  frozen unseen OOF fold. Fixed 4 defect classes: line-aware syntax-checked `CodeExtractor` + DSML
+  history sanitization + batched-block `SYSTEM_PROMPT`; warm `stream-json` CLI sessions with
+  accurate cache accounting, transient HTTP retry and per-thread `cancel()`; $O(1)$ incremental
+  REPL transcript IPC (`7,120.8 KB → 6.1 KB` over 60 turns); bounded TUI error/title hygiene.
+  Tier A replay `3/14 → 14/14`. Frozen OOF (`n=6` tasks / 19 checks): `19/19` pass, `0.0%` error
+  turns, uncached tokens `-27.8%` (deepseek-flash) and `-39.4%` (agy-cli), cache `42.0% → 60.8%`
+  and `0.0% → 34.1%`. Live multi-turn `TuiApp` `c2` proof on `agy-cli:gemini-4-hydrogen-high`:
+  `15.23s`, `85.1%` turn-2 cache, `0` errors. Cross-family critic (deepseek-flash on a Gemini 4
+  round): 2 findings accepted, 3 rejected with code evidence. Promoted `c1` + `c2`; `c5` is the
+  only open conjecture.
+- **Capabilities snapshot (verified):** `src/phi/` 8,233 LOC over 36 modules — kernel
+  (`core+hooks+repl+runtime`) 1,801, backends 1,477, cli 345, TUI 4,504; 9 registered backends
+  (7 ready here: `deepseek`, `openrouter`, `agy-cli`, `gemini-cli`, `claude-cli`, `codex-cli`,
+  `local`; `gemini-api`, `openai` `<unset>` via `phi auth status`); 21 slash commands and live
+  hotkeys (pause/steer/stop/kill, `Ctrl+T` delegation inspector, `Ctrl+O` zoom, Markdown render);
+  enriched sessions (`title`, `pwd`, `branch`, `status`, `files_touched`, `stats`, delegations),
+  39 stored locally (`22` with content); `tests/` 2,996 LOC, 53/53 passing.
+- **Honest caveats:** OOF fold is `n=6` (a generalization signal, not proof; deepseek OOF total
+  wall `69.1s → 107.9s` on two long-thinking turns while median fell `9.7s → 8.1s`); rounds 25–29
+  remain uncommitted (34 files, `+1,958/-457`); the `c5` comparator benchmark has not run yet.
+- **Deltas & proof:** no runtime code changed this round; `now.md` rewritten; `wiki/learnings.md`
+  unchanged at `145/160`; `uv run python -m ci gates` **13/13 green** and `--prove` **13/13
+  rejected**; `uv run pytest` **53 passed**; live `phi run "Compute 10!..." --backend
+  deepseek:deepseek-flash --json` returned `3628800` in 1 turn (`523` tokens, clean trace).

@@ -16,6 +16,9 @@ HEAD_REF_PREFIX = "ref: refs/heads/"
 MAX_TITLE_LEN = 60
 MAX_FILES_TRACKED = 8
 GENERIC_PROMPTS = ("take the latest prompt", "read the latest prompt", "latest prompt")
+GENERIC_HEADINGS: frozenset[str] = frozenset(
+    {"done", "ok", "completed", "summary", "result", "results", "answer", "output", "response"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,15 +297,29 @@ class WorkspaceProbe:
         return cls.format_label(pwd, branch)
 
     @staticmethod
-    def _clean_line(text: str) -> str:
+    def _strip_title_prefix(cleaned: str) -> str:
+        if "Command '[" in cleaned:
+            cleaned = cleaned.split("Command '[", 1)[0].rstrip(": ")
+            if cleaned.startswith("(") and not cleaned.endswith(")"):
+                cleaned += ")"
+        for prefix in ("task:", "summary:", "title:"):
+            if cleaned.lower().startswith(prefix):
+                return cleaned[len(prefix) :].strip()
+        return cleaned
+
+    @classmethod
+    def _clean_line(cls, text: str, *, skip_generic: bool = False) -> str:
+        fallback = ""
         for raw in text.splitlines():
-            cleaned = " ".join(raw.strip().lstrip("#-*>` ").split())
-            if cleaned:
-                for prefix in ("task:", "summary:", "title:"):
-                    if cleaned.lower().startswith(prefix):
-                        cleaned = cleaned[len(prefix) :].strip()
-                return cleaned[:MAX_TITLE_LEN]
-        return ""
+            cleaned = cls._strip_title_prefix(" ".join(raw.strip().lstrip("#-*>` ").split()))
+            if not cleaned:
+                continue
+            if not fallback:
+                fallback = cleaned[:MAX_TITLE_LEN]
+            if skip_generic and cleaned.lower().rstrip(".:!") in GENERIC_HEADINGS:
+                continue
+            return cleaned[:MAX_TITLE_LEN]
+        return fallback
 
     @classmethod
     def derive_title(cls, prompt: str, answer: str = "") -> str:
@@ -312,10 +329,10 @@ class WorkspaceProbe:
         if (
             answer
             and any(phrase in lower for phrase in GENERIC_PROMPTS)
-            and (from_answer := cls._clean_line(answer))
+            and (from_answer := cls._clean_line(answer, skip_generic=True))
         ):
             return from_answer
-        return prompt_line or cls._clean_line(answer)
+        return prompt_line or cls._clean_line(answer, skip_generic=True)
 
 
 class SessionStore:

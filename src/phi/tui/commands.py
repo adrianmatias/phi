@@ -79,9 +79,7 @@ SLASH_COMMANDS: tuple[CommandSpec, ...] = (
         "Show or set per-turn REPL timeout in seconds (default 300).",
     ),
     CommandSpec("/delegate", "/delegate <task>", "Delegate one scoped child task and record it."),
-    CommandSpec(
-        "/swarm", "/swarm <task1> ; <task2>", "Run parallel child tasks separated by `;`."
-    ),
+    CommandSpec("/swarm", "/swarm <task1> ; <task2>", "Run parallel child tasks separated by `;`."),
     CommandSpec(
         "/delegations",
         "/delegations [id|#]",
@@ -165,9 +163,7 @@ class CommandRouter:
     @staticmethod
     def completions() -> tuple[str, ...]:
         """All recognized slash command names and aliases."""
-        return tuple(
-            name for spec in SLASH_COMMANDS for name in (spec.name, *spec.aliases)
-        )
+        return tuple(name for spec in SLASH_COMMANDS for name in (spec.name, *spec.aliases))
 
     def _suggest_args(self, cmd: str, prefix: str) -> tuple[CompletionItem, ...]:
         canonical = COMMAND_ALIASES.get(cmd, cmd)
@@ -294,7 +290,9 @@ class CommandRouter:
         if not arg:
             return CommandOutcome(
                 session=session,
-                lines=("set per-turn REPL timeout with `/timeout <seconds>` (e.g. `/timeout 600`)",),
+                lines=(
+                    "set per-turn REPL timeout with `/timeout <seconds>` (e.g. `/timeout 600`)",
+                ),
             )
         try:
             seconds = float(arg)
@@ -335,11 +333,15 @@ class CommandRouter:
         if not arg:
             if self.selector is not None:
                 labels = tuple(f"  {lvl!s:<8} {ZOOM_NOTES[lvl]}" for lvl in levels)
-                chosen = self.selector.choose("Select live observability zoom (Ctrl+O live)", labels, 1)
+                chosen = self.selector.choose(
+                    "Select live observability zoom (Ctrl+O live)", labels, 1
+                )
                 if chosen is None:
                     return CommandOutcome(session=session, lines=("selection cancelled",))
                 level = levels[chosen]
-                return CommandOutcome(session=session, lines=(f"live zoom set to {level}",), zoom=level)
+                return CommandOutcome(
+                    session=session, lines=(f"live zoom set to {level}",), zoom=level
+                )
             choices = ", ".join(f"{lvl} ({idx})" for idx, lvl in enumerate(levels))
             return CommandOutcome(
                 session=session,
@@ -354,7 +356,11 @@ class CommandRouter:
     ) -> list[tuple[str, str, DelegationStep | DelegationRecord | None]]:
         latest = session.exchanges[-1]
         nodes: list[tuple[str, str, DelegationStep | DelegationRecord | None]] = [
-            ("overview", f"▼ overview ({len(latest.steps)} turns, {len(session.delegations)} delegations)", None)
+            (
+                "overview",
+                f"▼ overview ({len(latest.steps)} turns, {len(session.delegations)} delegations)",
+                None,
+            )
         ]
         for step in latest.steps:
             icon = "✗" if step.error.strip() else "⚙"

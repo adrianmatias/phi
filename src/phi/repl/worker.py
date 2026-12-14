@@ -44,6 +44,7 @@ class WorkerSession:
         self._out = out_stream
         self._done = False
         self._done_value: JsonValue = None
+        self._transcript: list[dict[str, JsonValue]] = []
         self._namespace: dict[str, object] = {
             "done": self._finish,
             "invoke": self._callback,
@@ -102,8 +103,11 @@ class WorkerSession:
         """Execute one Python code block inside the persistent namespace and capture all output."""
         self._done = False
         self._done_value = None
-        self._namespace.update(request.inputs)
-        self._namespace["transcript"] = request.transcript
+        if request.inputs:
+            self._namespace.update(request.inputs)
+        if request.transcript is not None:
+            self._transcript = list(request.transcript)
+        self._namespace["transcript"] = list(self._transcript)
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
         error_buf = io.StringIO()
@@ -115,13 +119,26 @@ class WorkerSession:
                     error_buf.write("SyntaxError: incomplete Python block\n")
             except _DoneSignal:
                 pass
+        stdout = stdout_buf.getvalue()
+        stderr = stderr_buf.getvalue()
+        error = error_buf.getvalue()
+        self._transcript.append(
+            {
+                "index": len(self._transcript) + 1,
+                "code": request.code,
+                "stdout": stdout,
+                "stderr": stderr,
+                "error": error,
+                "done": self._done,
+            }
+        )
         variables = sorted(
             name for name in self._namespace if not name.startswith("_") and name not in RESERVED
         )
         return EvalResponse(
-            stdout=stdout_buf.getvalue(),
-            stderr=stderr_buf.getvalue(),
-            error=error_buf.getvalue(),
+            stdout=stdout,
+            stderr=stderr,
+            error=error,
             done=self._done,
             value=self._done_value,
             variables=variables,

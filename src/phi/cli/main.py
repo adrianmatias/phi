@@ -20,7 +20,10 @@ EFFORT_CHOICES = tuple(str(level) for level in EFFORT_LEVELS)
 
 AUTH_COMMANDS_HELP: tuple[tuple[str, str], ...] = (
     ("phi auth status [--json]", "Show exhaustive auth source, masked key / <unset>, rotations."),
-    ("phi auth set <provider> [--stdin]", "Store or update an API key in ~/.config/phi/credentials.json."),
+    (
+        "phi auth set <provider> [--stdin]",
+        "Store or update an API key in ~/.config/phi/credentials.json.",
+    ),
     ("phi auth rotate <provider> [--stdin]", "Rotate an API key (refuses an identical secret)."),
     ("phi auth login <provider> [--stdin]", "Run official vendor CLI login or store an API key."),
     ("phi auth remove <provider>", "Remove a stored API key from the local credential store."),

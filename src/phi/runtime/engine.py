@@ -3,6 +3,7 @@
 import contextvars
 import re
 import secrets
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
@@ -28,15 +29,24 @@ from phi.repl.protocol import CallbackRequest, EvalRequest, EvalResponse
 from phi.repl.subprocess import SubprocessRepl
 from phi.runtime.scope import Scope, ScopeFrame
 
-FENCED_PYTHON = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL)
+FENCE_OPEN_RE = re.compile(r"^\s*(`{3,})([a-zA-Z0-9_-]*)\s*$")
+FENCE_CLOSE_RE = re.compile(r"^\s*(`{3,})\s*$")
+DSML_TAG_RE = re.compile(r"</?[\uff5c|]{1,2}\s*DSML\s*[\uff5c|]{1,2}", re.IGNORECASE)
+DSML_PYTHON_RE = re.compile(
+    r'invoke\s+name="python"[^>]*>.*?parameter[^>]*>(.*?)</[^\n]*?parameter>',
+    re.DOTALL | re.IGNORECASE,
+)
+PYTHON_FENCE_LANGS: frozenset[str] = frozenset({"python", "py"})
 JSON_VALUE: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
 MAX_OBSERVATION_CHARS = 12_000
 MAX_CONSECUTIVE_REPL_FAILURES = 3
+MAX_CONSECUTIVE_EMPTY_TURNS = 3
 CHILD_MAX_TURNS = 40
 
 SYSTEM_PROMPT = (
     "You are phi, a minimal Python code-mode agent running inside an isolated REPL.\n"
-    "Every response must contain executable Python inside a ```python ... ``` block.\n"
+    "Emit exactly ONE executable ```python ... ``` block per turn, then stop to inspect stdout before the next step.\n"
+    "Batch related file reads, searches, edits, and checks into one Python script per turn instead of many tiny turns.\n"
     "Never emit XML/DSML tool-call tags; write plain Python directly inside ```python ... ```.\n"
     "Available builtins in your namespace:\n"
     "- done(value): finish the task and return a clear human-readable Markdown summary (or typed value if requested).\n"
@@ -56,16 +66,128 @@ class CodeExtractor:
     """Extracts executable Python source from a model completion."""
 
     @staticmethod
-    def extract(text: str) -> str:
-        """Return joined fenced code blocks when present, otherwise stripped raw text."""
-        blocks = [block.strip() for block in FENCED_PYTHON.findall(text) if block.strip()]
-        return "\n\n".join(blocks) if blocks else text.strip()
+    def _compile_status(source: str) -> str:
+        """Return 'ok', 'unterminated', or 'error' after checking Python syntax."""
+        if not source.strip():
+            return "error"
+        try:
+            compile(source, "<phi>", "exec")
+        except SyntaxError as exc:
+            msg = (exc.msg or "").lower()
+            return "unterminated" if "unterminated" in msg or "eof" in msg else "error"
+        return "ok"
+
+    @staticmethod
+    def _close_candidates(lines: list[str], start: int, min_ticks: int) -> list[int]:
+        return [
+            idx
+            for idx in range(start, len(lines))
+            if (match := FENCE_CLOSE_RE.match(lines[idx])) and len(match.group(1)) >= min_ticks
+        ]
+
+    @classmethod
+    def _pick_python_close(cls, lines: list[str], start: int, closes: list[int]) -> int:
+        if not closes:
+            return len(lines)
+        fallback = closes[-1]
+        for idx in closes:
+            status = cls._compile_status("\n".join(lines[start:idx]))
+            if status == "ok":
+                return idx
+            if status != "unterminated" and fallback == closes[-1]:
+                fallback = idx
+        return fallback
+
+    @staticmethod
+    def _skip_duplicate_openers(lines: list[str], start: int) -> int:
+        idx = start
+        while idx < len(lines):
+            opener = FENCE_OPEN_RE.match(lines[idx])
+            if opener and opener.group(2).lower() in PYTHON_FENCE_LANGS:
+                idx += 1
+                continue
+            break
+        return idx
+
+    @classmethod
+    def _consume_fence(
+        cls,
+        lines: list[str],
+        idx: int,
+        ticks: int,
+        lang: str,
+    ) -> tuple[str, int]:
+        body_start = (
+            cls._skip_duplicate_openers(lines, idx + 1) if lang in PYTHON_FENCE_LANGS else idx + 1
+        )
+        closes = cls._close_candidates(lines, body_start, ticks)
+        end = (
+            cls._pick_python_close(lines, body_start, closes)
+            if lang in PYTHON_FENCE_LANGS
+            else (closes[0] if closes else len(lines))
+        )
+        body = "\n".join(lines[body_start:end]).strip()
+        next_idx = end + 1 if end < len(lines) else len(lines)
+        return body, next_idx
+
+    @classmethod
+    def _scan_fences(cls, text: str) -> tuple[list[str], list[str]]:
+        lines = text.splitlines()
+        py_blocks: list[str] = []
+        bare_blocks: list[str] = []
+        idx = 0
+        while idx < len(lines):
+            opener = FENCE_OPEN_RE.match(lines[idx])
+            if not opener:
+                idx += 1
+                continue
+            lang = opener.group(2).lower()
+            body, idx = cls._consume_fence(lines, idx, len(opener.group(1)), lang)
+            if not body:
+                continue
+            if lang in PYTHON_FENCE_LANGS:
+                py_blocks.append(body)
+            elif not lang:
+                bare_blocks.append(body)
+        return py_blocks, bare_blocks
+
+    @classmethod
+    def _recover_dsml_python(cls, text: str) -> str:
+        match = DSML_PYTHON_RE.search(text)
+        if not match:
+            return ""
+        candidate = match.group(1).strip()
+        if candidate.endswith("```"):
+            candidate = candidate[:-3].rstrip()
+        return candidate if cls._compile_status(candidate) == "ok" else ""
+
+    @classmethod
+    def extract(cls, text: str) -> str:
+        """Return joined Python code blocks, guarding inner backticks, prose, and DSML."""
+        py_blocks, bare_blocks = cls._scan_fences(text)
+        if py_blocks:
+            return "\n\n".join(py_blocks)
+        valid_bare = [block for block in bare_blocks if cls._compile_status(block) == "ok"]
+        if valid_bare:
+            return "\n\n".join(valid_bare)
+        if cls.is_dsml_markup(text):
+            return cls._recover_dsml_python(text) or text.strip()
+        raw = text.strip()
+        return raw if cls._compile_status(raw) == "ok" else ""
 
     @staticmethod
     def is_dsml_markup(source: str) -> bool:
-        """Return True when the model emitted raw DSML tool-call markup instead of Python."""
-        stripped = source.lstrip()
-        return stripped.startswith("<") and "DSML" in stripped[:40]
+        """Return True when text contains DSML tool-call tags anywhere in the completion."""
+        return bool(DSML_TAG_RE.search(source))
+
+    @classmethod
+    def sanitize_history(cls, raw: str, extracted: str) -> str:
+        """Strip DSML wrappers before appending to history so prior turns never reinforce DSML."""
+        if not cls.is_dsml_markup(raw):
+            return raw
+        if extracted.strip() and not cls.is_dsml_markup(extracted):
+            return f"```python\n{extracted}\n```"
+        return "(rejected DSML tool-call markup)"
 
 
 class PromptBuilder:
@@ -112,7 +234,11 @@ class PromptBuilder:
             return text
         half = MAX_OBSERVATION_CHARS // 2
         omitted = len(text) - MAX_OBSERVATION_CHARS
-        return f"{text[:half]}\n...[truncated {omitted} chars]...\n{text[-half:]}"
+        return (
+            f"{text[:half]}\n"
+            f"...[truncated {omitted} chars; slice or keep large data in variables]...\n"
+            f"{text[-half:]}"
+        )
 
     @staticmethod
     def observation(
@@ -155,6 +281,8 @@ class _RunState:
     depth: int
     turn_limit: int
     repl_failures: int = 0
+    empty_turns: int = 0
+    repl_synced: bool = False
 
     def event(self, kind: EventKind, turn: int) -> StepEvent:
         return StepEvent(
@@ -282,8 +410,21 @@ class Runtime:
                 return hook.controller
         return None
 
-    def _eval_turn(self, state: _RunState, request: EvalRequest) -> EvalResponse:
-        if CodeExtractor.is_dsml_markup(request.code):
+    def _check_source(self, state: _RunState, source: str) -> EvalResponse | None:
+        if not source.strip():
+            state.empty_turns += 1
+            if state.empty_turns >= MAX_CONSECUTIVE_EMPTY_TURNS:
+                raise ReturnValidationError(
+                    f"model returned no executable Python for {state.empty_turns} consecutive turns"
+                )
+            return EvalResponse(
+                error=(
+                    "No executable Python code found in completion. "
+                    "Emit a single ```python ... ``` block (and call done(value) when finished)."
+                )
+            )
+        state.empty_turns = 0
+        if CodeExtractor.is_dsml_markup(source):
             return EvalResponse(
                 error=(
                     "DSML/XML tool-call markup is not supported in phi. "
@@ -291,6 +432,12 @@ class Runtime:
                     "(use stdlib, delegate(), swarm(), or done(value))."
                 )
             )
+        return None
+
+    def _eval_turn(self, state: _RunState, request: EvalRequest) -> EvalResponse:
+        if rejected := self._check_source(state, request.code):
+            state.repl_synced = False
+            return rejected
         controller = self._interrupt_controller(state.hooks)
         try:
             response = state.repl.evaluate(
@@ -298,6 +445,7 @@ class Runtime:
                 on_callback=lambda cb: self._run_child(cb, state.invocation, state.depth + 1),
             )
             state.repl_failures = 0
+            state.repl_synced = True
             return response
         except ReplError as exc:
             if controller is not None:
@@ -306,6 +454,7 @@ class Runtime:
             if state.repl_failures >= MAX_CONSECUTIVE_REPL_FAILURES:
                 raise
             state.repl.restart()
+            state.repl_synced = False
             secs = state.invocation.timeout_seconds
             return EvalResponse(
                 error=(
@@ -347,10 +496,14 @@ class Runtime:
             state.hooks,
             replace(state.event(EventKind.EXEC_ENTER, turn_index), code=source),
         )
-        request = EvalRequest(
-            code=source,
-            inputs=state.inputs,
-            transcript=[t.model_dump(mode="json") for t in state.transcript],
+        request = (
+            EvalRequest(code=source)
+            if state.repl_synced
+            else EvalRequest(
+                code=source,
+                inputs=state.inputs,
+                transcript=[t.model_dump(mode="json") for t in state.transcript],
+            )
         )
         response = self._eval_turn(state, request)
         state.transcript.append(
@@ -374,7 +527,8 @@ class Runtime:
                 error=response.error or response.stderr,
             ),
         )
-        state.messages.append(Message(role=Role.ASSISTANT, content=completion.text))
+        stored_reply = CodeExtractor.sanitize_history(completion.text, source)
+        state.messages.append(Message(role=Role.ASSISTANT, content=stored_reply))
         if response.done:
             return self._finalize(state, turn_index, response, obs)
         extra = ("\n\n" + "\n".join(exec_feedback)) if exec_feedback else ""
@@ -439,8 +593,14 @@ class Runtime:
         )
         controller = self._interrupt_controller(all_hooks)
         with SubprocessRepl(timeout_seconds=invocation.timeout_seconds) as repl:
-            token = (
+            repl_token = (
                 controller.register_killer(frame.depth, repl.force_kill)
+                if controller is not None
+                else 0
+            )
+            caller_tid = threading.get_ident()
+            backend_token = (
+                controller.register_killer(frame.depth, lambda: backend.cancel(caller_tid))
                 if controller is not None
                 else 0
             )
@@ -463,8 +623,11 @@ class Runtime:
             finally:
                 if frame.depth == 0:
                     self.last_messages = tuple(state.messages)
-                if controller is not None and token:
-                    controller.unregister_killer(token)
+                if controller is not None:
+                    if repl_token:
+                        controller.unregister_killer(repl_token)
+                    if backend_token:
+                        controller.unregister_killer(backend_token)
 
     def run_swarm(
         self,

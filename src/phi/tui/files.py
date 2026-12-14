@@ -112,3 +112,37 @@ class FileTreeCompleter:
             ):
                 found.append(candidate)
         return found
+
+    @staticmethod
+    def _extract_markdown_tail(text: str, max_lines: int = 6) -> str:
+        lines = text.splitlines()
+        headings = [idx for idx, line in enumerate(lines) if line.startswith("## ")]
+        section = lines[headings[-1] :] if headings else [line for line in lines if line.strip()]
+        non_empty = [line.rstrip() for line in section if line.strip()]
+        return "\n".join(non_empty[:max_lines]) if headings else "\n".join(non_empty[-max_lines:])
+
+    @classmethod
+    def _preview_file(cls, path: Path, *, max_lines: int = 6) -> str:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+        if path.suffix.lower() == ".md":
+            return cls._extract_markdown_tail(text, max_lines=max_lines)
+        non_empty = [line.rstrip() for line in text.splitlines() if line.strip()]
+        return "\n".join(non_empty[-max_lines:])
+
+    def preview_references(
+        self,
+        line: str,
+        *,
+        max_files: int = 3,
+        max_lines: int = 6,
+    ) -> tuple[tuple[str, str], ...]:
+        """Extract compact start-of-run previews for `@file` references (latest section for `.md`)."""
+        previews: list[tuple[str, str]] = []
+        for ref in self.referenced_files(line)[:max_files]:
+            snippet = self._preview_file(self.root / ref, max_lines=max_lines)
+            if snippet:
+                previews.append((ref, snippet))
+        return tuple(previews)

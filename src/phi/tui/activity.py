@@ -333,7 +333,7 @@ class ActivityHook(Hook):
         pad = self._tree_prefix(event.depth)
         has_err = bool(event.error.strip())
         tag = f"d{event.depth}·t{event.turn}" if event.depth > 0 else f"t{event.turn}"
-        code_hint = self._snippet(self._renderer.code_preview(event.code))
+        code_hint = self._snippet(self._renderer.code_preview(event.code, fallback="(no python)"))
         meta = self._format_turn_meta(event)
         max_w = max(24, self._renderer.term_width() - 2)
         summary = self._renderer.fit(

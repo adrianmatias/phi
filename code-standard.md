@@ -83,7 +83,7 @@ shrinks, and `--record` lowers it after a fix. `.githooks/pre-push` (`git config
 | docs | a module, package or class that does not say what it is; commented-out code (ruff D, ERA) |
 | annotations | an unstated contract, `Any` in a signature (ruff ANN) |
 | types | a wrong type, an unguarded `None` (ty) |
-| surface | `TypedDict`, `eval`/`exec`, `pickle` (ruff banned-api, bandit) |
+| surface | `TypedDict`, `eval`/`exec`, `pickle` (ruff banned-api, S) |
 | shape | parsing outside `cli/`, a pile of free functions, a classless package, `sys.path`, a file out of scope |
 | complexity | a function over budget (ruff C901) |
 | duplication | a block of six lines copied twice (pylint symilar) |

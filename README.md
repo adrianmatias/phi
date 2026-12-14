@@ -6,7 +6,7 @@
 
 A near-native Python harness built around one recursive primitive — `invoke` — named for the golden
 ratio (`φ = 1 + 1/φ`), where one self-referential rule generates the fractal geometry of the golden
-spiral. `pydantic` is its only runtime dependency; built with and works naturally alongside
+spiral. `pydantic` and `rich` are its only runtime dependencies; built with and works naturally alongside
 [ini](https://github.com/adrianmatias/ini).
 
 *The thesis, the TUI section and the lineage below were written by `phi` running in `phi`'s own
@@ -95,6 +95,8 @@ interactive loop — or `phi -l` to pick up your last session with a tail previe
 
 ### live execution, delegation, and Markdown
 
+Every prompt prints an immediate start-of-run verification block (task, active model/effort, and
+latest-section previews for any `@file` references like `@log/mat.md`) before turn 1 begins.
 Root turns and delegated children stream into a live indented tree you can zoom mid-run with
 `Ctrl+O` (`compact` → `normal` → `verbose`), inspect live while running with `Ctrl+T` (`d` when
 paused), steer live with `Ctrl+S`, or browse afterward with `/trace` and `/delegations`.

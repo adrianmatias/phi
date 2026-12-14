@@ -11,7 +11,7 @@ ANCHOR_FILES: tuple[str, ...] = (
     "domain.md",
     "code-standard.md",
 )
-MAX_STATIC_PREFIX_CHARS = 36_000
+MAX_STATIC_PREFIX_CHARS = 64_000
 
 
 @dataclass(frozen=True, slots=True)

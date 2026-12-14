@@ -182,7 +182,7 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `InterruptWatcher` | component |  |  | Watches a TTY non-blockingly during invoke() and dispatches escalating interrupt hotkeys. |
 | `Theme` | value |  |  | Declarative ANSI color schema shared across prompts, markdown, highlighting, and pickers. |
 | `Highlighter` | value |  | Theme | Syntax and slash-command highlighter using stdlib tokenize and the active Theme. |
-| `MarkdownRenderer` | value |  | Theme | Minimal terminal Markdown renderer for headings, inline styles, lists, quotes, tables, fences. |
+| `MarkdownRenderer` | value |  | Theme | Rich-backed terminal Markdown renderer with reflow-safe line trimming and NO_COLOR fallback. |
 | `FlightPanel` | component |  |  | Pins a live two-row telemetry and action bar to the bottom of a TTY. |
 | `LiveMetrics` | value |  | Usage | In-flight activity, action bar hints, workspace/branch, and mid-turn tokens for FlightPanel. |
 | `TuiRenderer` | value |  | Theme | Renders headers, status bars, responses, suggestions, pickers, and command tables. |
@@ -194,8 +194,9 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `SessionRecord` | wire |  | DelegationRecord, Effort, Exchange, Message, SessionStats | Persistent conversation state, workspace metadata, and telemetry for one phi TUI session. |
 | `WorkspaceProbe` | component |  |  | Zero-subprocess inspector for working directory, git branch, and descriptive titles. |
 | `SessionStore` | component |  |  | Atomic JSON persistence for phi TUI sessions under XDG_STATE_HOME. |
+| `SpiralTone` | vocabulary |  |  | Visual role assigned to each cell or span of a framed golden spiral. |
 | `Glyphs` | value |  |  | Cohesive golden-spiral and φ iconography shared across TUI prompts, panels, and traces. |
-| `GoldenSpiral` | value |  |  | Computes a self-referential Fibonacci golden spiral as framed Braille terminal art. |
+| `GoldenSpiral` | value |  |  | Computes a recursive golden-rectangle subdivision where each cut leaves a square and arc. |
 | `KeyKind` | vocabulary |  |  | Decoded terminal keystroke event kind. |
 | `KeyEvent` | value |  | KeyKind | Single decoded keystroke from the interactive terminal. |
 | `CompletionItem` | value |  |  | One prefix-matching command, argument, or `@file` candidate for autocomplete display. |

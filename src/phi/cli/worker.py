@@ -12,7 +12,7 @@ def _detach_protocol_streams() -> tuple[TextIO, TextIO, bool]:
     try:
         in_fd = sys.stdin.fileno()
         out_fd = sys.stdout.fileno()
-    except (AttributeError, OSError, io.UnsupportedOperation):
+    except AttributeError, OSError, io.UnsupportedOperation:
         return sys.stdin, sys.stdout, False
     proto_in_fd = os.dup(in_fd)
     proto_out_fd = os.dup(out_fd)

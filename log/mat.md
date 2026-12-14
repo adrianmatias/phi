@@ -1,4 +1,3 @@
-
 # 2026-12-08
 ## prompt
 
@@ -165,3 +164,68 @@ still i was not able to inspect the live delegated sessions, just after completi
 ## prompt
 
 - great commit push
+
+## note
+
+once a little bit more tested, not today but soon
+
+- run a benchmark to compare phi against alternative harnesses.
+	- hermes
+	- pi
+	- dsh
+	- freehand
+	- jaz
+- focus on time, cost, accuracy, the use cases ini covers and the type of work i run
+	- implementing apps
+	- ds
+	- ml 
+	- agentic development
+	- applied software eng
+
+## prompt
+- consider the prev note
+- why not migrating to ruff
+- run a dream consolidation cycle
+
+## prompt
+- refine the implementation now that the code_standards are within context
+- we may relax the near-native python with some basic libraries. the tui is rich in personalization and renders. for instance there are basic markdown libraries. there are some near-native libraries that can fit in a pragmatic approach.
+- in fact the core behaviour is not stable yet, after 2-3 days of project age. i have appended at ext a session takind damn long for a not so hard task. it can be related to the interaction with agy-cli., but the prompt is not displayed at start to verification. 
+- this about decission 1
+- about decission 2, seems defensive. do not get crazy unless there is a risk of abusing the provider
+
+# 2026-12-11
+## prompt
+
+new errors at the bottom of [ext](obsidian://open?vault=phi&file=log%2Fext)
+the spiral in the tui intro is in the right direction, but not there yet
+
+## prompt
+
+the key of the spiral is the rectangle leaves behind a square
+
+# 2026-12-14
+## prompt
+
+- enter a loop of debugging improvement of phi
+- use recent sessions where the tool is mature to debug and refine
+- use other sessions and prompts here if needed to run and improve across efficiency, cost, speed and quality of the actions.
+- this could be useful https://github.com/davebcn87/pi-autoresearch
+- oof is a relevant piece to measure and optimize towards generalization
+- the principles and foundations are good guide to hard decisions
+- we have budget for time and tokens
+
+## prompt
+
+- new tui errors at the bottom of ext
+- i think the prev prompt failed within phi
+- now at agy
+
+## prompt
+
+- i need a clear insight about the today's round and current capabilities of phi
+## prompt
+
+- commit push
+- the tui intro spiral does not keep the proportions yet. review and clean the icon
+- commit push

@@ -304,11 +304,16 @@ class TuiApp:
             steps=root_steps,
         )
         updated_messages = (
-            list(self.runtime.last_messages) if self.runtime.last_messages else self.session.messages
+            list(self.runtime.last_messages)
+            if self.runtime.last_messages
+            else self.session.messages
+        )
+        keep_title = self.session.title_pinned or (
+            telemetry.status == "interrupted" and bool(self.session.title)
         )
         title = (
             self.session.title
-            if self.session.title_pinned
+            if keep_title
             else (WorkspaceProbe.derive_title(prompt, answer_text) or self.session.title)
         )
         self.session = self.session.model_copy(
@@ -400,7 +405,8 @@ class TuiApp:
         if not trace.events:
             return
         telemetry = self._collect_usage(trace, prompt, duration_ms, status="interrupted")
-        self._record_exchange(prompt, f"(interrupted: {exc})", trace, telemetry)
+        detail = " ".join(str(exc).split())[:400]
+        self._record_exchange(prompt, f"(interrupted: {detail})", trace, telemetry)
 
     def _cycle_live_zoom(self, activity: ActivityHook) -> str:
         self.zoom = activity.cycle_zoom()
@@ -490,9 +496,20 @@ class TuiApp:
         watcher.start()
         return activity, watcher, frame
 
+    def _emit_prompt_verification(self, prompt: str) -> None:
+        previews = self.router.files.preview_references(prompt)
+        for line in self.renderer.prompt_verification(
+            prompt,
+            self.session.backend_spec,
+            str(self.session.effort),
+            previews,
+        ):
+            self._write(line)
+
     def _run_prompt(self, prompt: str) -> None:
         trace = TraceHook()
         invocation = self._build_invocation(prompt)
+        self._emit_prompt_verification(prompt)
         started = time.monotonic()
         paused_msg = ""
         outcome_status = "ok"
@@ -520,7 +537,9 @@ class TuiApp:
             activity.stop()
         duration_ms = int((time.monotonic() - started) * 1000)
         root_stdout = self._root_stdout(trace)
-        answer_text = paused_msg or TuiRenderer.format_value(result).strip() or root_stdout or "(completed)"
+        answer_text = (
+            paused_msg or TuiRenderer.format_value(result).strip() or root_stdout or "(completed)"
+        )
         telemetry = self._collect_usage(trace, prompt, duration_ms, status=outcome_status)
         delegations = self._record_exchange(prompt, answer_text, trace, telemetry)
         self._render_completion(answer_text, root_stdout, delegations)

@@ -2,6 +2,7 @@
 
 import io
 import os
+import re
 import signal
 import sys
 import time
@@ -31,14 +32,15 @@ from phi import (
     Usage,
 )
 from phi.cli.main import main
-from phi.runtime.context import WorkspaceContext
+from phi.runtime.context import ANCHOR_FILES, WorkspaceContext
 from phi.tui.activity import ActivityHook, TraceZoom
 from phi.tui.files import FileTreeCompleter
 from phi.tui.interrupt import InterruptWatcher, WatcherCallbacks
 from phi.tui.markdown import MarkdownRenderer
 from phi.tui.panel import FlightPanel
 from phi.tui.render import LiveMetrics, TuiRenderer
-from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS, GoldenSpiral
+from phi.tui.session import WorkspaceProbe
+from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS, GoldenSpiral, SpiralTone
 from phi.tui.terminal import HistoryStore, KeyKind, KeyReader
 
 
@@ -78,7 +80,7 @@ class _TelemetryBackend(Backend):
         else:
             code = (
                 "```python\n"
-                "done(f'turns={len(history) if \"history\" in dir() else 0} effort="
+                'done(f\'turns={len(history) if "history" in dir() else 0} effort='
                 + str(effort)
                 + "')\n```"
             )
@@ -267,13 +269,20 @@ def test_tui_syntax_and_command_highlighting_and_history_store(
         "def broken(:\n"
         "    'unterminated"
     )
+    py_styled = hl.highlight_python("def f(x):\n    # comment\n    return done('ok', 42)\n")
+    assert colored.theme.keyword in py_styled
+    assert colored.theme.comment in py_styled
+    assert colored.theme.string in py_styled
+    assert colored.theme.number in py_styled
+    assert colored.theme.builtin in py_styled
+    assert colored.theme.builtin in hl.highlight_python("def broken(:\n    'unterminated")
+
+    # Pin moved (2026-12-10): Markdown answers render via Rich Markdown (`code_theme="ansi_dark"`).
     highlighted = colored.answer(answer)
+    plain_hl = re.sub(r"\x1b\[[0-9;]*m", "", highlighted)
     assert colored.theme.accent in highlighted
-    assert colored.theme.keyword in highlighted
-    assert colored.theme.comment in highlighted
-    assert colored.theme.string in highlighted
-    assert colored.theme.number in highlighted
-    assert colored.theme.builtin in highlighted
+    assert "\x1b[" in highlighted
+    assert "Heading" in plain_hl and "echo hi" in plain_hl
 
     plain = TuiRenderer(color=False)
     assert "\x1b[" not in plain.answer(answer)
@@ -430,8 +439,8 @@ def test_tui_file_tree_completion_output_visibility_activity_and_delegations(
     clipped_out = TuiRenderer(color=True).repl_output("\n".join(f"L{i}" for i in range(20)))
     assert "8 earlier line(s) omitted" in clipped_out
     styled_summary = TuiRenderer(color=True).answer("task: demo\ndid:\n  - item one")
-    assert TuiRenderer(color=True).theme.accent in styled_summary
-    assert TuiRenderer(color=True).theme.arg in styled_summary
+    assert "\x1b[" in styled_summary
+    assert "task: demo" in styled_summary and "item one" in styled_summary
 
     # Interactive exploration of saved delegations via arrow-key picker + ActivityHook animation
     tty_in = _FakeTty("/delegations\r\r\x04")
@@ -500,7 +509,9 @@ def test_tui_flight_panel_turns_continuation_and_graceful_pause(
     registry.register(stepper)
 
     # 1) Interactive TTY: hit max_turns=2 -> press Enter on picker to continue (+2) -> completes!
-    tty_in = _FakeTty("/turns 2\r/timeout 600\r/timeout\r/timeout 0\r/timeout nope\rgo\r\r/turns\r/turns bad\r\x04")
+    tty_in = _FakeTty(
+        "/turns 2\r/timeout 600\r/timeout\r/timeout 0\r/timeout nope\rgo\r\r/turns\r/turns bad\r\x04"
+    )
     tty_out = _FakeTty()
     app = TuiApp(
         config=TuiConfig(backend_spec="stepper:v1", max_turns=2),
@@ -649,7 +660,11 @@ def test_session_last_alias_tail_navigator_and_interrupt_hotkeys(
     first_id = first_app.session.session_id
 
     # `phi tui --last` resumes the latest session and displays its tail at launch
-    monkeypatch.setattr(sys, "stdin", io.StringIO("/tail 2\n/tail bad\n/nav\n/nav sessions\n/nav delegations\n/exit\n"))
+    monkeypatch.setattr(
+        sys,
+        "stdin",
+        io.StringIO("/tail 2\n/tail bad\n/nav\n/nav sessions\n/nav delegations\n/exit\n"),
+    )
     assert main(["tui", "--last"], registry=registry, session_store=store) == 0
     cli_out = capsys.readouterr().out
     assert f"session {first_id}" in cli_out
@@ -748,12 +763,18 @@ def test_kv_prefix_cache_invariants_across_prompts_resume_children_and_compact(
     """Static anchor prefix and append-only messages stay byte-identical across prompts & resume."""
     (tmp_path / "AGENTS.md").write_text("# agents contract\nrule one\n", encoding="utf-8")
     (tmp_path / "objective.md").write_text("# objective\nwin\n", encoding="utf-8")
-    (tmp_path / "now.md").write_text("volatile state should never enter static prefix", encoding="utf-8")
+    (tmp_path / "now.md").write_text(
+        "volatile state should never enter static prefix", encoding="utf-8"
+    )
     monkeypatch.chdir(tmp_path)
 
     prefix = WorkspaceContext(tmp_path).render_prefix()
     assert "AGENTS.md" in prefix and "objective.md" in prefix
     assert "volatile state" not in prefix
+
+    repo_prefix = WorkspaceContext(Path(__file__).resolve().parents[1]).render_prefix()
+    for anchor in ANCHOR_FILES:
+        assert f"=== {anchor} ===" in repo_prefix
 
     monkeypatch.setenv("PHI_NO_ANCHOR_CACHE", "1")
     assert WorkspaceContext(tmp_path).render_prefix() == ""
@@ -923,11 +944,13 @@ def test_markdown_renderer_and_zoomable_hierarchical_observability(
         "done(1 + 2)\n"
         "```\n"
     )
-    rendered_md = MarkdownRenderer(color=True).render(md)
-    assert "Title" in rendered_md and "─" in rendered_md
-    assert "✓" in rendered_md and "☐" in rendered_md and "•" in rendered_md
-    assert "│" in rendered_md and "─┼─" in rendered_md and "┌─ python" in rendered_md
-    assert "**bold**" not in rendered_md
+    # Pin moved (2026-12-10): MarkdownRenderer now delegates to Rich Markdown instead of hand-rolled regexes.
+    rendered_md = MarkdownRenderer(color=True, width=80).render(md)
+    stripped_md = re.sub(r"\x1b\[[0-9;]*m", "", rendered_md)
+    assert "Title" in stripped_md and "Section" in stripped_md
+    assert "✓" in stripped_md and "☐" in stripped_md and "•" in stripped_md
+    assert "quoted note" in stripped_md and "col" in stripped_md and "done(1 + 2)" in stripped_md
+    assert "**bold**" not in stripped_md and "\x1b[" in rendered_md
     assert "\x1b[" not in MarkdownRenderer(color=False).render(md)
 
     assert TraceZoom.parse("0") is TraceZoom.COMPACT
@@ -1339,14 +1362,28 @@ def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None
     store = SessionStore(tmp_path / "sessions")
     session = store.create("deepseek:deepseek-flash", Effort.MEDIUM, 1_000_000)
 
-    # Wide launch intro includes the golden-cut frame, Braille spiral, equation, and session spec.
+    # Wide launch intro includes the golden-cut frame, two-tone Braille spiral, and <=100 col fit.
     colored = TuiRenderer(color=True)
     wide = colored.banner(session, show_status=False, width=100)
+    plain = TuiRenderer(color=False).banner(session, show_status=False, width=100)
     assert "╭" in wide and "┬" in wide and "┤" in wide and "╰" in wide
     assert "φ phi" in wide and "φ = 1 + 1/φ" in wide
-    assert colored.theme.gold in wide
+    assert colored.theme.gold in wide and colored.theme.arg in wide
     assert "deepseek:deepseek-flash" in wide
     assert any("\u2801" <= ch <= "\u28ff" for ch in wide)
+    assert max(len(line) for line in plain.splitlines()) <= 100
+
+    # Framed spans separate frame, nested square cuts, outer sweep, and inner curl cleanly.
+    spans = DEFAULT_SPIRAL.framed_spans()
+    tones = {tone for row in spans for _text, tone in row}
+    assert {SpiralTone.FRAME, SpiralTone.CUT, SpiralTone.OUTER, SpiralTone.INNER} <= tones
+    assert len(spans) == DEFAULT_SPIRAL.rows + 2
+    assert spans[0][0][0].startswith("╭")
+    assert "├" in plain and "┴" in plain
+
+    # Tiny canvas with no room for internal cuts degrades safely without crashing.
+    tiny = GoldenSpiral(cols=1, rows=1, subdivisions=6).framed_spans()
+    assert len(tiny) == 3
 
     # Narrow terminals degrade cleanly to a compact spiral-free header without line-wrap glitches.
     narrow = TuiRenderer(color=False).banner(session, show_status=True, width=50)
@@ -1357,9 +1394,82 @@ def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None
     assert TuiRenderer(color=False).prompt_prefix() == GLYPHS.prompt
     assert TuiRenderer(color=False).answer("ok").startswith(GLYPHS.answer)
     assert GLYPHS.ready in TuiRenderer(color=False).flight_panel(session, 140)
-    assert DEFAULT_SPIRAL.framed_rows()[0][0].startswith("╭")
+
+
+def test_start_of_run_prompt_verification_and_empty_code_label(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TuiApp prints prompt and `@file` latest-section verification BEFORE the first model call."""
+    log_dir = tmp_path / "log"
+    log_dir.mkdir()
+    (log_dir / "mat.md").write_text(
+        "# 2026-12-10\n\n## prompt\n- older task\n\n## prompt\n- verify prompt display at start\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    out = io.StringIO()
+    seen_before_model: list[str] = []
+
+    class _OrderCheckBackend(_TelemetryBackend):
+        provider = "probe"
+        default_model = "fast"
+
+        def __init__(self) -> None:
+            super().__init__(Usage(input_tokens=10, output_tokens=5))
+
+        def complete(
+            self,
+            messages: tuple[Message, ...],
+            model: str = "",
+            effort: Effort = Effort.MEDIUM,
+        ) -> Completion:
+            seen_before_model.append(out.getvalue())
+            return super().complete(messages, model=model, effort=effort)
+
+    reg = BackendRegistry()
+    reg.register(_OrderCheckBackend())
+    store = SessionStore(tmp_path / "sessions")
+    app = TuiApp(
+        TuiConfig(backend_spec="probe:fast", effort=Effort.HIGH),
+        reg,
+        store,
+        streams=TuiStreams(
+            in_stream=io.StringIO("take the latest prompt at @log/mat.md\n/exit\n"),
+            out_stream=out,
+        ),
+    )
+    assert app.run() == 0
+    assert seen_before_model, "backend should have been called"
+    before = seen_before_model[0]
+    assert "probe:fast" in before and "high" in before
+    assert "@log/mat.md" in before
+    assert "verify prompt display at start" in before
+    assert "older task" not in before
+
+    # Empty code never displays as misleading bare `python`.
+    assert TuiRenderer.code_preview("", fallback="(no python)") == "(no python)"
 
     # Tall spiral canvas exercises the width-constrained golden-ratio branch too.
-    tall = GoldenSpiral(cols=4, rows=6, subdivisions=9).braille_rows()
-    assert len(tall) == 6
-    assert any("\u2801" <= ch <= "\u28ff" for row in tall for ch in row)
+    tall = GoldenSpiral(cols=4, rows=6, subdivisions=9).framed_spans()
+    assert len(tall) == 8
+    assert any("\u2801" <= ch <= "\u28ff" for row in tall for text, _tone in row for ch in text)
+
+    # Bounded inline errors and smart title derivation (skipping generic `Done` & command dumps).
+    giant_err = TuiRenderer(color=False).error(
+        "\n".join(f"line {i}: " + "X" * 200 for i in range(12))
+    )
+    assert len(giant_err) <= 640 and "truncated" in giant_err
+
+    assert (
+        WorkspaceProbe.derive_title(
+            "take the latest prompt at @log/mat.md",
+            "## Done\n\nUpgraded stream-json bridge and verified gates.",
+        )
+        == "Upgraded stream-json bridge and verified gates."
+    )
+    assert "Command '[" not in WorkspaceProbe.derive_title(
+        "take the latest prompt",
+        "(interrupted: CLI `agy-cli` failed: Command '['agy', '--print=giant']')",
+    )

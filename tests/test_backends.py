@@ -3,6 +3,9 @@
 import io
 import json
 import subprocess
+import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from email.message import Message as EmailMessage
@@ -12,7 +15,7 @@ from types import TracebackType
 import pytest
 
 from phi.backends.auth import CredentialStore
-from phi.backends.cli import CLI_SPECS, CliBackend
+from phi.backends.cli import CLI_SPECS, CliBackend, CliSpec
 from phi.backends.http import GeminiApiBackend, HttpSpec, OpenAICompatibleBackend
 from phi.backends.registry import BackendRegistry
 from phi.core.errors import BackendError
@@ -152,6 +155,21 @@ def test_openai_compatible_backend_decodes_and_handles_errors(
     def raise_http(_req: object, timeout: float = 0) -> object:
         raise urllib.error.HTTPError("https://x", 500, "err", EmailMessage(), io.BytesIO(b"fail"))
 
+    monkeypatch.setattr("phi.backends.http.time.sleep", lambda _s: None)
+    transient_attempts = 0
+
+    def flaky_then_ok(_req: object, timeout: float = 0) -> _FakeHttpResponse:
+        nonlocal transient_attempts
+        _ = timeout
+        transient_attempts += 1
+        if transient_attempts == 1:
+            raise urllib.error.HTTPError("https://x", 503, "busy", EmailMessage(), io.BytesIO(b""))
+        return _FakeHttpResponse(body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", flaky_then_ok)
+    assert backend.complete(msgs).text == "done(7)"
+    assert transient_attempts == 2
+
     monkeypatch.setattr(urllib.request, "urlopen", raise_http)
     with pytest.raises(BackendError, match="HTTP 500"):
         backend.complete(msgs)
@@ -287,7 +305,11 @@ def test_cli_backend_executes_and_decodes_json_and_errors(
     assert backend.status().available is True
 
     json_out = json.dumps(
-        {"response": "done(11)", "usage": {"input_tokens": 3, "output_tokens": 4}}
+        {
+            "status": "SUCCESS",
+            "response": "done(11)",
+            "usage": {"input_tokens": 10, "output_tokens": 4, "cache_read_tokens": 7},
+        }
     )
     monkeypatch.setattr(
         subprocess,
@@ -296,7 +318,38 @@ def test_cli_backend_executes_and_decodes_json_and_errors(
     )
     comp = backend.complete(msgs)
     assert comp.text == "done(11)"
-    assert comp.usage.total_tokens == 7
+    assert comp.usage.total_tokens == 14
+    assert comp.usage.cached_tokens == 7
+    assert "[CLI BRIDGE]" in CliBackend.render_prompt(msgs)
+    assert "Do NOT call any of your own built-in tools" in CliBackend.render_prompt(msgs)
+
+    empty_json = json.dumps({"status": "SUCCESS", "response": "", "usage": {"input_tokens": 5}})
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=empty_json, stderr=""),
+    )
+    with pytest.raises(BackendError, match="empty response"):
+        backend.complete(msgs)
+
+    failed_status = json.dumps(
+        {"status": "ERROR", "response": "", "error": "tool permission denied"}
+    )
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=failed_status, stderr=""),
+    )
+    with pytest.raises(BackendError, match="status `ERROR`"):
+        backend.complete(msgs)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout="   \n", stderr=""),
+    )
+    with pytest.raises(BackendError, match="empty output"):
+        backend.complete(msgs)
 
     monkeypatch.setattr(
         subprocess,
@@ -329,8 +382,11 @@ def test_cli_backend_executes_and_decodes_json_and_errors(
         raise subprocess.TimeoutExpired(cmd, 1.0)
 
     monkeypatch.setattr(subprocess, "run", raise_timeout)
-    with pytest.raises(BackendError, match="failed"):
-        backend.complete(msgs)
+    with pytest.raises(BackendError, match="timed out") as timeout_exc:
+        backend.complete(huge_msgs)
+    assert "failed" in str(timeout_exc.value)
+    assert "xxxxxx" not in str(timeout_exc.value)
+    assert len(str(timeout_exc.value)) < 300
 
 
 def test_cli_model_catalog_live_discovery_and_auth_error_diagnostics(
@@ -415,3 +471,105 @@ def test_cli_model_catalog_live_discovery_and_auth_error_diagnostics(
     monkeypatch.delenv("PHI_NO_CLI_DISCOVERY", raising=False)
     monkeypatch.setattr("shutil.which", lambda _name: None)
     assert gem_backend.discover_models() == ()
+
+
+def test_cli_stream_json_warm_reuse_usage_timeout_and_cancel(tmp_path: Path) -> None:
+    """CliBackend reuses warm stream-json sessions, accounts cache tokens, and cancels promptly."""
+    fake_cli = tmp_path / "fake_agy.py"
+    fake_cli.write_text(
+        "import json, os, sys, time\n"
+        "turn = 0\n"
+        "for raw in sys.stdin:\n"
+        "    frame = json.loads(raw)\n"
+        "    content = frame['message']['content']\n"
+        "    if 'SLEEP' in content:\n"
+        "        time.sleep(5)\n"
+        "    if 'EXIT_NOW' in content:\n"
+        "        sys.exit(0)\n"
+        "    turn += 1\n"
+        "    cached = 0 if turn == 1 else 1000\n"
+        "    uncached = 1200 if turn == 1 else 200\n"
+        "    step = {'event': 'step_update', 'step_update': {'state': 'DONE', "
+        "'step_type': 'agent_response', 'usage': {'input_tokens': uncached, "
+        "'output_tokens': 15, 'cache_read_tokens': cached}}}\n"
+        "    res = {'event': 'result', 'result': {'status': 'SUCCESS', "
+        "'response': f'pid={os.getpid()} turn={turn} has_bridge={\"[CLI BRIDGE]\" in content}', "
+        "'usage': {'input_tokens': uncached * turn, 'output_tokens': 15 * turn, "
+        "'cache_read_tokens': cached}}}\n"
+        "    print(json.dumps({'event': 'init'}), flush=True)\n"
+        "    print(json.dumps(step), flush=True)\n"
+        "    print(json.dumps(res), flush=True)\n",
+        encoding="utf-8",
+    )
+    spec = CliSpec(
+        provider="agy-cli",
+        binary=sys.executable,
+        base_args=(str(fake_cli),),
+        stream_args=(str(fake_cli),),
+        model_flag="--unused",
+        input_excludes_cached=True,
+        timeout=5.0,
+    )
+    backend = CliBackend(spec)
+    try:
+        m0 = Message(role=Role.SYSTEM, content="sys")
+        m1 = Message(role=Role.USER, content="step 1")
+        r1 = backend.complete((m0, m1), model="default")
+        assert "turn=1" in r1.text and "has_bridge=True" in r1.text
+        assert r1.usage.input_tokens == 1200 and r1.usage.cached_tokens == 0
+
+        # Turn 2 matches synced prefix -> reuses exact same warm process and sends delta only!
+        m2 = Message(role=Role.ASSISTANT, content=r1.text)
+        m3 = Message(role=Role.USER, content="step 2")
+        r2 = backend.complete((m0, m1, m2, m3), model="default")
+        assert "turn=2" in r2.text and "has_bridge=False" in r2.text
+        assert r1.text.split()[0] == r2.text.split()[0]
+        assert r2.usage.input_tokens == 1200 and r2.usage.cached_tokens == 1000
+
+        # Early EOF raises clean BackendError
+        with pytest.raises(BackendError, match="stream"):
+            backend.complete((Message(role=Role.USER, content="EXIT_NOW"),), model="default")
+
+        # Live cancel(thread_id) aborts only the targeted thread's slow stream turn promptly
+        main_tid = threading.get_ident()
+        threading.Timer(0.15, lambda: backend.cancel(main_tid)).start()
+        started = time.monotonic()
+        with pytest.raises(BackendError, match="stream"):
+            backend.complete((Message(role=Role.USER, content="SLEEP"),), model="default")
+        assert time.monotonic() - started < 3.0
+        backend.cancel()
+
+        # Repeated close() stays idempotent across subsequent warm sessions
+        backend.close()
+        r3 = backend.complete((m0, m1), model="default")
+        assert "turn=1" in r3.text
+        backend.close()
+
+        # Timeout raises concise BackendError without leaking argv
+        short_backend = CliBackend(
+            CliSpec(
+                provider="agy-cli",
+                binary=sys.executable,
+                base_args=(str(fake_cli),),
+                stream_args=(str(fake_cli),),
+                input_excludes_cached=True,
+                timeout=0.15,
+            )
+        )
+        with pytest.raises(BackendError, match="timed out"):
+            short_backend.complete((Message(role=Role.USER, content="SLEEP"),), model="default")
+        short_backend.close()
+    finally:
+        backend.close()
+
+    # Static decode_output also accounts for agy-cli input_excludes_cached via CLI_SPECS
+    agy_raw = json.dumps(
+        {
+            "status": "SUCCESS",
+            "response": "ok",
+            "usage": {"input_tokens": 2191, "output_tokens": 10, "cache_read_tokens": 10973},
+        }
+    )
+    decoded = CliBackend.decode_output(agy_raw, "agy-cli:gemini-4-hydrogen-high")
+    assert decoded.usage.input_tokens == 13164
+    assert decoded.usage.cached_tokens == 10973
