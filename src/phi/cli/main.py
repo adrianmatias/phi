@@ -85,7 +85,7 @@ def _add_shared_runtime_flags(
     parser.add_argument(
         "--effort",
         choices=EFFORT_CHOICES,
-        default=argparse.SUPPRESS if suppress else str(Effort.MEDIUM),
+        default=argparse.SUPPRESS if suppress else None,
         help="Reasoning effort level forwarded to supporting backends.",
     )
     parser.add_argument(
@@ -238,10 +238,13 @@ def _cmd_run(registry: BackendRegistry, args: argparse.Namespace) -> int:
     trace = TraceHook()
     hooks = (RecursionLimit(args.max_depth), BudgetPool(max_turns=args.max_turns * 4), trace)
     spec = args.backend or registry.default_spec()
+    backend, resolved_model = registry.resolve(spec)
+    canonical = BackendRegistry.canonical_spec(backend, resolved_model)
+    effort = registry.validate_effort(canonical, Effort(args.effort) if args.effort else None)
     invocation = Invocation(
         task=args.task,
         model=spec,
-        effort=Effort(args.effort),
+        effort=effort,
         max_turns=args.max_turns,
         timeout_seconds=args.timeout,
     )
@@ -264,7 +267,7 @@ def _cmd_tui(
         session_id = "last"
     config = TuiConfig(
         backend_spec=getattr(args, "backend", ""),
-        effort=Effort(getattr(args, "effort", str(Effort.MEDIUM))),
+        effort=Effort(args.effort) if getattr(args, "effort", None) else None,
         session_id=session_id,
         max_turns=getattr(args, "max_turns", 120),
         max_depth=getattr(args, "max_depth", 5),

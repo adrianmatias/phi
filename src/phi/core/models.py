@@ -18,13 +18,49 @@ class Role(StrEnum):
 class Effort(StrEnum):
     """Reasoning effort level forwarded to backends that support configurable thinking depth."""
 
+    NONE = "none"
+    MINIMAL = "minimal"
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
+    XHIGH = "xhigh"
     MAX = "max"
 
+    @classmethod
+    def parse_many(cls, levels: Iterable[str]) -> tuple[Effort, ...]:
+        """Parse and deduplicate provider effort strings in canonical ascending order."""
+        valid: set[Effort] = set()
+        for raw in levels:
+            try:
+                valid.add(cls(raw.strip().lower()))
+            except ValueError:
+                continue
+        return tuple(level for level in EFFORT_LEVELS if level in valid)
 
-EFFORT_LEVELS: tuple[Effort, ...] = (Effort.LOW, Effort.MEDIUM, Effort.HIGH, Effort.MAX)
+    @classmethod
+    def parse_optional(cls, raw: str) -> Effort | None:
+        """Parse one optional provider effort string, returning None when blank or unknown."""
+        try:
+            return cls(raw.strip().lower())
+        except ValueError:
+            return None
+
+
+EFFORT_LEVELS: tuple[Effort, ...] = (
+    Effort.NONE,
+    Effort.MINIMAL,
+    Effort.LOW,
+    Effort.MEDIUM,
+    Effort.HIGH,
+    Effort.XHIGH,
+    Effort.MAX,
+)
+DEFAULT_EFFORT_LEVELS: tuple[Effort, ...] = (
+    Effort.LOW,
+    Effort.MEDIUM,
+    Effort.HIGH,
+    Effort.MAX,
+)
 
 
 class Message(BaseModel):

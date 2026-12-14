@@ -891,3 +891,108 @@ Closed `log/mat.md:227-231`:
   (`+140/−153` across the 8 changed files); `tests/` unchanged in count, `53/53` passing;
   `wiki/learnings.md` `145 → 150/160`; `domain.md` re-rendered. `uv run python -m ci gates`
   **13/13 green**, `--prove` **13/13 rejected**, pushed as `9d73c35`.
+
+## fix intro golden-spiral regression and single-point TUI vocabularies/constants (expand → compress)
+
+Closed `log/mat.md:233-236`:
+
+- **Golden-spiral regression root cause (`src/phi/tui/spiral.py`):** commit `9d73c35` plotted the
+  cascade onto the full `(cols*2, rows*4)` grid, so `_encode_cell` overwrote all four tangency peaks
+  with the `╭─╮│╰─╯` border (chopping off the top peak, right sweep, bottom curve, and left start),
+  derived `cols = round(2·φ·rows)` instead of `2·φ·(rows-1) + 1` (stretching the outer frame
+  centerline to `1.786` vs `φ = 1.618`), stopped after 4 squares at `MIN_SIDE_DOTS = 6.0`, and
+  deleted `SpiralTone.CUT`.
+- **Spiral fix (`src/phi/tui/spiral.py`, `src/phi/tui/render.py`):**
+  - Sized `GoldenSpiral(rows=9)` on the outer frame centerline: `cols = round(2·φ·(rows - 1)) + 1`
+    (`27×9`, outer centerline `26 / 16 = 1.6250`, within `0.43%` of `φ`).
+  - Cascaded strictly inside the interior dot grid `(cols - 2)*2 × (rows - 2)*4` (`44×27`, inner
+    ratio `1.6296`, within `0.71%` of `φ`, `6` nested squares down to `min_side_dots = 2.0`),
+    eliminating all four border-clipping defects with symmetric breathing room around the curve.
+  - Restored `SpiralTone.CUT` as subtle dotted architectural hairlines (`min_cut_dots = 8.0`,
+    `cut_step = 2`) that never pollute arc cells, keeping the golden spiral razor-clean while
+    showing every cut leaving a square behind. Packed all spiral geometry constants into
+    `SPIRAL_CONST` (`SpiralConst`).
+  - Updated `_banner_info_rows` to 9 symmetrical rows (`max_len = 99 <= 100`).
+- **Single-point declaration refactor (`src/phi/tui/vocab.py` + `render.py`, `commands.py`,
+  `activity.py`, `interrupt.py`, `app.py`):**
+  - Replaced the raw command tuple at `src/phi/tui/render.py:135`, raw idle action-bar string at
+    `render.py:245`, duplicated paused-controls strings across `activity.py` and `interrupt.py`,
+    raw modal strings, and repeated slash-command literals across `commands.py`/`app.py`/`activity.py`
+    with one leaf vocabulary & constant tree (`SlashCommand`, `Hotkey`, `ModalKind`, `TuiConst`,
+    `TUI_CONST`).
+  - Zero duplicate canonical slash-command literals remain anywhere in `src/phi/tui/`.
+- **Learning & tests:** corrected the round-31 spiral lesson in `wiki/learnings.md` (`152/160`
+  lines); hardened `tests/test_tui.py` with failing-first geometry assertions (outer φ ratio,
+  interior bounds with zero border clipping, continuous top/bottom arcs, `SpiralTone.CUT`, and
+  `SlashCommand`/`TUI_CONST` single-point consistency).
+- **Deltas & proof:** `src/phi/` `8,233 → 8,440 LOC` (`+207` net including new `tui/vocab.py`, 98
+  public classes, 25 free funcs); `tests/` `2,996 → 3,021 LOC` (`53/53` passing); `domain.md`
+  re-rendered. `uv run python -m ci gates` **13/13 green** and `--prove` **13/13 rejected**.
+
+
+## MiniMax M4, model-level reasoning efforts, and 139-run held-out OOF cross-harness benchmark (expand → compress)
+
+Closed latest prompt in `log/mat.md`:
+
+- **Top efficient open model (`openrouter:minimax/minimax-m4`):**
+  - Added `openrouter:minimax/minimax-m4` (`1M` ctx, `open_weights=True`, supported efforts `low/medium/high/xhigh/max`, default `max`) at the top of `MODEL_CATALOG` (`src/phi/backends/registry.py`) and in `AGENTS.md` §`roles and models`, alongside `openrouter:deepseek/deepseek-v4.1-flash`.
+- **Model-level reasoning effort discovery & validation:**
+  - Expanded `Effort` (`src/phi/core/models.py`) to `(none, minimal, low, medium, high, xhigh, max)` with `parse_many` / `parse_optional`.
+  - Unified `Backend.discover_models() -> tuple[ModelInfo, ...]` (`src/phi/backends/base.py`):
+    - `OpenAICompatibleBackend` (`src/phi/backends/http.py`) fetches `GET /models` (OpenRouter `reasoning.supported_efforts` & DeepSeek `effort.supported_levels`) and forwards OpenRouter efforts (`none..max`) verbatim without dropping `medium` or clamping `max → high`.
+    - `CliBackend` (`src/phi/backends/cli.py`) fixed `TABLE_MODEL_RE` for tab-separated `agy models`, derives per-family efforts (`gemini-4-neon`/`hydrogen` get `xhigh`; `gemini-4-carbon`/`claude-opus-5-5` do not), and wired `--effort` on `claude-cli`.
+  - Centralized `BackendRegistry.model_info`, `efforts_for`, `default_effort_for`, and single-point `validate_effort` across CLI `run`, `TuiApp`, `/effort` picker & tab-completion, `/select` (skipping effort picker on non-reasoning models), and `/model` auto-adjustment.
+  - Added `tests/conftest.py` (offline deterministic default via `PHI_NO_DISCOVERY=1`) and added `input_tokens`/`output_tokens`/`cached_tokens` to `TraceHook.summary()`.
+- **Cross-family adversarial review (`deepseek:deepseek-flash` critic via `delegate`; author = Gemini 4 Neon):**
+  - 6 findings returned; **4 accepted** (`http.py` unreported `context_window=0` instead of clobbering 1M with `128k`, `registry.py` preserving static efforts when live payload omits effort block, deleting dead `CliSpec.default_window`, unifying `validate_effort` across both `phi run` and `phi tui` + `>= 2` family-variant guard in `cli.py`); 1 rejected with reason (custom/local backends keep `DEFAULT_EFFORT_LEVELS` fallback).
+- **Bounded 139-run held-out OOF cross-harness benchmark (`wiki/benchmarks/2026-12-14-oof-benchmark.md`):**
+  - **Slice A (`c5`, 15 unseen OOF tasks × 5 harnesses, `deepseek-flash` @ `high`, n=75):** `phi` `15/15` (`100%`, 95% CI `[79.6–100%]`, 0 crashes), fewest turns (`80`), lowest total tokens (`843k`: `-17%` vs `pi`, `-54%` vs `freehand`, `-79%` vs `hermes`), `$0.1494` (`0.90× freehand`, `0.76× hermes`, `1.14×` 4-comparator median), `34.4s` median (`0.67×` comparator median). `pi` `15/15` (`$0.0839`, `20.5s`); `freehand` `15/15` (`$0.1651`, `51.4s`); `hermes` `14/15` (`$0.1953`, `54.9s`); `jaz` `7/15` (8 `t"..."` brace crashes on `-c`); `dsh` absent on machine.
+  - **Slice B (`openrouter:minimax/minimax-m4` @ `high`, 5 stratified tasks, 120s cap, n=25):** `phi` `4/5` (fastest `93.0s` median, zero workarounds), `pi` `4/5` (needed `--api-key` workaround), `freehand` `3/5`, `hermes` `5/5`, `jaz` `1/5`.
+  - **Slice C (repeatability `k=3` + MiniMax M4 effort sweep, n=39):** `phi` `14/15` (`5.2s` within-task SD, 3× tighter than `freehand`'s `15.9s`, 1 timeout at 120s cap, 0 wrong answers); MiniMax M4 `low` (`36.0s`, `$0.0472`, `3/3`) outperformed `xhigh` (`147.3s`, `$0.0818`, `3/3`) by **4.1× speed** at identical accuracy.
+  - **Slice D (sovereignty/modularity):** `phi` stays at 2 runtime deps, `1.9 MB` src (`1,840` kernel LOC), `166 ms` cold start, subprocess REPL isolation, and HTTP + 4 sanctioned CLIs. Promoted `c5` in `wiki/conjectures.md`.
+- **Deltas & proof:** `src/phi/` `8,440 → 8,860 LOC` (`+420` net, 98 public classes, 6 public free funcs); `tests/` `3,021 → 3,193 LOC` (`55/55` passing); `AGENTS.md` `92` (unchanged), `skills/` `550` (unchanged), `wiki/learnings.md` `152 → 154/160`; `domain.md` re-rendered. `uv run python -m ci gates` **13/13 green** and `--prove` **13/13 rejected**.
+
+
+## DeepSeek-V4.1-Flash-1214, `deepseek-harness` (`dsh`) learning stage, and unseen Round-2 OOF benchmark (expand → compress)
+
+Closed latest prompt in `log/mat.md`:
+
+- **Stage 1 — `dsh` integration, `DeepSeek-V4.1-Flash-1214` verification, and source study:**
+  - Verified DeepSeek's live `/v1/models` now serves `DeepSeek-V4.1-Flash` with snapshot badge
+    `1214` (and OpenRouter serves `deepseek/deepseek-v4.1-flash-1214` with `$0.003/M` cache reads).
+  - Cloned `github.com/deepseek-ai/deepseek-harness` (`443` Cordis packages) and installed
+    `deepseek-harness-sdk` (`dsh` v0.2.3a3, `190 MB` venv) in `/tmp/dsh_venv`, running `dsh` on
+    all 15 Round-1 OOF tasks (`15/15`, `1` 180s timeout on `app_02`, `124+` turns, `2.71M+` tok,
+    `95.5%` cache, `$0.1635+`, `57.3s` median) — `phi` v1 already beat `dsh` on turns (`-35%`),
+    total tokens (`-69%`), wall time (`-40%`), and cost (`$0.1494`).
+  - Live A/B tested `reasoning_content` replay on DeepSeek `/v1/chat/completions` and proved it a
+    no-op across user turns (`prompt_tokens=275, cached=128` both ways), avoiding vendor lock-in.
+- **Stage-1 learnings implemented (`src/phi/backends/{http,registry}.py`, `src/phi/runtime/engine.py`):**
+  - Automatic `/models` snapshot badge extraction (`DeepSeek-V4.1-Flash (1214)`) + cataloged
+    `openrouter:deepseek/deepseek-v4.1-flash-1214`.
+  - Hysteretic `8K → 4K/2K` asymmetric observation pruning + 20-variable cap (`PromptBuilder`),
+    cutting oversized stdout dumps observed in Round-1 traces.
+  - Provider-agnostic advisory repeat-loop guard (`Runtime._repeat_advisories` via `_count_streak`)
+    nudging repeated identical code (`>= 2`) or errors (`>= 3`) without blocking execution.
+  - Concise batching prompt refinement (caught premature `done()` on `ag_03` during Round-2A pilot
+    and restored explicit inspect-before-`done()` guidance before Round 2B/2C).
+  - Cross-family critic (`deepseek:deepseek-flash` via `delegate`): 5 findings, 2 accepted
+    (non-masking repeat advisories + `_count_streak` dedup; inspect-before-next-step prompt clause),
+    3 rejected with direct code/hysteresis counter-evidence.
+- **Stage 2 — Round 2 generalization results (`wiki/benchmarks/2026-12-14-oof-benchmark.md`, 234 total live runs):**
+  - **Round 2A (before/after on 15 R1 tasks):** `phi` v2 pilot cut turns `80 → 62` (`-22.5%`),
+    total tokens `843k → 446k` (`-47.1%`), uncached input `155k → 105k` (`-32.2%`), cost
+    `$0.1494 → $0.1104` (`-26.1%`), median wall `34.4s → 27.8s` (`-19.2%`).
+  - **Round 2B (10 brand-new unseen OOF tasks × 5 harnesses, `DeepSeek-V4.1-Flash-1214` @ `high`, n=50):**
+    `phi` v2 `10/10` (`100%`, 0 crashes), tied #1 turns (`45`), **#1 lowest total tokens (`248k`:
+    5.1× leaner than `dsh` `1.26M`, 9.5× leaner than `hermes` `2.36M`, `-37%` vs `pi`, `-47%` vs
+    `freehand`)**, `$0.0661` (`-28.5%` vs `dsh` `$0.0924`, `-43.5%` vs `hermes` `$0.1170`).
+  - **Round 2C (5 stratified unseen R2 tasks, `openrouter:minimax/minimax-m4` @ `low`, n=15):**
+    `phi` v2 `5/5` (`100%`, 0 crashes), **#1 lowest cost `$0.0836` (`-27.5%` vs `pi` `$0.1153` and
+    `freehand` `$0.1147`)**, `13` turns (`-58%` vs `pi`), `48.2k` total tokens (`6.2×` leaner).
+  - Updated `c5` in `wiki/conjectures.md` (all 5 comparators covered) and added 1 compressed rule
+    to `wiki/learnings.md` (`156/160`).
+- **Deltas & proof:** `src/phi/` `8,860 → 8,929 LOC` (`+69` net, 98
+  public classes, 6 public free funcs); `tests/` `3,193 → 3,247 LOC` (`57/57`
+  passing); `AGENTS.md` `92`, `skills/` `550`, `wiki/learnings.md` `156/160`;
+  `domain.md` re-rendered. `uv run python -m ci gates` **13/13 green** and `--prove` **13/13 rejected**.

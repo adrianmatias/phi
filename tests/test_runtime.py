@@ -530,3 +530,31 @@ def test_code_extractor_handles_inner_fences_prose_doubled_fences_and_dsml_hygie
         assert invoke("Reject fake done DSML") == "safe"
     assert "DSML/XML tool-call markup is not supported" in bad_dsml.seen_messages[1][-1].content
     assert "SyntaxError" in bad_dsml.seen_messages[2][-1].content
+
+
+def test_observation_pruning_variable_cap_and_advisory_repeat_guard() -> None:
+    """Oversized stdout is pruned head+tail, variable list is capped, and repeat loops get nudged."""
+    from phi.repl.protocol import EvalResponse
+    from phi.runtime.engine import PromptBuilder
+
+    big = "H" * 5000 + "M" * 5000 + "T" * 5000
+    many_vars = [f"v{i:02d}" for i in range(30)]
+    obs = PromptBuilder.observation(EvalResponse(stdout=big, variables=many_vars), 1, 20)
+    assert len(obs) < 8_000
+    assert "truncated" in obs
+    assert "(+10 more)" in obs
+
+    # Repeating identical code twice triggers an advisory nudge without blocking execution
+    repeat_backend = ScriptedBackend(
+        "repeat",
+        [
+            "```python\nx = 1\nprint(x)\n```",
+            "```python\nx = 1\nprint(x)\n```",
+            "```python\ndone('recovered')\n```",
+        ],
+    )
+    with scope(backend=repeat_backend):
+        assert invoke("Avoid silent repeat loops") == "recovered"
+    # Message seen on turn 3 (index 2) carries the advisory repeat hint
+    turn3_user = repeat_backend.seen_messages[2][-1].content
+    assert "advisory" in turn3_user.lower() and "repeat" in turn3_user.lower()

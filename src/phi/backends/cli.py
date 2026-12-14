@@ -15,9 +15,9 @@ from dataclasses import dataclass
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from phi.backends.auth import AuthSource, AuthStatus
-from phi.backends.base import Backend, BackendStatus
+from phi.backends.base import Backend, BackendStatus, ModelInfo
 from phi.core.errors import AuthError, BackendError
-from phi.core.models import Completion, Effort, Message, Role, Usage
+from phi.core.models import EFFORT_LEVELS, Completion, Effort, Message, Role, Usage
 
 JSON_OBJECT: TypeAdapter[dict[str, JsonValue]] = TypeAdapter(dict[str, JsonValue])
 TEXT_KEYS = ("result", "response", "text", "content", "output")
@@ -35,7 +35,7 @@ STREAM_POLL_SECONDS = 0.2
 AUTH_ERROR_CODE = 41
 AUTH_ERROR_MARKERS = ("auth method", "not authenticated", "please login", "unauthorized")
 GEMINI_MODEL_RE = re.compile(r"^([a-z0-9][a-z0-9._-]*)\s+\(([^)]+)\)$")
-TABLE_MODEL_RE = re.compile(r"^([a-z0-9][a-z0-9._-]*)\s{2,}(.+)$")
+TABLE_MODEL_RE = re.compile(r"^([a-z0-9][a-z0-9._-]*)(?:\t+|\s{2,})(.+)$")
 MODEL_DISCOVERY_TIMEOUT = 4.0
 
 
@@ -54,6 +54,7 @@ class CliSpec:
     input_excludes_cached: bool = False
     login_args: tuple[str, ...] = ()
     list_models_args: tuple[str, ...] = ()
+    default_efforts: tuple[Effort, ...] = ()
     default_model: str = ""
     timeout: float = 600.0
 
@@ -91,9 +92,11 @@ CLI_SPECS: tuple[CliSpec, ...] = (
         binary="claude",
         base_args=("--output-format", "json"),
         model_flag="--model",
+        effort_flag="--effort",
         prompt_flag="-p",
         input_excludes_cached=True,
         login_args=("auth", "login"),
+        default_efforts=(Effort.LOW, Effort.MEDIUM, Effort.HIGH, Effort.XHIGH, Effort.MAX),
     ),
     CliSpec(
         provider="codex-cli",
@@ -481,9 +484,47 @@ class CliBackend(Backend):
                 found.append((slug, note))
         return tuple(found)
 
-    def discover_models(
-        self, timeout: float = MODEL_DISCOVERY_TIMEOUT
-    ) -> tuple[tuple[str, str], ...]:
+    @staticmethod
+    def _split_effort_suffix(slug: str) -> tuple[str, Effort | None]:
+        base, sep, tail = slug.rpartition("-")
+        level = Effort.parse_optional(tail) if sep else None
+        return (base, level) if level is not None and base else (slug, None)
+
+    @classmethod
+    def _family_efforts(
+        cls, raw_models: tuple[tuple[str, str], ...]
+    ) -> dict[str, tuple[Effort, ...]]:
+        buckets: dict[str, set[Effort]] = {}
+        for slug, _note in raw_models:
+            base, level = cls._split_effort_suffix(slug)
+            if level is not None:
+                buckets.setdefault(base, set()).add(level)
+        return {
+            base: tuple(e for e in EFFORT_LEVELS if e in levels)
+            for base, levels in buckets.items()
+            if len(levels) >= 2
+        }
+
+    def _build_discovered_infos(
+        self, raw_models: tuple[tuple[str, str], ...]
+    ) -> tuple[ModelInfo, ...]:
+        families = self._family_efforts(raw_models) if self.spec.effort_flag else {}
+        infos: list[ModelInfo] = []
+        for slug, note in raw_models:
+            base, level = self._split_effort_suffix(slug) if self.spec.effort_flag else (slug, None)
+            supported = families.get(base, self.spec.default_efforts)
+            infos.append(
+                ModelInfo(
+                    spec=f"{self.provider}:{slug}",
+                    context_window=0,
+                    note=note,
+                    supported_efforts=supported,
+                    default_effort=level if base in families else None,
+                )
+            )
+        return tuple(infos)
+
+    def discover_models(self, timeout: float = MODEL_DISCOVERY_TIMEOUT) -> tuple[ModelInfo, ...]:
         """Query the installed vendor CLI's official model-list command, returning () on failure."""
         if not self.spec.list_models_args or not shutil.which(self.spec.binary):
             return ()
@@ -494,7 +535,7 @@ class CliBackend(Backend):
             return ()
         if proc.returncode != 0:
             return ()
-        return self.parse_models_output(proc.stdout)
+        return self._build_discovered_infos(self.parse_models_output(proc.stdout))
 
     def _checkout_stream(
         self,

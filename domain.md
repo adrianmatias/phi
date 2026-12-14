@@ -71,13 +71,13 @@ Sovereign model backends: unified Backend protocol over direct HTTP APIs and off
 | `RotationResult` | wire |  |  | Confirmation returned after setting or rotating a stored provider secret. |
 | `CredentialStore` | component |  |  | Atomic, 0600-permission local credential store with env-var precedence and rotation tracking. |
 | `BackendStatus` | wire |  |  | Availability snapshot for one registered backend provider on this machine. |
+| `ModelInfo` | value |  | Effort | Known or discovered model preset, context window, openness, and effort capabilities. |
 | `Backend` | component |  |  | Uniform completion interface shared by direct HTTP APIs and official CLI plan bridges. |
-| `CliSpec` | value |  |  | Declarative invocation contract for one official headless provider CLI. |
+| `CliSpec` | value |  | Effort | Declarative invocation contract for one official headless provider CLI. |
 | `CliBackend` | component | Backend |  | Executes one sanctioned vendor CLI in headless print mode under the user's plan. |
 | `HttpSpec` | value |  |  | Declarative endpoint definition for an OpenAI-compatible HTTP provider. |
 | `OpenAICompatibleBackend` | component | Backend |  | Direct HTTP client for DeepSeek, OpenRouter, OpenAI, and local OpenAI-compatible servers. |
 | `GeminiApiBackend` | component | Backend |  | Direct HTTP client for Google's official Gemini generateContent API. |
-| `ModelInfo` | value |  |  | Known model preset, context-window capacity, and openness metadata for TUI switching. |
 | `BackendRegistry` | component |  |  | Catalog of direct HTTP and official CLI backends resolvable by `provider[:model]`. |
 
 ### cli
@@ -173,7 +173,7 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `TuiConfig` | value |  | Effort | Startup options for one interactive phi TUI session. |
 | `TuiStreams` | value |  |  | Explicit text I/O streams bound to one TuiApp instance. |
 | `TuiApp` | component |  |  | Near-native interactive TUI over stdin/stdout with pinned FlightPanel and persistence. |
-| `CommandSpec` | value |  |  | One slash command's name, usage syntax, summary, and aliases shown in `/help`. |
+| `CommandSpec` | value |  | SlashCommand | One slash command's name, usage syntax, summary, and aliases shown in `/help`. |
 | `SelectionHooks` | value |  |  | Interactive terminal callbacks used by `/select`, `/model`, `/effort`, and `/delegations`. |
 | `CommandOutcome` | value |  | SessionRecord, TraceZoom | Result of executing one slash command: updated session, lines, delegation tasks, exit flag. |
 | `CommandRouter` | component |  |  | Parses, completes, and executes `/` commands against BackendRegistry and SessionStore. |
@@ -194,9 +194,10 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `SessionRecord` | wire |  | DelegationRecord, Effort, Exchange, Message, SessionStats | Persistent conversation state, workspace metadata, and telemetry for one phi TUI session. |
 | `WorkspaceProbe` | component |  |  | Zero-subprocess inspector for working directory, git branch, and descriptive titles. |
 | `SessionStore` | component |  |  | Atomic JSON persistence for phi TUI sessions under XDG_STATE_HOME. |
+| `SpiralConst` | value |  |  | Single-point geometry constants governing the framed golden-spiral cascade. |
 | `SpiralTone` | vocabulary |  |  | Visual role assigned to each cell or span of a framed golden spiral. |
 | `Glyphs` | value |  |  | Cohesive golden-spiral and φ iconography shared across TUI prompts, panels, and traces. |
-| `GoldenSpiral` | value |  |  | Largest-square cascade in a φ frame: each cut leaves a square, its quarter arcs chain inward. |
+| `GoldenSpiral` | value |  |  | Largest-square cascade in a φ frame: each cut leaves a square, its quarter arcs chain in. |
 | `KeyKind` | vocabulary |  |  | Decoded terminal keystroke event kind. |
 | `KeyEvent` | value |  | KeyKind | Single decoded keystroke from the interactive terminal. |
 | `CompletionItem` | value |  |  | One prefix-matching command, argument, or `@file` candidate for autocomplete display. |
@@ -204,5 +205,9 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `KeyReader` | component |  |  | Context manager putting a TTY into cbreak/no-echo mode and decoding ANSI key events. |
 | `LineEditor` | component |  |  | Interactive prompt editor with live highlighting, prefix suggestions, Tab, and history. |
 | `TerminalPicker` | component |  |  | Inline arrow-key selection menu and text prompt for interactive TUI switching. |
+| `SlashCommand` | vocabulary |  |  | Canonical `/` slash commands shared across router, banner, action bar, and TUI app. |
+| `Hotkey` | vocabulary |  |  | Canonical interactive TUI hotkey labels shared by banner, help, watcher, and activity. |
+| `ModalKind` | vocabulary |  |  | Live TUI modal states temporarily suspending streaming trace output. |
+| `TuiConst` | value |  | Hotkey, SlashCommand | Shared TUI defaults, curated command groups, and canonical hotkey hint tables. |
 
 <!-- ontology:end -->

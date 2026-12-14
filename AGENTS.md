@@ -33,7 +33,7 @@ Machine-local: edit the right columns when providers change; skills speak in rol
 |---|---|---|
 | director | mat | — |
 | integrator | `claude-opus` (plan, fixed cost) or `gemini-4` (plan / API) | high |
-| lane | `deepseek-v4.1-flash` on the DeepSeek API: volume, parallel lanes | max |
+| lane | `deepseek-v4.1-flash` (DeepSeek) or `minimax-m4` (OpenRouter): top open models | high/max |
 | critic | distinct family from author (`claude-opus` ↔ `gemini-4` ↔ `deepseek-v4.1-flash`) | high |
 
 The default is one session, direct. Never run parallel lanes on a plan quota, and meter

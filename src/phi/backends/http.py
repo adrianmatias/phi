@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from phi.backends.auth import AuthStatus, CredentialStore
-from phi.backends.base import Backend, BackendStatus
+from phi.backends.base import Backend, BackendStatus, ModelInfo
 from phi.core.errors import BackendError
 from phi.core.models import Completion, Effort, Message, Role, Usage
 
@@ -43,6 +43,52 @@ class _OpenAIUsage(BaseModel):
     prompt_tokens_details: _OpenAIPromptDetails = Field(
         default_factory=_OpenAIPromptDetails,
         description="Nested OpenAI prompt token breakdown.",
+    )
+
+
+class _ModelEffortSpec(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    supported_levels: list[str] = Field(
+        default_factory=list,
+        description="Effort levels reported by DeepSeek /models.",
+    )
+    default_level: str = Field(
+        default="",
+        description="Default effort level reported by DeepSeek /models.",
+    )
+    supported_efforts: list[str] = Field(
+        default_factory=list,
+        description="Effort levels reported by OpenRouter /models.",
+    )
+    default_effort: str = Field(
+        default="",
+        description="Default effort level reported by OpenRouter /models.",
+    )
+
+
+class _ModelCatalogEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default="", description="Provider model identifier.")
+    name: str = Field(default="", description="Human-readable model name.")
+    context_window: int = Field(default=0, description="Context window reported by DeepSeek.")
+    context_length: int = Field(default=0, description="Context length reported by OpenRouter.")
+    is_open_weight: bool = Field(default=False, description="Open-weight flag when reported.")
+    effort: _ModelEffortSpec | None = Field(default=None, description="DeepSeek effort metadata.")
+    reasoning: _ModelEffortSpec | None = Field(
+        default=None,
+        description="OpenRouter reasoning effort metadata.",
+    )
+    client_metadata: dict[str, JsonValue] = Field(
+        default_factory=dict,
+        description="Optional vendor metadata such as release snapshot badges.",
+    )
+
+
+class _ModelsResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    data: list[_ModelCatalogEntry] = Field(
+        default_factory=list,
+        description="Models listed by an OpenAI-compatible /models endpoint.",
     )
 
 
@@ -136,6 +182,8 @@ class HttpSpec:
     extra_headers: tuple[tuple[str, str], ...] = ()
     reasoning_object: bool = False
     supports_reasoning_effort: bool = False
+    models_endpoint: bool = False
+    public_models: bool = False
 
 
 class OpenAICompatibleBackend(Backend):
@@ -166,14 +214,78 @@ class OpenAICompatibleBackend(Backend):
         resolved: str,
         effort: Effort,
     ) -> None:
-        if effort is Effort.MEDIUM:
-            return
         if self.spec.reasoning_object:
-            level = "high" if effort is Effort.MAX else str(effort)
-            payload["reasoning"] = {"effort": level}
+            payload["reasoning"] = {"effort": str(effort)}
+            return
+        if effort is Effort.MEDIUM:
             return
         if self.spec.supports_reasoning_effort or "reasoner" in resolved:
             payload["reasoning_effort"] = str(effort)
+
+    @staticmethod
+    def _format_model_note(item: _ModelCatalogEntry) -> str:
+        base = item.name or item.id
+        for meta in item.client_metadata.values():
+            badge = meta.get("badge") if isinstance(meta, dict) else None
+            text = badge.get("text") if isinstance(badge, dict) else None
+            if isinstance(text, str) and text.strip() and text.strip() not in base:
+                return f"{base} ({text.strip()})"
+        return base
+
+    @staticmethod
+    def parse_models_payload(
+        raw: str,
+        provider: str,
+        default_window: int = 0,
+    ) -> tuple[ModelInfo, ...]:
+        """Decode an OpenAI/OpenRouter/DeepSeek /models JSON payload into ModelInfo records."""
+        try:
+            decoded = _ModelsResponse.model_validate_json(raw)
+        except ValidationError:
+            return ()
+        found: list[ModelInfo] = []
+        for item in decoded.data:
+            if not item.id:
+                continue
+            block = item.reasoning or item.effort
+            raw_levels = (block.supported_efforts or block.supported_levels) if block else ()
+            raw_default = (block.default_effort or block.default_level) if block else ""
+            found.append(
+                ModelInfo(
+                    spec=f"{provider}:{item.id}",
+                    context_window=item.context_window or item.context_length or default_window,
+                    note=OpenAICompatibleBackend._format_model_note(item),
+                    open_weights=item.is_open_weight,
+                    supported_efforts=Effort.parse_many(raw_levels),
+                    default_effort=Effort.parse_optional(raw_default),
+                )
+            )
+        return tuple(found)
+
+    def _discovery_headers(self) -> dict[str, str]:
+        headers = dict(self.spec.extra_headers)
+        if not self.spec.api_key_env:
+            return headers
+        token, _ = self.store.resolve(self.provider, self.spec.api_key_env)
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        return headers
+
+    def discover_models(self, timeout: float = 4.0) -> tuple[ModelInfo, ...]:
+        """Fetch live models and per-model effort levels from GET /models; () on failure."""
+        if not self.spec.models_endpoint:
+            return ()
+        headers = self._discovery_headers()
+        if self.spec.api_key_env and not self.spec.public_models and "Authorization" not in headers:
+            return ()
+        url = f"{self.spec.base_url.rstrip('/')}/models"
+        request = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                raw = response.read().decode("utf-8")
+        except urllib.error.URLError, TimeoutError, OSError:
+            return ()
+        return self.parse_models_payload(raw, self.provider)
 
     def complete(
         self,

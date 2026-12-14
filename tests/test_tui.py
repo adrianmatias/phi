@@ -34,6 +34,7 @@ from phi import (
 from phi.cli.main import main
 from phi.runtime.context import ANCHOR_FILES, WorkspaceContext
 from phi.tui.activity import ActivityHook, TraceZoom
+from phi.tui.commands import SLASH_COMMANDS, CommandRouter
 from phi.tui.files import FileTreeCompleter
 from phi.tui.interrupt import InterruptWatcher, WatcherCallbacks
 from phi.tui.markdown import MarkdownRenderer
@@ -42,6 +43,7 @@ from phi.tui.render import LiveMetrics, TuiRenderer
 from phi.tui.session import WorkspaceProbe
 from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS, GoldenSpiral, SpiralTone
 from phi.tui.terminal import HistoryStore, KeyKind, KeyReader
+from phi.tui.vocab import TUI_CONST, SlashCommand
 
 
 class _TelemetryBackend(Backend):
@@ -333,17 +335,17 @@ def test_tui_interactive_autocomplete_history_and_pickers(
             "\x1b[A\x1b[A\x1b[B\r",
             # 6) /session n + Tab -> /session new + Enter
             "/session n\t\r",
-            # 7) Interactive /select: provider(openrouter) -> model(2nd: qwen3-coder) -> effort(max)
+            # 7) Interactive /select: provider(openrouter) -> model(1st: minimax-m4) -> effort(max)
             "/select\r",
             down_to_openrouter + "\r",
-            "\x1b[B\r",
-            "j\r",
-            # 8) Interactive /model -> cursor starts at index 1; Up twice -> custom model
+            "\r",
+            "jj\r",
+            # 8) Interactive /model -> cursor starts at index 0; Up once -> custom model
             "/model\r",
             "\r",
-            "\x1b[A\x1b[A\r",
-            "qwen/qwen3-coder\r",
-            # 9) Interactive /effort -> move up (k) to high -> Enter
+            "\x1b[A\r",
+            "minimax/minimax-m4\r",
+            # 9) Interactive /effort -> move up (k) from max to xhigh -> Enter
             "/effort\r",
             "k\r",
             # 10) /keys shortcut help + Cancel pickers with q / Esc
@@ -370,13 +372,13 @@ def test_tui_interactive_autocomplete_history_and_pickers(
     assert "Select provider" in output
     assert "Select model (openrouter)" in output
     assert "Select reasoning effort" in output
-    assert "selected openrouter:qwen/qwen3-coder (effort: max" in output
-    assert "switched model to openrouter:qwen/qwen3-coder" in output
-    assert "effort set to high" in output
+    assert "selected openrouter:minimax/minimax-m4 (effort: max" in output
+    assert "switched model to openrouter:minimax/minimax-m4" in output
+    assert "effort set to xhigh" in output
     assert "Ctrl+← / Ctrl+→" in output
     assert "selection cancelled" in output
-    assert app.session.backend_spec == "openrouter:qwen/qwen3-coder"
-    assert app.session.effort is Effort.HIGH
+    assert app.session.backend_spec == "openrouter:minimax/minimax-m4"
+    assert app.session.effort is Effort.XHIGH
     assert "/stats" in app.history_store.load()
 
 
@@ -1376,9 +1378,26 @@ def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None
     # Framed spans separate frame, nested square cuts, outer sweep, and inner curl cleanly.
     spans = DEFAULT_SPIRAL.framed_spans()
     tones = {tone for row in spans for _text, tone in row}
-    assert {SpiralTone.FRAME, SpiralTone.OUTER, SpiralTone.INNER} <= tones
+    assert {SpiralTone.FRAME, SpiralTone.CUT, SpiralTone.OUTER, SpiralTone.INNER} <= tones
     assert len(spans) == DEFAULT_SPIRAL.rows
     assert spans[0][0][0].startswith("╭")
+
+    # Outer frame centerline and interior dot cascade both hold φ proportion without border clipping.
+    phi = (1 + 5**0.5) / 2
+    outer_ratio = (DEFAULT_SPIRAL.cols - 1) / (2 * (DEFAULT_SPIRAL.rows - 1))
+    assert abs(outer_ratio - phi) < 0.03
+    inner_w, inner_h = (DEFAULT_SPIRAL.cols - 2) * 2, (DEFAULT_SPIRAL.rows - 2) * 4
+    squares = DEFAULT_SPIRAL.squares()
+    assert len(squares) >= 5
+    for sx, sy, side in squares:
+        assert sx >= 0.0 and sx + side <= inner_w - 1
+        assert sy >= 0.0 and sy + side <= inner_h - 1
+    rendered_rows = ["".join(text for text, _tone in row) for row in spans]
+    top_inner = rendered_rows[1][1:-1]
+    bot_inner = rendered_rows[-2][1:-1]
+    assert sum("⠁" <= ch <= "⣿" for ch in top_inner) >= 12
+    assert sum("⠁" <= ch <= "⣿" for ch in bot_inner) >= 10
+    assert "     " not in top_inner.strip()
 
     # Tiny canvas with no room for internal cuts degrades safely without crashing.
     tiny = GoldenSpiral(rows=1).framed_spans()
@@ -1393,6 +1412,13 @@ def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None
     assert TuiRenderer(color=False).prompt_prefix() == GLYPHS.prompt
     assert TuiRenderer(color=False).answer("ok").startswith(GLYPHS.answer)
     assert GLYPHS.ready in TuiRenderer(color=False).flight_panel(session, 140)
+
+    # Single-point SlashCommand & TUI_CONST drive banner cmds, idle action bar, and router specs.
+    registered = {spec.name for spec in SLASH_COMMANDS}
+    assert set(SlashCommand) == registered
+    assert all(cmd in registered for cmd in TUI_CONST.banner_commands)
+    assert all(cmd in plain for cmd in TUI_CONST.banner_commands)
+    assert TuiRenderer(color=False).action_bar(160).strip() == TUI_CONST.idle_action_hint()
 
 
 def test_start_of_run_prompt_verification_and_empty_code_label(
@@ -1472,3 +1498,30 @@ def test_start_of_run_prompt_verification_and_empty_code_label(
         "take the latest prompt",
         "(interrupted: CLI `agy-cli` failed: Command '['agy', '--print=giant']')",
     )
+
+
+def test_tui_model_level_efforts_validation_and_switch(tmp_path: Path) -> None:
+    """/effort validates and completes per-model efforts and /model adjusts unsupported effort."""
+    reg = BackendRegistry()
+    store = SessionStore(tmp_path / "sessions")
+    renderer = TuiRenderer(color=False)
+    router = CommandRouter(reg, store, renderer)
+
+    session = store.create("openrouter:minimax/minimax-m4", Effort.MAX, 1_000_000)
+    router.active_spec = session.backend_spec
+    items = router.suggest("/effort ")
+    assert [it.label for it in items] == ["low", "medium", "high", "xhigh", "max"]
+
+    out = router.execute("/effort xhigh", session)
+    assert out.session.effort is Effort.XHIGH
+
+    # Switching to deepseek-flash (no xhigh) auto-adjusts to its default effort (high).
+    switched = router.execute("/model deepseek:deepseek-flash", out.session)
+    assert switched.session.effort is Effort.HIGH
+    with pytest.raises(PhiError, match="invalid effort"):
+        router.execute("/effort xhigh", switched.session)
+
+    # Non-reasoning model reports no configurable reasoning efforts cleanly.
+    no_reason = router.execute("/model openrouter:qwen/qwen3-coder", switched.session)
+    res = router.execute("/effort", no_reason.session)
+    assert any("does not expose" in line for line in res.lines)

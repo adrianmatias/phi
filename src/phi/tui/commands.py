@@ -7,7 +7,7 @@ from pathlib import Path
 
 from phi.backends.registry import BackendRegistry
 from phi.core.errors import PhiError
-from phi.core.models import EFFORT_LEVELS, Effort
+from phi.core.models import DEFAULT_EFFORT_LEVELS, Effort
 from phi.tui.activity import TraceZoom
 from phi.tui.files import FileTreeCompleter
 from phi.tui.render import TuiRenderer
@@ -19,6 +19,7 @@ from phi.tui.session import (
     SessionStore,
 )
 from phi.tui.terminal import CompletionItem
+from phi.tui.vocab import TUI_CONST, Hotkey, SlashCommand
 
 CUSTOM_MODEL_LABEL = "(custom model...)"
 ZOOM_NOTES: dict[TraceZoom, str] = {
@@ -28,9 +29,12 @@ ZOOM_NOTES: dict[TraceZoom, str] = {
 }
 
 EFFORT_NOTES: dict[Effort, str] = {
+    Effort.NONE: "disable extended reasoning",
+    Effort.MINIMAL: "lightest reasoning budget",
     Effort.LOW: "fast, minimal reasoning tokens",
     Effort.MEDIUM: "balanced default reasoning",
     Effort.HIGH: "deeper multi-step reasoning",
+    Effort.XHIGH: "extra-high reasoning depth",
     Effort.MAX: "maximum reasoning budget",
 }
 
@@ -39,86 +43,129 @@ EFFORT_NOTES: dict[Effort, str] = {
 class CommandSpec:
     """One slash command's name, usage syntax, summary, and aliases shown in `/help`."""
 
-    name: str
+    name: SlashCommand
     usage: str
     summary: str
     aliases: tuple[str, ...] = ()
 
 
 SLASH_COMMANDS: tuple[CommandSpec, ...] = (
-    CommandSpec("/help", "/help", "List slash commands, editor shortcuts, and interrupt hotkeys."),
-    CommandSpec("/keys", "/keys", "Show terminal editor shortcuts and interrupt hotkeys."),
     CommandSpec(
-        "/select",
-        "/select",
+        SlashCommand.HELP,
+        SlashCommand.HELP,
+        "List slash commands, editor shortcuts, and interrupt hotkeys.",
+    ),
+    CommandSpec(
+        SlashCommand.KEYS,
+        SlashCommand.KEYS,
+        "Show terminal editor shortcuts and interrupt hotkeys.",
+    ),
+    CommandSpec(
+        SlashCommand.SELECT,
+        SlashCommand.SELECT,
         "Pick provider, model, and reasoning effort interactively.",
         aliases=("/pick",),
     ),
     CommandSpec(
-        "/nav",
-        "/nav [sessions|delegations]",
+        SlashCommand.NAV,
+        f"{SlashCommand.NAV} [sessions|delegations]",
         "Navigate across active agent, delegated runs, and saved sessions (/agents).",
         aliases=("/agents", "/browse"),
     ),
     CommandSpec(
-        "/model",
-        "/model [provider[:model]]",
+        SlashCommand.MODEL,
+        f"{SlashCommand.MODEL} [provider[:model]]",
         "Pick or switch active provider/model (open first).",
         aliases=("/models",),
     ),
     CommandSpec(
-        "/effort",
-        "/effort [low|medium|high|max]",
+        SlashCommand.EFFORT,
+        f"{SlashCommand.EFFORT} [level]",
         "Pick or change reasoning effort (/reasoning).",
         aliases=("/reasoning",),
     ),
-    CommandSpec("/turns", "/turns [N]", "Show or set max REPL turns per prompt (default 120)."),
     CommandSpec(
-        "/timeout",
-        "/timeout [seconds]",
-        "Show or set per-turn REPL timeout in seconds (default 300).",
+        SlashCommand.TURNS,
+        f"{SlashCommand.TURNS} [N]",
+        f"Show or set max REPL turns per prompt (default {TUI_CONST.default_max_turns}).",
     ),
-    CommandSpec("/delegate", "/delegate <task>", "Delegate one scoped child task and record it."),
-    CommandSpec("/swarm", "/swarm <task1> ; <task2>", "Run parallel child tasks separated by `;`."),
     CommandSpec(
-        "/delegations",
-        "/delegations [id|#]",
+        SlashCommand.TIMEOUT,
+        f"{SlashCommand.TIMEOUT} [seconds]",
+        f"Show or set per-turn REPL timeout in seconds (default {int(TUI_CONST.default_timeout_seconds)}).",
+    ),
+    CommandSpec(
+        SlashCommand.DELEGATE,
+        f"{SlashCommand.DELEGATE} <task>",
+        "Delegate one scoped child task and record it.",
+    ),
+    CommandSpec(
+        SlashCommand.SWARM,
+        f"{SlashCommand.SWARM} <task1> ; <task2>",
+        "Run parallel child tasks separated by `;`.",
+    ),
+    CommandSpec(
+        SlashCommand.DELEGATIONS,
+        f"{SlashCommand.DELEGATIONS} [id|#]",
         "List or interactively explore delegated/swarm child runs (/tree).",
         aliases=("/tree", "/children"),
     ),
     CommandSpec(
-        "/trace",
-        "/trace [turn#]",
+        SlashCommand.TRACE,
+        f"{SlashCommand.TRACE} [turn#]",
         "Zoomable hierarchical execution trace of turns and delegations (/inspect).",
         aliases=("/inspect", "/obs"),
     ),
     CommandSpec(
-        "/zoom",
-        "/zoom [compact|normal|verbose]",
-        "Set live execution observability level (live hotkey: Ctrl+O).",
+        SlashCommand.ZOOM,
+        f"{SlashCommand.ZOOM} [compact|normal|verbose]",
+        f"Set live execution observability level (live hotkey: {Hotkey.ZOOM}).",
     ),
     CommandSpec(
-        "/session",
-        "/session [last|prev|new|query]",
+        SlashCommand.SESSION,
+        f"{SlashCommand.SESSION} [last|prev|new|query]",
         "Pick, search (title/dir/branch/id), or resume (`last`, `prev`, `-`, `#`).",
         aliases=("/sessions",),
     ),
-    CommandSpec("/title", "/title [text]", "Show or set/pin a descriptive title for this session."),
-    CommandSpec("/tail", "/tail [N]", "Display the last N exchanges of the current session."),
-    CommandSpec("/stats", "/stats", "Show token, context fraction, cache-hit, and latency stats."),
-    CommandSpec("/auth", "/auth", "Show exhaustive provider auth status and `<unset>` slots."),
     CommandSpec(
-        "/compact",
-        "/compact",
+        SlashCommand.TITLE,
+        f"{SlashCommand.TITLE} [text]",
+        "Show or set/pin a descriptive title for this session.",
+    ),
+    CommandSpec(
+        SlashCommand.TAIL,
+        f"{SlashCommand.TAIL} [N]",
+        "Display the last N exchanges of the current session.",
+    ),
+    CommandSpec(
+        SlashCommand.STATS,
+        SlashCommand.STATS,
+        "Show token, context fraction, cache-hit, and latency stats.",
+    ),
+    CommandSpec(
+        SlashCommand.AUTH,
+        SlashCommand.AUTH,
+        "Show exhaustive provider auth status and `<unset>` slots.",
+    ),
+    CommandSpec(
+        SlashCommand.COMPACT,
+        SlashCommand.COMPACT,
         "Reset the cached message prefix (keeps exchanges, refreshes static anchors on next prompt).",
     ),
-    CommandSpec("/clear", "/clear", "Reset exchanges, delegations, and stats in current session."),
     CommandSpec(
-        "/exit", "/exit", "Save session and exit the TUI (alias: /quit).", aliases=("/quit",)
+        SlashCommand.CLEAR,
+        SlashCommand.CLEAR,
+        "Reset exchanges, delegations, and stats in current session.",
+    ),
+    CommandSpec(
+        SlashCommand.EXIT,
+        SlashCommand.EXIT,
+        "Save session and exit the TUI (alias: /quit).",
+        aliases=("/quit",),
     ),
 )
 
-COMMAND_ALIASES: dict[str, str] = {
+COMMAND_ALIASES: dict[str, SlashCommand] = {
     alias: spec.name for spec in SLASH_COMMANDS for alias in spec.aliases
 }
 
@@ -159,6 +206,7 @@ class CommandRouter:
         self.renderer = renderer
         self.selector = selector
         self.files = FileTreeCompleter(Path.cwd())
+        self.active_spec = ""
 
     @staticmethod
     def completions() -> tuple[str, ...]:
@@ -168,25 +216,30 @@ class CommandRouter:
     def _suggest_args(self, cmd: str, prefix: str) -> tuple[CompletionItem, ...]:
         canonical = COMMAND_ALIASES.get(cmd, cmd)
         needle = prefix.lower()
-        if canonical == "/model":
+        if canonical == SlashCommand.MODEL:
             return tuple(
                 CompletionItem(f"{cmd} {entry.spec}", entry.spec, entry.note)
                 for entry in self.registry.catalog()
                 if entry.spec.lower().startswith(needle)
             )
-        if canonical == "/effort":
+        if canonical == SlashCommand.EFFORT:
+            levels = (
+                self.registry.efforts_for(self.active_spec)
+                if self.active_spec
+                else DEFAULT_EFFORT_LEVELS
+            )
             return tuple(
                 CompletionItem(f"{cmd} {level}", str(level), EFFORT_NOTES[level])
-                for level in EFFORT_LEVELS
+                for level in levels
                 if str(level).startswith(needle)
             )
-        if canonical == "/zoom":
+        if canonical == SlashCommand.ZOOM:
             return tuple(
                 CompletionItem(f"{cmd} {lvl}", str(lvl), ZOOM_NOTES[lvl])
                 for lvl in (TraceZoom.COMPACT, TraceZoom.NORMAL, TraceZoom.VERBOSE)
                 if str(lvl).startswith(needle)
             )
-        if canonical == "/session":
+        if canonical == SlashCommand.SESSION:
             items = [
                 CompletionItem(f"{cmd} last", "last", "Resume the most recent previous session."),
                 CompletionItem(f"{cmd} prev", "prev", "Switch to the previous session (alias: -)."),
@@ -227,27 +280,27 @@ class CommandRouter:
         canonical = COMMAND_ALIASES.get(cmd, cmd)
         arg = raw_arg.strip()
         handlers = {
-            "/help": self._help,
-            "/keys": self._keys,
-            "/select": self._select,
-            "/nav": self._nav,
-            "/model": self._model,
-            "/effort": self._effort,
-            "/turns": self._turns,
-            "/timeout": self._timeout,
-            "/delegate": self._delegate,
-            "/swarm": self._swarm,
-            "/delegations": self._delegations,
-            "/trace": self._trace,
-            "/zoom": self._zoom,
-            "/session": self._session,
-            "/title": self._title,
-            "/tail": self._tail,
-            "/stats": self._stats,
-            "/auth": self._auth,
-            "/compact": self._compact,
-            "/clear": self._clear,
-            "/exit": self._exit,
+            SlashCommand.HELP: self._help,
+            SlashCommand.KEYS: self._keys,
+            SlashCommand.SELECT: self._select,
+            SlashCommand.NAV: self._nav,
+            SlashCommand.MODEL: self._model,
+            SlashCommand.EFFORT: self._effort,
+            SlashCommand.TURNS: self._turns,
+            SlashCommand.TIMEOUT: self._timeout,
+            SlashCommand.DELEGATE: self._delegate,
+            SlashCommand.SWARM: self._swarm,
+            SlashCommand.DELEGATIONS: self._delegations,
+            SlashCommand.TRACE: self._trace,
+            SlashCommand.ZOOM: self._zoom,
+            SlashCommand.SESSION: self._session,
+            SlashCommand.TITLE: self._title,
+            SlashCommand.TAIL: self._tail,
+            SlashCommand.STATS: self._stats,
+            SlashCommand.AUTH: self._auth,
+            SlashCommand.COMPACT: self._compact,
+            SlashCommand.CLEAR: self._clear,
+            SlashCommand.EXIT: self._exit,
         }
         handler = handlers.get(canonical)
         if handler is not None:
@@ -257,7 +310,7 @@ class CommandRouter:
             pairs = tuple((spec.usage, spec.summary) for spec in matches)
             rows = (f"matching commands for {cmd}:", *self.renderer.suggestions_lines(pairs))
             return CommandOutcome(session=session, lines=rows)
-        raise PhiError(f"unknown command `{cmd}` (try /help)")
+        raise PhiError(f"unknown command `{cmd}` (try {SlashCommand.HELP})")
 
     def _help(self, _arg: str, session: SessionRecord) -> CommandOutcome:
         pairs = tuple((spec.usage, spec.summary) for spec in SLASH_COMMANDS)
@@ -326,7 +379,7 @@ class CommandRouter:
         matches = [rec for rec in delegations if rec.delegation_id.startswith(arg)]
         if len(matches) == 1:
             return matches[0]
-        raise PhiError(f"delegation `{arg}` not found (run /delegations to list)")
+        raise PhiError(f"delegation `{arg}` not found (run {SlashCommand.DELEGATIONS} to list)")
 
     def _zoom(self, arg: str, session: SessionRecord) -> CommandOutcome:
         levels = (TraceZoom.COMPACT, TraceZoom.NORMAL, TraceZoom.VERBOSE)
@@ -334,7 +387,7 @@ class CommandRouter:
             if self.selector is not None:
                 labels = tuple(f"  {lvl!s:<8} {ZOOM_NOTES[lvl]}" for lvl in levels)
                 chosen = self.selector.choose(
-                    "Select live observability zoom (Ctrl+O live)", labels, 1
+                    f"Select live observability zoom ({Hotkey.ZOOM} live)", labels, 1
                 )
                 if chosen is None:
                     return CommandOutcome(session=session, lines=("selection cancelled",))
@@ -448,6 +501,19 @@ class CommandRouter:
         self.store.save(updated)
         return updated
 
+    def _resolve_switch_effort(
+        self,
+        canonical: str,
+        current: Effort,
+        explicit: Effort | None,
+    ) -> tuple[Effort | None, bool]:
+        if explicit is not None:
+            return explicit, False
+        supported = self.registry.efforts_for(canonical)
+        if supported and current not in supported:
+            return self.registry.default_effort_for(canonical), True
+        return None, False
+
     def _switch_model(
         self,
         spec: str,
@@ -458,18 +524,24 @@ class CommandRouter:
         backend, resolved = self.registry.resolve(spec)
         canonical = BackendRegistry.canonical_spec(backend, resolved)
         window = self.registry.context_window(canonical)
+        resolved_effort, adjusted = self._resolve_switch_effort(canonical, session.effort, effort)
         updates: dict[str, object] = {
             "backend_spec": canonical,
             "stats": session.stats.model_copy(update={"context_window": window}),
         }
-        if effort is not None:
-            updates["effort"] = effort
+        if resolved_effort is not None:
+            updates["effort"] = resolved_effort
         updated = self._save_update(session, updates)
-        msg = (
-            f"selected {canonical} (effort: {effort}, context window: {window:,})"
-            if effort is not None
-            else f"switched model to {canonical} (context window: {window:,})"
-        )
+        self.active_spec = canonical
+        if effort is not None:
+            msg = f"selected {canonical} (effort: {effort}, context window: {window:,})"
+        elif adjusted:
+            msg = (
+                f"switched model to {canonical} "
+                f"(effort adjusted to {resolved_effort}, context window: {window:,})"
+            )
+        else:
+            msg = f"switched model to {canonical} (context window: {window:,})"
         return CommandOutcome(session=updated, lines=(msg,))
 
     def _pick_provider(self, active_provider: str) -> str | None:
@@ -507,16 +579,22 @@ class CommandRouter:
             return f"{provider}:{custom}" if custom else None
         return models[chosen].spec
 
-    def _pick_effort(self, current_effort: Effort) -> Effort | None:
+    def _pick_effort(self, current_effort: Effort, spec: str) -> Effort | None:
         if self.selector is None:
             return None
-        labels = tuple(
-            f"{'*' if level is current_effort else ' '} {level!s:<8} {EFFORT_NOTES[level]}"
-            for level in EFFORT_LEVELS
+        levels = self.registry.efforts_for(spec)
+        if not levels:
+            return None
+        preferred = (
+            current_effort if current_effort in levels else self.registry.default_effort_for(spec)
         )
-        current = EFFORT_LEVELS.index(current_effort)
+        labels = tuple(
+            f"{'*' if level is preferred else ' '} {level!s:<8} {EFFORT_NOTES[level]}"
+            for level in levels
+        )
+        current = levels.index(preferred) if preferred in levels else 0
         chosen = self.selector.choose("Select reasoning effort", labels, current)
-        return None if chosen is None else EFFORT_LEVELS[chosen]
+        return None if chosen is None else levels[chosen]
 
     def _select(self, _arg: str, session: SessionRecord) -> CommandOutcome:
         if self.selector is None:
@@ -524,7 +602,7 @@ class CommandRouter:
                 session=session,
                 lines=(
                     "interactive selector requires a TTY; "
-                    "use `/model provider:model` and `/effort low|medium|high|max`",
+                    "use `/model provider:model` and `/effort <level>`",
                 ),
             )
         active_provider = session.backend_spec.partition(":")[0]
@@ -534,7 +612,9 @@ class CommandRouter:
         spec = self._pick_model_for_provider(provider, session.backend_spec)
         if spec is None:
             return CommandOutcome(session=session, lines=("selection cancelled",))
-        effort = self._pick_effort(session.effort)
+        if not self.registry.efforts_for(spec):
+            return self._switch_model(spec, session)
+        effort = self._pick_effort(session.effort, spec)
         if effort is None:
             return CommandOutcome(session=session, lines=("selection cancelled",))
         return self._switch_model(spec, session, effort=effort)
@@ -562,10 +642,16 @@ class CommandRouter:
         return CommandOutcome(session=updated, lines=(f"effort set to {level}",))
 
     def _effort(self, arg: str, session: SessionRecord) -> CommandOutcome:
-        choices = ", ".join(str(level) for level in EFFORT_LEVELS)
+        levels = self.registry.efforts_for(session.backend_spec)
+        if not levels:
+            return CommandOutcome(
+                session=session,
+                lines=(f"{session.backend_spec} does not expose configurable reasoning efforts",),
+            )
+        choices = ", ".join(str(level) for level in levels)
         if not arg:
             if self.selector is not None:
-                picked = self._pick_effort(session.effort)
+                picked = self._pick_effort(session.effort, session.backend_spec)
                 if picked is None:
                     return CommandOutcome(session=session, lines=("selection cancelled",))
                 return self._set_effort(picked, session)
@@ -573,10 +659,11 @@ class CommandRouter:
                 session=session,
                 lines=(f"current effort: {session.effort} (choices: {choices})",),
             )
-        try:
-            level = Effort(arg.lower())
-        except ValueError as exc:
-            raise PhiError(f"invalid effort `{arg}`; choose from: {choices}") from exc
+        level = Effort.parse_optional(arg)
+        if level is None or level not in levels:
+            raise PhiError(
+                f"invalid effort `{arg}` for {session.backend_spec}; choose from: {choices}"
+            )
         return self._set_effort(level, session)
 
     def _title(self, arg: str, session: SessionRecord) -> CommandOutcome:

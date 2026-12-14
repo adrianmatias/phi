@@ -1,6 +1,7 @@
-"""Abstract Backend contract and availability status wire model."""
+"""Abstract Backend contract, model metadata value, and availability status wire model."""
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,6 +18,18 @@ class BackendStatus(BaseModel):
     kind: str = Field(description="Transport family: http or cli.")
     available: bool = Field(description="True when the binary or required env var is present.")
     detail: str = Field(description="Human-readable path, env var name, or endpoint URL.")
+
+
+@dataclass(frozen=True, slots=True)
+class ModelInfo:
+    """Known or discovered model preset, context window, openness, and effort capabilities."""
+
+    spec: str
+    context_window: int
+    note: str = ""
+    open_weights: bool = False
+    supported_efforts: tuple[Effort, ...] = ()
+    default_effort: Effort | None = None
 
 
 class Backend(ABC):
@@ -41,6 +54,11 @@ class Backend(ABC):
     @abstractmethod
     def auth_status(self) -> AuthStatus:
         """Inspect secret-free authentication source and rotation metadata."""
+
+    def discover_models(self, timeout: float = 4.0) -> tuple[ModelInfo, ...]:
+        """Discover live models and per-model effort capabilities; empty by default."""
+        _ = timeout
+        return ()
 
     def cancel(self, thread_id: int | None = None) -> None:
         """Abort in-flight backend work for thread_id (or all threads when None); no-op by default."""

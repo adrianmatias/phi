@@ -12,6 +12,7 @@ from phi.hooks.base import Hook, InterruptController
 from phi.tui.panel import FlightPanel
 from phi.tui.render import LiveMetrics, TuiRenderer
 from phi.tui.spiral import GLYPHS
+from phi.tui.vocab import TUI_CONST, Hotkey, ModalKind, SlashCommand
 
 SPINNER_FRAMES: tuple[str, ...] = GLYPHS.spinner
 TICK_SECONDS = 0.08
@@ -29,13 +30,13 @@ PASS_LINE_RE = re.compile(
     r"(?:^\s*(?:ok\s{2,}|green:)|\b\d+\s+passed\b|\b\d+/\d+\s+green\b)",
     re.IGNORECASE,
 )
-MODAL_BADGES: dict[str, str] = {
-    "steer": "↪ steering",
-    "inspect": "🔎 inspecting",
+MODAL_BADGES: dict[ModalKind, str] = {
+    ModalKind.STEER: "↪ steering",
+    ModalKind.INSPECT: "🔎 inspecting",
 }
-MODAL_HINTS: dict[str, str] = {
-    "steer": "STEER: type guidance + Enter · Ctrl+C cancel",
-    "inspect": "INSPECT: ↑/↓ choose delegation · Enter open · Esc return",
+MODAL_HINTS: dict[ModalKind, str] = {
+    ModalKind.STEER: f"STEER: type guidance + Enter · {Hotkey.STOP} cancel",
+    ModalKind.INSPECT: f"INSPECT: {Hotkey.HISTORY} choose delegation · Enter open · Esc return",
 }
 INTERRUPT_BADGES: dict[InterruptLevel, str] = {
     InterruptLevel.PAUSE: "⏸ PAUSED",
@@ -104,7 +105,7 @@ class ActivityHook(Hook):
         self._turn_usage: dict[str, Usage] = {}
         self._frame = 0
         self._visible = False
-        self._modal = ""
+        self._modal: ModalKind = ModalKind.NONE
         self._buffered_live: list[str] = []
 
     def _emit_raw(self, chunk: str) -> None:
@@ -114,16 +115,17 @@ class ActivityHook(Hook):
         self._out.write(chunk)
         self._out.flush()
 
-    def set_modal(self, mode: str) -> None:
+    def set_modal(self, mode: ModalKind | str) -> None:
         """Enter or leave an inline interactive modal (`steer`, `inspect`, or `` to resume)."""
+        kind = mode if isinstance(mode, ModalKind) else ModalKind(mode)
         pending: list[str] = []
         with self._lock:
-            self._modal = mode
-            if mode and self._visible:
+            self._modal = kind
+            if kind is not ModalKind.NONE and self._visible:
                 self._out.write("\r\x1b[2K")
                 self._out.flush()
                 self._visible = False
-            elif not mode and self._buffered_live:
+            elif kind is ModalKind.NONE and self._buffered_live:
                 pending = list(self._buffered_live)
                 self._buffered_live.clear()
         for chunk in pending:
@@ -174,14 +176,8 @@ class ActivityHook(Hook):
         if hint := MODAL_HINTS.get(self._modal):
             return hint
         if self._controller is not None and self._controller.level is InterruptLevel.PAUSE:
-            return (
-                "PAUSED: r/Esc resume · s/Ctrl+S steer · d/Ctrl+T inspect · "
-                "Ctrl+X kids · Ctrl+C stop · Ctrl+\\ kill"
-            )
-        return (
-            f"keys: Ctrl+S steer · Ctrl+T inspect · Esc/Ctrl+P pause · "
-            f"Ctrl+O zoom ({self.zoom}) · Ctrl+X kids · Ctrl+C stop"
-        )
+            return f"PAUSED: {TUI_CONST.paused_controls()}"
+        return TUI_CONST.running_action_hint(str(self.zoom))
 
     def _current_badge_locked(self) -> LiveMetrics:
         elapsed = time.monotonic() - self._started
@@ -357,7 +353,10 @@ class ActivityHook(Hook):
             )
         )
         if event.run_id:
-            hint = f"{pad}│  live inspect: Ctrl+T · after run: /delegations {event.run_id}"
+            hint = (
+                f"{pad}│  live inspect: {Hotkey.INSPECT} · "
+                f"after run: {SlashCommand.DELEGATIONS} {event.run_id}"
+            )
             self._write_live(self._renderer.highlighter.style(hint, self._renderer.theme.dim))
 
     def _emit_child_exit(self, event: StepEvent) -> None:

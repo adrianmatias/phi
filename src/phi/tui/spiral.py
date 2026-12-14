@@ -4,10 +4,6 @@ import math
 from dataclasses import dataclass
 from enum import StrEnum
 
-PHI = (1 + 5**0.5) / 2
-"""The golden ratio: frame width is `2·φ·rows` cells, so the dot grid itself is a φ rectangle."""
-
-BRAILLE_BASE = 0x2800
 BRAILLE_DOTS: tuple[tuple[int, int, int], ...] = (
     (0, 0, 0x01),
     (0, 1, 0x02),
@@ -44,20 +40,7 @@ ARC_TABLE: tuple[tuple[float, float, float, float, float, float], ...] = (
     (0.0, 0.0, 1.0, 0.0, 0.0, 1.0),
     (1.0, 0.0, 1.0, 1.0, 0.0, 0.0),
 )
-"""Per square phase (left, top, right, bottom), the quarter arc as `(centre, start, end)` fractions.
-
-Each phase turns about the corner the previous arc stopped on, so the chain is tangent-continuous —
-one sense of curvature from the outermost sweep to the innermost curl.
-"""
-
-OUTER_ARCS = 2
-"""The cascade's first arcs stay gold `OUTER`; every curl inside them is `INNER`."""
-
-MIN_SIDE_DOTS = 6.0
-"""A square narrower than six dots cannot hold a readable quarter arc; the cascade stops there."""
-
-TURN = math.pi / 2
-"""Every arc turns exactly one quarter in the same sense: that single rule is the spiral."""
+"""Per square phase (left, top, right, bottom), quarter arc `(centre, start, end)` fractions."""
 
 type _Box = tuple[float, float, float, float]
 type _Square = tuple[float, float, float]
@@ -65,11 +48,29 @@ type _Arc = tuple[float, float, float, float, float, int]
 type _Span = tuple[str, SpiralTone]
 
 
+@dataclass(frozen=True, slots=True)
+class SpiralConst:
+    """Single-point geometry constants governing the framed golden-spiral cascade."""
+
+    phi: float = (1 + 5**0.5) / 2
+    braille_base: int = 0x2800
+    outer_arcs: int = 1
+    min_side_dots: float = 2.0
+    min_cut_dots: float = 8.0
+    cut_step: int = 2
+    max_squares: int = 12
+    turn: float = math.pi / 2
+
+
+SPIRAL_CONST = SpiralConst()
+
+
 class SpiralTone(StrEnum):
     """Visual role assigned to each cell or span of a framed golden spiral."""
 
     EMPTY = "empty"
     FRAME = "frame"
+    CUT = "cut"
     OUTER = "outer"
     INNER = "inner"
 
@@ -93,22 +94,35 @@ class Glyphs:
 
 @dataclass(frozen=True, slots=True)
 class GoldenSpiral:
-    """Largest-square cascade in a φ frame: each cut leaves a square, its quarter arcs chain inward."""
+    """Largest-square cascade in a φ frame: each cut leaves a square, its quarter arcs chain in."""
 
-    rows: int = 8
+    rows: int = 9
 
     @property
     def cols(self) -> int:
-        """Frame width in cells; `2·φ·rows` gives the dot grid the golden-ratio aspect."""
-        return max(3, round(2 * PHI * self.rows))
+        """Frame width in cells so the outer border centerline `(cols-1)/(2*(rows-1))` holds φ."""
+        return max(3, round(2 * SPIRAL_CONST.phi * max(1, self.rows - 1)) + 1)
+
+    def _interior_dims(self) -> tuple[int, int]:
+        return max(0, self.cols - 2) * 2, max(0, self.rows - 2) * 4
+
+    def _interior_box(self) -> _Box:
+        width, height = self._interior_dims()
+        if width < 2 or height < 2:
+            return (0.0, 0.0, 0.0, 0.0)
+        h_span = float(height - 1)
+        w_span = min(float(width - 1), float(round(h_span * SPIRAL_CONST.phi)))
+        x0 = float((width - 1 - int(w_span)) // 2)
+        y0 = (height - 1 - h_span) / 2.0
+        return (x0, y0, w_span, h_span)
 
     def squares(self) -> tuple[_Square, ...]:
-        """Cut the largest square off the leftover rectangle, cycling left, top, right, bottom."""
-        box: _Box = (0.0, 0.0, float(self.cols * 2), float(self.rows * 4))
+        """Cut the largest square off the interior golden rectangle, cycling left/top/right/bot."""
+        box = self._interior_box()
         squares: list[_Square] = []
-        for turn in range(9):
+        for turn in range(SPIRAL_CONST.max_squares):
             side = min(box[2], box[3])
-            if side < MIN_SIDE_DOTS:
+            if side < SPIRAL_CONST.min_side_dots:
                 break
             squares.append(_cut(turn % 4, box, side))
             box = _shrink(turn % 4, box, side)
@@ -116,17 +130,17 @@ class GoldenSpiral:
 
     @staticmethod
     def arc_chain(squares: tuple[_Square, ...]) -> tuple[_Arc, ...]:
-        """One quarter arc per square, each starting where the previous one stopped."""
+        """One quarter arc per square, each starting tangentially where the previous one ended."""
         arcs: list[_Arc] = []
         for ordinal, (x, y, side) in enumerate(squares):
             centre, start, _end = _arc_points(ordinal % 4, x, y, side)
             a0 = math.atan2(start[1] - centre[1], start[0] - centre[0])
-            arcs.append((centre[0], centre[1], side, a0, a0 + TURN, ordinal))
+            arcs.append((centre[0], centre[1], side, a0, a0 + SPIRAL_CONST.turn, ordinal))
         return tuple(arcs)
 
     @staticmethod
     def frame_mask(cols: int, rows: int) -> list[list[int]]:
-        """Box-drawing bitmask of the rounded frame alone: the arc carries the proportion."""
+        """Box-drawing bitmask of the rounded φ outer frame."""
         mask = [[0] * cols for _ in range(rows)]
         GoldenSpiral._add_hline(mask, 0, 0, cols - 1)
         GoldenSpiral._add_hline(mask, rows - 1, 0, cols - 1)
@@ -151,13 +165,27 @@ class GoldenSpiral:
                 mask[row][col] |= 4
 
     @staticmethod
-    def rasterize(arcs: tuple[_Arc, ...], cols: int, rows: int) -> list[list[int | None]]:
-        """Plot each arc on the dot canvas, remembering which cascade step lit the dot."""
-        width, height = cols * 2, rows * 4
+    def rasterize_cuts(
+        squares: tuple[_Square, ...],
+        width: int,
+        height: int,
+    ) -> list[list[bool]]:
+        """Plot subtle architectural square-cut hairlines inside the interior dot canvas."""
+        grid = [[False] * width for _ in range(height)]
+        for ordinal, square in enumerate(squares):
+            if square[2] < SPIRAL_CONST.min_cut_dots:
+                break
+            _stamp_cut(grid, ordinal % 4, square, width, height)
+        return grid
+
+    @staticmethod
+    def rasterize(arcs: tuple[_Arc, ...], width: int, height: int) -> list[list[int | None]]:
+        """Plot each quarter arc onto the interior dot canvas without border clipping."""
         grid: list[list[int | None]] = [[None] * width for _ in range(height)]
         for cx, cy, radius, a0, a1, ordinal in arcs:
-            for step in range(max(64, int(abs(radius) * 16)) + 1):
-                theta = a0 + (a1 - a0) * (step / max(64, int(abs(radius) * 16)))
+            steps = max(64, int(abs(radius) * 24))
+            for step in range(steps + 1):
+                theta = a0 + (a1 - a0) * (step / steps)
                 px = round(cx + radius * math.cos(theta))
                 py = round(cy + radius * math.sin(theta))
                 if 0 <= px < width and 0 <= py < height:
@@ -165,27 +193,42 @@ class GoldenSpiral:
         return grid
 
     @staticmethod
-    def _encode_spiral_cell(grid: list[list[int | None]], row: int, col: int) -> _Span:
-        dots = 0
+    def _encode_interior(
+        arcs: list[list[int | None]],
+        cuts: list[list[bool]],
+        row: int,
+        col: int,
+    ) -> _Span:
+        arc_dots = 0
+        cut_dots = 0
         newest = -1
         for dx, dy, bit in BRAILLE_DOTS:
-            ordinal = grid[row * 4 + dy][col * 2 + dx]
-            if ordinal is not None:
-                dots |= bit
+            py, px = row * 4 + dy, col * 2 + dx
+            if (ordinal := arcs[py][px]) is not None:
+                arc_dots |= bit
                 newest = max(newest, ordinal)
-        if not dots:
-            return " ", SpiralTone.EMPTY
-        tone = SpiralTone.OUTER if newest < OUTER_ARCS else SpiralTone.INNER
-        return chr(BRAILLE_BASE + dots), tone
+            if cuts[py][px]:
+                cut_dots |= bit
+        if arc_dots:
+            tone = SpiralTone.OUTER if newest < SPIRAL_CONST.outer_arcs else SpiralTone.INNER
+            return chr(SPIRAL_CONST.braille_base + arc_dots), tone
+        if cut_dots:
+            return chr(SPIRAL_CONST.braille_base + cut_dots), SpiralTone.CUT
+        return " ", SpiralTone.EMPTY
 
     @classmethod
     def _encode_cell(
-        cls, mask: list[list[int]], spiral: list[list[int | None]], row: int, col: int
+        cls,
+        mask: list[list[int]],
+        arcs: list[list[int | None]],
+        cuts: list[list[bool]],
+        row: int,
+        col: int,
     ) -> _Span:
         if row in (0, len(mask) - 1) or col in (0, len(mask[0]) - 1):
             ch = BOX_CHARS[mask[row][col]]
             return ROUNDED_CORNERS.get(ch, ch), SpiralTone.FRAME
-        return cls._encode_spiral_cell(spiral, row, col)
+        return cls._encode_interior(arcs, cuts, row - 1, col - 1)
 
     @staticmethod
     def _merge_spans(cells: tuple[_Span, ...]) -> tuple[_Span, ...]:
@@ -200,10 +243,13 @@ class GoldenSpiral:
     def framed_spans(self) -> tuple[tuple[_Span, ...], ...]:
         """Return run-length styled `(text, SpiralTone)` spans, one tuple per rendered row."""
         cols, rows = self.cols, self.rows
-        spiral = self.rasterize(self.arc_chain(self.squares()), cols, rows)
+        width, height = self._interior_dims()
+        squares = self.squares()
+        arcs = self.rasterize(self.arc_chain(squares), width, height)
+        cuts = self.rasterize_cuts(squares, width, height)
         mask = self.frame_mask(cols, rows)
         return tuple(
-            self._merge_spans(tuple(self._encode_cell(mask, spiral, r, c) for c in range(cols)))
+            self._merge_spans(tuple(self._encode_cell(mask, arcs, cuts, r, c) for c in range(cols)))
             for r in range(rows)
         )
 
@@ -241,6 +287,27 @@ def _arc_points(
         (x + sx * side, y + sy * side),
         (x + ex * side, y + ey * side),
     )
+
+
+def _stamp_cut(
+    grid: list[list[bool]],
+    phase: int,
+    square: _Square,
+    width: int,
+    height: int,
+) -> None:
+    x, y, side = square
+    step = SPIRAL_CONST.cut_step
+    if phase in (0, 2):
+        cx = round(x + side if phase == 0 else x)
+        if 0 <= cx < width:
+            for py in range(max(0, round(y)), min(height, round(y + side) + 1), step):
+                grid[py][cx] = True
+        return
+    cy = round(y + side if phase == 1 else y)
+    if 0 <= cy < height:
+        for px in range(max(0, round(x)), min(width, round(x + side) + 1), step):
+            grid[cy][px] = True
 
 
 GLYPHS = Glyphs()

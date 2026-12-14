@@ -142,6 +142,9 @@ class TraceHook(Hook):
                 "depth": ev.depth,
                 "turn": ev.turn,
                 "tokens": ev.usage.total_tokens,
+                "input_tokens": ev.usage.input_tokens,
+                "output_tokens": ev.usage.output_tokens,
+                "cached_tokens": ev.usage.cached_tokens,
                 "output": ev.output[:200],
             }
             for ev in self.events

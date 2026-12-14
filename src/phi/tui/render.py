@@ -11,6 +11,7 @@ from phi.core.models import Usage
 from phi.tui.markdown import DEFAULT_THEME, Highlighter, MarkdownRenderer, Theme
 from phi.tui.session import DelegationRecord, DelegationStep, Exchange, SessionRecord
 from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS, SpiralTone
+from phi.tui.vocab import TUI_CONST, Hotkey
 
 METER_WIDTH = 10
 BANNER_SPIRAL_MIN_WIDTH = 72
@@ -25,12 +26,21 @@ EDITOR_KEYS_HELP: tuple[tuple[str, str], ...] = (
     ("Ctrl+U / Ctrl+K", "Clear line before / after cursor."),
     ("↑ / ↓", "Navigate persistent command history."),
     ("Tab", "Complete or cycle `/` commands, arguments, and `@folder/file`."),
-    ("Ctrl+O (run)", "Cycle live execution zoom (`compact` → `normal` → `verbose`)."),
-    ("Ctrl+T / d (run)", "Inspect live running or completed delegated sessions (`d` paused)."),
-    ("Ctrl+S / s (run)", "Steer the active run live without aborting (`s` while paused)."),
-    ("Ctrl+P / Esc (run)", "Pause or resume the active run cleanly."),
-    ("Ctrl+X (run)", "Cancel delegated / swarm children while keeping root alive."),
-    ("Ctrl+C (run / x2)", "Stop current turn (press twice or Ctrl+\\ for emergency kill)."),
+    (f"{Hotkey.ZOOM} (run)", "Cycle live execution zoom (`compact` → `normal` → `verbose`)."),
+    (
+        f"{Hotkey.INSPECT} / d (run)",
+        "Inspect live running or completed delegated sessions (`d` paused).",
+    ),
+    (f"{Hotkey.STEER} / s (run)", "Steer the active run live without aborting (`s` while paused)."),
+    (f"{Hotkey.PAUSE} (run)", "Pause or resume the active run cleanly."),
+    (
+        f"{Hotkey.CANCEL_CHILDREN} (run)",
+        "Cancel delegated / swarm children while keeping root alive.",
+    ),
+    (
+        f"{Hotkey.STOP} (run / x2)",
+        f"Stop current turn (press twice or {Hotkey.KILL} for emergency kill).",
+    ),
     ("Ctrl+C / Ctrl+D", "Cancel current prompt line / exit phi on empty line."),
 )
 
@@ -108,6 +118,7 @@ class TuiRenderer:
     def _style_spiral_spans(self, spans: tuple[tuple[str, SpiralTone], ...]) -> str:
         tone_styles = {
             SpiralTone.FRAME: self.theme.dim,
+            SpiralTone.CUT: self.theme.dim,
             SpiralTone.OUTER: self.theme.arg,
             SpiralTone.INNER: self.theme.gold,
             SpiralTone.EMPTY: "",
@@ -117,7 +128,7 @@ class TuiRenderer:
             for text, tone in spans
         )
 
-    def _format_key_pairs(self, pairs: tuple[tuple[str, str], ...]) -> str:
+    def _format_key_pairs(self, pairs: tuple[tuple[Hotkey, str], ...]) -> str:
         sep = self._style(" · ", self.theme.dim)
         return sep.join(f"{self._style(key, self.theme.arg)} {desc}" for key, desc in pairs)
 
@@ -129,35 +140,9 @@ class TuiRenderer:
             "isolated REPL · algebraic hooks",
             self.theme.dim,
         )
-        cmds = " ".join(
-            self._style(name, self.theme.command)
-            for name in (
-                "/select",
-                "/nav",
-                "/session",
-                "/trace",
-                "/zoom",
-                "/delegations",
-                "/help",
-            )
-        )
-        nav_keys = self._format_key_pairs(
-            (
-                ("↑/↓", "hist"),
-                ("Tab", "complete"),
-                ("@", "files"),
-                ("Ctrl+O", "zoom"),
-                ("Ctrl+T", "inspect"),
-            )
-        )
-        live_keys = self._format_key_pairs(
-            (
-                ("Ctrl+S", "steer"),
-                ("Esc/Ctrl+P", "pause"),
-                ("Ctrl+X", "kids"),
-                ("Ctrl+C/\\", "stop"),
-            )
-        )
+        cmds = " ".join(self._style(cmd, self.theme.command) for cmd in TUI_CONST.banner_commands)
+        nav_keys = self._format_key_pairs(TUI_CONST.banner_nav_keys)
+        live_keys = self._format_key_pairs(TUI_CONST.banner_live_keys)
         short_id = session.session_id.rsplit("-", 1)[-1]
         spec_line = (
             f"{self._style('spec', self.theme.dim)}  "
@@ -174,6 +159,7 @@ class TuiRenderer:
             f"{self._style('keys', self.theme.dim)}  {nav_keys}",
             f"{self._style('live', self.theme.dim)}  {live_keys}",
             spec_line,
+            "",
         )
 
     def banner(
@@ -240,10 +226,7 @@ class TuiRenderer:
     def action_bar(self, width: int, live: LiveMetrics | None = None) -> str:
         """Render the bottom action-hint row showing live execution hotkeys or idle commands."""
         metrics = live or LiveMetrics()
-        text = (
-            metrics.action_hint
-            or "cmds: /select /model /nav /delegations /trace /session /help │ ↑/↓ history · Tab · @"
-        )
+        text = metrics.action_hint or TUI_CONST.idle_action_hint()
         raw = self.fit(f" {text}", width)
         return self._style(raw, self.theme.dim)
 

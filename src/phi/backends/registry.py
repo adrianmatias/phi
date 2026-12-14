@@ -1,45 +1,85 @@
 """Declarative BackendRegistry mapping `provider:model` specs to HTTP and CLI adapters."""
 
 import os
-from dataclasses import dataclass
 
 from phi.backends.auth import AuthStatus, CredentialStore
-from phi.backends.base import Backend, BackendStatus
+from phi.backends.base import Backend, BackendStatus, ModelInfo
 from phi.backends.cli import CLI_SPECS, CliBackend
 from phi.backends.http import GeminiApiBackend, HttpSpec, OpenAICompatibleBackend
-from phi.core.errors import AuthError, BackendError
+from phi.core.errors import AuthError, BackendError, PhiError
+from phi.core.models import DEFAULT_EFFORT_LEVELS, Effort
 
 DEFAULT_CONTEXT_WINDOW = 128_000
+MAX_MERGED_DISCOVERY = 30
 
-
-@dataclass(frozen=True, slots=True)
-class ModelInfo:
-    """Known model preset, context-window capacity, and openness metadata for TUI switching."""
-
-    spec: str
-    context_window: int
-    note: str = ""
-    open_weights: bool = False
-
+_DS_EFFORTS: tuple[Effort, ...] = (Effort.LOW, Effort.HIGH, Effort.MAX)
+_MM4_EFFORTS: tuple[Effort, ...] = (
+    Effort.LOW,
+    Effort.MEDIUM,
+    Effort.HIGH,
+    Effort.XHIGH,
+    Effort.MAX,
+)
+_DS_OR_V41_EFFORTS: tuple[Effort, ...] = (Effort.NONE, Effort.LOW, Effort.HIGH, Effort.MAX)
+_DS_OR_V4_EFFORTS: tuple[Effort, ...] = (Effort.NONE, Effort.HIGH, Effort.XHIGH)
+_AGY_XHIGH_EFFORTS: tuple[Effort, ...] = (Effort.LOW, Effort.MEDIUM, Effort.HIGH, Effort.XHIGH)
+_AGY_STD_EFFORTS: tuple[Effort, ...] = (Effort.LOW, Effort.MEDIUM, Effort.HIGH)
+_CLAUDE_EFFORTS: tuple[Effort, ...] = (
+    Effort.LOW,
+    Effort.MEDIUM,
+    Effort.HIGH,
+    Effort.XHIGH,
+    Effort.MAX,
+)
 
 MODEL_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo(
-        "deepseek:deepseek-flash",
+        "openrouter:minimax/minimax-m4",
         1_000_000,
-        "DeepSeek V4.1 Flash (1M ctx, thinking, vision, cache)",
+        "MiniMax M4 (1M ctx, 66B/2.74T top efficient open model)",
         open_weights=True,
+        supported_efforts=_MM4_EFFORTS,
+        default_effort=Effort.MAX,
+    ),
+    ModelInfo(
+        "deepseek:deepseek-flash",
+        1_048_576,
+        "DeepSeek V4.1 Flash 1214 (1M ctx, thinking, vision, cache)",
+        open_weights=True,
+        supported_efforts=_DS_EFFORTS,
+        default_effort=Effort.HIGH,
     ),
     ModelInfo(
         "deepseek:deepseek-v4-pro",
-        1_000_000,
+        1_048_576,
         "DeepSeek V4 Pro (1M ctx, thinking, cache)",
         open_weights=True,
+        supported_efforts=_DS_EFFORTS,
+        default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "openrouter:deepseek/deepseek-v4.1-flash-1214",
+        1_048_576,
+        "DeepSeek V4.1 Flash 1214 via OpenRouter (1M ctx, $0.003/M cache)",
+        open_weights=True,
+        supported_efforts=_DS_OR_V41_EFFORTS,
+        default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "openrouter:deepseek/deepseek-v4.1-flash",
+        1_048_576,
+        "DeepSeek V4.1 Flash via OpenRouter",
+        open_weights=True,
+        supported_efforts=_DS_OR_V41_EFFORTS,
+        default_effort=Effort.HIGH,
     ),
     ModelInfo(
         "openrouter:deepseek/deepseek-v4-flash",
-        1_000_000,
+        1_048_576,
         "DeepSeek V4 Flash via OpenRouter",
         open_weights=True,
+        supported_efforts=_DS_OR_V4_EFFORTS,
+        default_effort=Effort.HIGH,
     ),
     ModelInfo(
         "openrouter:qwen/qwen3-coder",
@@ -49,7 +89,7 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
     ),
     ModelInfo(
         "openrouter:meta-llama/llama-4-maverick",
-        1_000_000,
+        524_288,
         "Llama 4 Maverick via OpenRouter",
         open_weights=True,
     ),
@@ -68,16 +108,54 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo("openrouter:openrouter/auto", 200_000, "OpenRouter auto-router"),
     ModelInfo("openrouter:anthropic/claude-sonnet-4", 200_000, "Claude Sonnet 4 via OpenRouter"),
     ModelInfo("openrouter:google/gemini-2.5-pro", 1_000_000, "Gemini 2.5 Pro via OpenRouter"),
-    ModelInfo("agy-cli:default", 1_000_000, "Antigravity CLI plan default"),
-    ModelInfo("agy-cli:gemini-4-neon-high", 1_000_000, "Gemini 4 Neon (High) via Antigravity"),
-    ModelInfo("agy-cli:gemini-4-neon-xhigh", 1_000_000, "Gemini 4 Neon (XHigh) via Antigravity"),
-    ModelInfo("agy-cli:gemini-4-carbon-high", 1_000_000, "Gemini 4 Carbon (High) via Antigravity"),
     ModelInfo(
-        "agy-cli:gemini-4-hydrogen-high", 1_000_000, "Gemini 4 Hydrogen (High) via Antigravity"
+        "agy-cli:default",
+        1_000_000,
+        "Antigravity CLI plan default",
+        supported_efforts=_AGY_XHIGH_EFFORTS,
+        default_effort=Effort.HIGH,
     ),
-    ModelInfo("agy-cli:claude-opus-5-5-high", 200_000, "Claude Opus 5.5 (High) via Antigravity"),
     ModelInfo(
-        "agy-cli:claude-sonnet-5-5-high", 200_000, "Claude Sonnet 5.5 (High) via Antigravity"
+        "agy-cli:gemini-4-neon-high",
+        1_000_000,
+        "Gemini 4 Neon (High) via Antigravity",
+        supported_efforts=_AGY_XHIGH_EFFORTS,
+        default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "agy-cli:gemini-4-neon-xhigh",
+        1_000_000,
+        "Gemini 4 Neon (XHigh) via Antigravity",
+        supported_efforts=_AGY_XHIGH_EFFORTS,
+        default_effort=Effort.XHIGH,
+    ),
+    ModelInfo(
+        "agy-cli:gemini-4-carbon-high",
+        1_000_000,
+        "Gemini 4 Carbon (High) via Antigravity",
+        supported_efforts=_AGY_STD_EFFORTS,
+        default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "agy-cli:gemini-4-hydrogen-high",
+        1_000_000,
+        "Gemini 4 Hydrogen (High) via Antigravity",
+        supported_efforts=_AGY_XHIGH_EFFORTS,
+        default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "agy-cli:claude-opus-5-5-high",
+        200_000,
+        "Claude Opus 5.5 (High) via Antigravity",
+        supported_efforts=_AGY_STD_EFFORTS,
+        default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "agy-cli:claude-sonnet-5-5-high",
+        200_000,
+        "Claude Sonnet 5.5 (High) via Antigravity",
+        supported_efforts=_AGY_STD_EFFORTS,
+        default_effort=Effort.HIGH,
     ),
     ModelInfo("gemini-cli:default", 1_048_576, "Gemini CLI plan default (auto)"),
     ModelInfo("gemini-cli:auto", 1_048_576, "Auto — routes between 2.5 Pro & 3.5 Flash"),
@@ -86,10 +164,34 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo(
         "gemini-cli:gemini-3.1-flash-lite", 1_048_576, "Gemini 3.1 Flash Lite via Gemini CLI"
     ),
-    ModelInfo("claude-cli:default", 200_000, "Claude Code plan default"),
-    ModelInfo("claude-cli:opus", 200_000, "Claude Opus via Claude Code"),
-    ModelInfo("claude-cli:sonnet", 200_000, "Claude Sonnet via Claude Code"),
-    ModelInfo("claude-cli:haiku", 200_000, "Claude Haiku via Claude Code"),
+    ModelInfo(
+        "claude-cli:default",
+        200_000,
+        "Claude Code plan default",
+        supported_efforts=_CLAUDE_EFFORTS,
+        default_effort=Effort.MEDIUM,
+    ),
+    ModelInfo(
+        "claude-cli:opus",
+        200_000,
+        "Claude Opus via Claude Code",
+        supported_efforts=_CLAUDE_EFFORTS,
+        default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "claude-cli:sonnet",
+        200_000,
+        "Claude Sonnet via Claude Code",
+        supported_efforts=_CLAUDE_EFFORTS,
+        default_effort=Effort.MEDIUM,
+    ),
+    ModelInfo(
+        "claude-cli:haiku",
+        200_000,
+        "Claude Haiku via Claude Code",
+        supported_efforts=_CLAUDE_EFFORTS,
+        default_effort=Effort.LOW,
+    ),
     ModelInfo("codex-cli:default", 200_000, "Codex CLI plan default"),
     ModelInfo("codex-cli:o3", 200_000, "OpenAI o3 via Codex CLI"),
     ModelInfo("gemini-api:gemini-2.5-flash", 1_000_000, "Gemini API fast"),
@@ -98,11 +200,11 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
 )
 
 PROVIDER_WINDOWS: dict[str, int] = {
-    "deepseek": 1_000_000,
+    "deepseek": 1_048_576,
     "openrouter": 200_000,
     "local": 32_000,
     "agy-cli": 1_000_000,
-    "gemini-cli": 1_000_000,
+    "gemini-cli": 1_048_576,
     "gemini-api": 1_000_000,
     "claude-cli": 200_000,
     "codex-cli": 200_000,
@@ -129,6 +231,7 @@ HTTP_SPECS: tuple[HttpSpec, ...] = (
         default_model="deepseek-flash",
         api_key_env="DEEPSEEK_API_KEY",
         supports_reasoning_effort=True,
+        models_endpoint=True,
     ),
     HttpSpec(
         provider="openrouter",
@@ -137,6 +240,8 @@ HTTP_SPECS: tuple[HttpSpec, ...] = (
         api_key_env="OPENROUTER_API_KEY",
         extra_headers=(("X-Title", "phi"),),
         reasoning_object=True,
+        models_endpoint=True,
+        public_models=True,
     ),
     HttpSpec(
         provider="local",
@@ -149,8 +254,11 @@ HTTP_SPECS: tuple[HttpSpec, ...] = (
         base_url="https://api.openai.com/v1",
         default_model="gpt-4.1-mini",
         api_key_env="OPENAI_API_KEY",
+        models_endpoint=True,
     ),
 )
+
+_CATALOG_BY_SPEC: dict[str, ModelInfo] = {entry.spec: entry for entry in MODEL_CATALOG}
 
 
 class BackendRegistry:
@@ -160,6 +268,7 @@ class BackendRegistry:
         self.store = store or CredentialStore()
         self._backends: dict[str, Backend] = {}
         self._discovered: dict[str, tuple[ModelInfo, ...]] = {}
+        self._discovered_by_spec: dict[str, dict[str, ModelInfo]] = {}
         for http_spec in HTTP_SPECS:
             self.register(OpenAICompatibleBackend(http_spec, store=self.store))
         self.register(GeminiApiBackend(store=self.store))
@@ -170,6 +279,7 @@ class BackendRegistry:
         """Register or replace a backend under its provider name."""
         self._backends[backend.provider] = backend
         self._discovered.pop(backend.provider, None)
+        self._discovered_by_spec.pop(backend.provider, None)
 
     def backend(self, provider: str) -> Backend:
         """Look up one registered backend by provider name or raise BackendError."""
@@ -234,41 +344,114 @@ class BackendRegistry:
         """Format the canonical `provider:model` string for a resolved Backend and model name."""
         return f"{backend.provider}:{model or 'default'}"
 
-    def _cli_discovered_models(self, backend: CliBackend) -> tuple[ModelInfo, ...]:
+    @staticmethod
+    def _discovery_disabled() -> bool:
+        return any(
+            os.environ.get(var, "").strip() in ("1", "true", "yes")
+            for var in ("PHI_NO_DISCOVERY", "PHI_NO_CLI_DISCOVERY")
+        )
+
+    def _discover_provider(self, backend: Backend) -> tuple[ModelInfo, ...]:
         if backend.provider in self._discovered:
             return self._discovered[backend.provider]
-        if os.environ.get("PHI_NO_CLI_DISCOVERY", "").strip() in ("1", "true", "yes"):
+        if self._discovery_disabled():
             return ()
-        window = PROVIDER_WINDOWS.get(backend.provider, DEFAULT_CONTEXT_WINDOW)
-        entries = tuple(
-            ModelInfo(f"{backend.provider}:{slug}", window, note)
-            for slug, note in backend.discover_models()
-        )
+        entries = backend.discover_models()
         self._discovered[backend.provider] = entries
+        self._discovered_by_spec[backend.provider] = {entry.spec: entry for entry in entries}
         return entries
+
+    @staticmethod
+    def _merge_entry(static: ModelInfo, live: ModelInfo) -> ModelInfo:
+        return ModelInfo(
+            spec=static.spec,
+            context_window=live.context_window or static.context_window,
+            note=static.note or live.note,
+            open_weights=static.open_weights or live.open_weights,
+            supported_efforts=live.supported_efforts or static.supported_efforts,
+            default_effort=live.default_effort or static.default_effort,
+        )
+
+    def model_info(self, spec: str) -> ModelInfo | None:
+        """Return live-enriched ModelInfo for `provider[:model]`, or None when unknown."""
+        provider = spec.partition(":")[0].strip()
+        target = self._backends.get(provider)
+        if target is None:
+            return _CATALOG_BY_SPEC.get(spec)
+        backend, model = self.resolve(spec)
+        canonical = self.canonical_spec(backend, model)
+        self._discover_provider(backend)
+        live = self._discovered_by_spec.get(backend.provider, {}).get(canonical)
+        static = _CATALOG_BY_SPEC.get(canonical)
+        if live and static:
+            return self._merge_entry(static, live)
+        return live or static
+
+    def efforts_for(self, spec: str) -> tuple[Effort, ...]:
+        """Return reasoning effort levels supported by one model (empty when unsupported)."""
+        info = self.model_info(spec)
+        if info is not None:
+            return info.supported_efforts
+        provider = spec.partition(":")[0].strip()
+        target = self._backends.get(provider)
+        if isinstance(target, CliBackend):
+            return target.spec.default_efforts
+        return DEFAULT_EFFORT_LEVELS
+
+    def default_effort_for(self, spec: str) -> Effort:
+        """Return the model's preferred default reasoning effort, falling back to medium."""
+        info = self.model_info(spec)
+        if info is not None and info.default_effort is not None:
+            return info.default_effort
+        supported = self.efforts_for(spec)
+        if not supported or Effort.MEDIUM in supported:
+            return Effort.MEDIUM
+        return Effort.HIGH if Effort.HIGH in supported else supported[-1]
+
+    def validate_effort(self, spec: str, effort: Effort | None) -> Effort:
+        """Resolve an optional effort for spec or raise PhiError if unsupported by that model."""
+        if effort is None:
+            return self.default_effort_for(spec)
+        supported = self.efforts_for(spec)
+        if supported and effort not in supported:
+            choices = ", ".join(str(item) for item in supported)
+            raise PhiError(f"invalid effort `{effort}` for {spec}; choose from: {choices}")
+        return effort
 
     def models_for(self, provider: str) -> tuple[ModelInfo, ...]:
         """Return catalog and live-discovered models for one provider, falling back to default."""
         prefix = f"{provider}:"
         static = [entry for entry in MODEL_CATALOG if entry.spec.startswith(prefix)]
         target = self.backend(provider)
-        discovered = self._cli_discovered_models(target) if isinstance(target, CliBackend) else ()
-        merged: list[ModelInfo] = list(static)
+        discovered = self._discover_provider(target)
+        by_spec = {entry.spec: entry for entry in discovered}
+        merged = [
+            self._merge_entry(entry, by_spec[entry.spec]) if entry.spec in by_spec else entry
+            for entry in static
+        ]
         seen = {entry.spec for entry in merged}
-        for entry in discovered:
-            if entry.spec not in seen:
-                seen.add(entry.spec)
-                merged.append(entry)
+        fallback_win = PROVIDER_WINDOWS.get(provider, DEFAULT_CONTEXT_WINDOW)
+        if len(discovered) <= MAX_MERGED_DISCOVERY:
+            merged.extend(
+                ModelInfo(
+                    entry.spec,
+                    entry.context_window or fallback_win,
+                    entry.note,
+                    entry.open_weights,
+                    entry.supported_efforts,
+                    entry.default_effort,
+                )
+                for entry in discovered
+                if entry.spec not in seen
+            )
         if merged:
             return tuple(merged)
         spec = self.canonical_spec(target, target.default_model)
         return (ModelInfo(spec, self.context_window(spec), f"{provider} default"),)
 
-    @staticmethod
-    def context_window(spec: str) -> int:
+    def context_window(self, spec: str) -> int:
         """Look up context-window size in tokens for a `provider[:model]` spec."""
-        for entry in MODEL_CATALOG:
-            if entry.spec == spec:
-                return entry.context_window
+        if (info := self.model_info(spec)) and info.context_window:
+            return info.context_window
         provider = spec.partition(":")[0].strip()
         return PROVIDER_WINDOWS.get(provider, DEFAULT_CONTEXT_WINDOW)

@@ -38,15 +38,21 @@ DSML_PYTHON_RE = re.compile(
 )
 PYTHON_FENCE_LANGS: frozenset[str] = frozenset({"python", "py"})
 JSON_VALUE: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
-MAX_OBSERVATION_CHARS = 12_000
+# Hysteresis (dsh-style): trigger pruning above 8K, reclaim to 4K head + 2K tail.
+MAX_OBSERVATION_CHARS = 8_000
+OBSERVATION_HEAD_CHARS = 4_000
+OBSERVATION_TAIL_CHARS = 2_000
+MAX_OBSERVATION_VARS = 20
+REPEAT_CODE_THRESHOLD = 2
+REPEAT_ERROR_THRESHOLD = 3
 MAX_CONSECUTIVE_REPL_FAILURES = 3
 MAX_CONSECUTIVE_EMPTY_TURNS = 3
 CHILD_MAX_TURNS = 40
 
 SYSTEM_PROMPT = (
     "You are phi, a minimal Python code-mode agent running inside an isolated REPL.\n"
-    "Emit exactly ONE executable ```python ... ``` block per turn, then stop to inspect stdout before the next step.\n"
-    "Batch related file reads, searches, edits, and checks into one Python script per turn instead of many tiny turns.\n"
+    "Emit exactly ONE executable ```python ... ``` block per turn, then inspect its concise stdout before the next step; batch related reads, edits, and verification assertions into one script instead of dumping full files.\n"
+    "Call done(value) only after final deliverables are written and verified against the real inputs.\n"
     "Never emit XML/DSML tool-call tags; write plain Python directly inside ```python ... ```.\n"
     "Available builtins in your namespace:\n"
     "- done(value): finish the task and return a clear human-readable Markdown summary (or typed value if requested).\n"
@@ -232,13 +238,21 @@ class PromptBuilder:
     def _clip(text: str) -> str:
         if len(text) <= MAX_OBSERVATION_CHARS:
             return text
-        half = MAX_OBSERVATION_CHARS // 2
-        omitted = len(text) - MAX_OBSERVATION_CHARS
+        omitted = len(text) - OBSERVATION_HEAD_CHARS - OBSERVATION_TAIL_CHARS
         return (
-            f"{text[:half]}\n"
+            f"{text[:OBSERVATION_HEAD_CHARS]}\n"
             f"...[truncated {omitted} chars; slice or keep large data in variables]...\n"
-            f"{text[-half:]}"
+            f"{text[-OBSERVATION_TAIL_CHARS:]}"
         )
+
+    @staticmethod
+    def _format_vars(variables: list[str]) -> str:
+        if not variables:
+            return "(none)"
+        if len(variables) <= MAX_OBSERVATION_VARS:
+            return ", ".join(variables)
+        extra = len(variables) - MAX_OBSERVATION_VARS
+        return f"{', '.join(variables[:MAX_OBSERVATION_VARS])} (+{extra} more)"
 
     @staticmethod
     def observation(
@@ -253,7 +267,7 @@ class PromptBuilder:
             ("error", PromptBuilder._clip(response.error.rstrip())),
         )
         parts = [f"{name}:\n{text}" for name, text in labeled if text] or ["(no output)"]
-        vars_line = ", ".join(response.variables) or "(none)"
+        vars_line = PromptBuilder._format_vars(response.variables)
         progress = f" (turn {turn_index}/{max_turns})" if max_turns > 0 else ""
         warning = (
             "\nLast turn before pause: finish up and call done(value) with your results."
@@ -283,6 +297,10 @@ class _RunState:
     repl_failures: int = 0
     empty_turns: int = 0
     repl_synced: bool = False
+    last_code: str = ""
+    repeat_code_count: int = 0
+    last_error_sig: str = ""
+    repeat_error_count: int = 0
 
     def event(self, kind: EventKind, turn: int) -> StepEvent:
         return StepEvent(
@@ -477,6 +495,34 @@ class Runtime:
         else:
             messages.append(Message(role=Role.USER, content=note))
 
+    @staticmethod
+    def _count_streak(prev: str, count: int, current: str) -> tuple[str, int]:
+        if current and current == prev:
+            return prev, count + 1
+        return current, 1 if current else 0
+
+    @classmethod
+    def _repeat_advisories(cls, state: _RunState, source: str, error: str) -> list[str]:
+        state.last_code, state.repeat_code_count = cls._count_streak(
+            state.last_code, state.repeat_code_count, source.strip()
+        )
+        err_sig = error.strip().splitlines()[-1] if error.strip() else ""
+        state.last_error_sig, state.repeat_error_count = cls._count_streak(
+            state.last_error_sig, state.repeat_error_count, err_sig
+        )
+        notes: list[str] = []
+        if state.repeat_code_count >= REPEAT_CODE_THRESHOLD:
+            notes.append(
+                "Advisory: repeated identical Python block without progress. "
+                "Inspect the prior output, change approach, or call done(value)."
+            )
+        if state.repeat_error_count >= REPEAT_ERROR_THRESHOLD:
+            notes.append(
+                "Advisory: repeated identical error across consecutive turns. "
+                "Step back, diagnose the root cause, or change approach."
+            )
+        return notes
+
     def _step(self, state: _RunState, turn_index: int) -> tuple[bool, object]:
         model_feedback = self._dispatch_hooks(
             state.hooks, state.event(EventKind.MODEL_ENTER, turn_index)
@@ -531,7 +577,8 @@ class Runtime:
         state.messages.append(Message(role=Role.ASSISTANT, content=stored_reply))
         if response.done:
             return self._finalize(state, turn_index, response, obs)
-        extra = ("\n\n" + "\n".join(exec_feedback)) if exec_feedback else ""
+        notes = [*exec_feedback, *self._repeat_advisories(state, source, response.error)]
+        extra = ("\n\n" + "\n".join(notes)) if notes else ""
         state.messages.append(Message(role=Role.USER, content=obs + extra))
         return False, None
 

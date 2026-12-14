@@ -229,3 +229,28 @@ the key of the spiral is the rectangle leaves behind a square
 - commit push
 - the tui intro spiral does not keep the proportions yet. review and clean the icon
 - commit push
+
+## prompt
+
+the new spiral out of the prev prompt is a regression
+src/phi/tui/render.py:135 is an antipattern, single point declaration enums and shared constants
+
+## prompt
+
+- minimax m4 should be added here as top efficient open model
+- reasoning efforts should be fetched at model level. for instance, some have xhigh and others do not
+- we are in good place to launch the benchmark, the cartesian prod of harness, llm, folds, reasoning level, statistical significance repeats could explode soon. do not expect to cover the full space.
+- focus on the oof and other common usages on my activity.
+- do not overfit for the current pareto frontier, that is ephimeral. portability, modularity, stability, speed/cost, and the rest of lean/sovereign principles are above marginal beatings on the current frontier.
+
+## prompt
+
+- https://github.com/deepseek-ai/deepseek-harness should be there
+- notice there is a recent upgrade to DeepSeek-V4.1-Flash-1214
+- the first round should be a learning stage
+- take the learnings, implement them and go for the second round
+
+## prompt
+
+- commit push
+- llm-deam

@@ -39,11 +39,12 @@ from phi.tui.session import (
     WorkspaceProbe,
 )
 from phi.tui.terminal import HistoryStore, KeyReader, LineEditor, TerminalPicker
+from phi.tui.vocab import TUI_CONST, ModalKind, SlashCommand
 
 CHARS_PER_TOKEN = 4
 HISTORY_WINDOW = 6
-DEFAULT_TUI_MAX_TURNS = 120
-DEFAULT_TUI_TIMEOUT = 300.0
+DEFAULT_TUI_MAX_TURNS = TUI_CONST.default_max_turns
+DEFAULT_TUI_TIMEOUT = TUI_CONST.default_timeout_seconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +52,7 @@ class TuiConfig:
     """Startup options for one interactive phi TUI session."""
 
     backend_spec: str = ""
-    effort: Effort = Effort.MEDIUM
+    effort: Effort | None = None
     session_id: str = ""
     max_turns: int = DEFAULT_TUI_MAX_TURNS
     max_depth: int = 5
@@ -102,6 +103,7 @@ class TuiApp:
         self.runtime = Runtime(registry=self.registry)
         self._static_prefix = WorkspaceContext(self.router.files.root).render_prefix()
         self.session = self._open_session()
+        self.router.active_spec = self.session.backend_spec
 
     @staticmethod
     def _resolve_history_store(explicit_store: SessionStore | None) -> HistoryStore:
@@ -128,7 +130,8 @@ class TuiApp:
         backend, model = self.registry.resolve(spec)
         canonical = BackendRegistry.canonical_spec(backend, model)
         window = self.registry.context_window(canonical)
-        return self.store.create(canonical, self.config.effort, window)
+        effort = self.registry.validate_effort(canonical, self.config.effort)
+        return self.store.create(canonical, effort, window)
 
     def _write(self, text: str) -> None:
         self.panel.write(text + "\n")
@@ -413,12 +416,12 @@ class TuiApp:
         return f"🔍 live zoom: {self.zoom}"
 
     def _prompt_steer(self, activity: ActivityHook) -> str | None:
-        activity.set_modal("steer")
+        activity.set_modal(ModalKind.STEER)
         try:
             editor = LineEditor(self.renderer, prompt="steer> ")
             return editor.read_line(self._reader, self.out_stream, [], on_clear=self.panel.refresh)
         finally:
-            activity.set_modal("")
+            activity.set_modal(ModalKind.NONE)
 
     def _live_entry_label(self, rec: DelegationRecord, running: bool) -> str:
         badge = "● running" if running else "✓ done   "
@@ -453,7 +456,7 @@ class TuiApp:
             labels.append(
                 f"▼ root       d0          [{self.session.backend_spec}] {len(root_steps)}t  recent root turns"
             )
-        activity.set_modal("inspect")
+        activity.set_modal(ModalKind.INSPECT)
         try:
             chosen = self._picker.choose(
                 "Live Delegations & Trace (Enter inspect · Esc back)",
@@ -465,7 +468,7 @@ class TuiApp:
             if chosen is not None:
                 self._render_live_choice(chosen, items, root_steps)
         finally:
-            activity.set_modal("")
+            activity.set_modal(ModalKind.NONE)
         return ""
 
     def _start_monitors(
@@ -558,7 +561,7 @@ class TuiApp:
                 )
         except RunInterruptedError as exc:
             duration_ms = int((time.monotonic() - started) * 1000)
-            self._record_interrupted("/swarm", trace, duration_ms, exc)
+            self._record_interrupted(str(SlashCommand.SWARM), trace, duration_ms, exc)
             self._write(f"interrupted ({exc.level}): {exc}")
             self._sync_status()
             return
@@ -570,7 +573,11 @@ class TuiApp:
             f"[{idx}] {task}: {TuiRenderer.format_value(res)}"
             for idx, (task, res) in enumerate(zip(tasks, results, strict=True), start=1)
         )
-        label = f"/swarm ({len(tasks)})" if len(tasks) > 1 else f"/delegate {tasks[0]}"
+        label = (
+            f"{SlashCommand.SWARM} ({len(tasks)})"
+            if len(tasks) > 1
+            else f"{SlashCommand.DELEGATE} {tasks[0]}"
+        )
         telemetry = self._collect_usage(trace, label, duration_ms)
         delegations = self._record_exchange(label, summary, trace, telemetry)
         self._render_completion(summary, "", delegations)
@@ -591,6 +598,7 @@ class TuiApp:
     def _handle_command(self, line: str) -> bool:
         outcome = self.router.execute(line, self.session)
         self.session = outcome.session
+        self.router.active_spec = self.session.backend_spec
         self._apply_limits(outcome.max_turns, outcome.timeout_seconds, outcome.zoom)
         if outcome.delegate_tasks:
             self._run_delegations(outcome.delegate_tasks)

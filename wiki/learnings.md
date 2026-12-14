@@ -62,6 +62,10 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   inverted doubled fences (`sess:bfb1` t36), and ran bare prose fences as Python (`sess:0ade` t1);
   appending raw `<｜DSML｜>` wrappers poisoned 59/65 turns autoregressively (2026-12-14).
 
+- **Fetch model capabilities per model and never let omitted live metadata overwrite richer static defaults.** Hard-coded global effort lists hid `xhigh`/`none` and sent `max` downgraded to `high` while bare `/models` entries could clobber 1M context windows; live per-model discovery + explicit effort forwarding cut MiniMax M4 OOF wall time 4.1× (`36.0s` at `low` vs `147.3s` at `xhigh`, `3/3` pass) (2026-12-14).
+
+- **Prune oversized observations asymmetrically and guard repeat loops, but never rush finalization before inspecting real outputs.** 8K→4K/2K pruning + advisory repeat nudges cut OOF tokens 47% and cost 26%, while prompting same-turn `done()` caused a premature pass on dummy test output (`ag_03`); keeping inspect-before-`done()` hit `10/10` unseen DeepSeek-1214 and `5/5` MiniMax-M4 at #1 lowest cost (2026-12-14).
+
 ## 2. Requirements and agents
 
 - **Encode the requirements as a verifiable artifact before steering agents.** Agents built a
@@ -128,11 +132,12 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   self-identity (`phi_model`, `phi_backends`), a DeepSeek Flash session assumed it was another
   family and called `deepseek` as its own "cross-family critic" (2026-12-10).
 
-- **A terminal "golden spiral" is a ratio in the dot grid, not a Fibonacci cell staircase.** The
-  shipped spiral cut 1:1 squares (2:1 on screen at 2×4 dots per cell) in a 1.75-aspect canvas and
-  normalised each arc's sweep, so it read as an off-ratio curl of unrelated pieces; the fix is
-  `cols = round(2·φ·rows)` plus one quarter turn chained through the corner the previous arc stopped
-  on (2026-12-14). Fix the ratio first, then the glyphs.
+- **Size a framed terminal spiral on the frame centerline, and cascade strictly inside the interior
+  dot grid.** Plotting onto the full `(cols*2, rows*4)` canvas clipped all four tangency peaks under
+  the `╭─╮│╰─╯` border and stretched the outer centerline to `1.79` (`cols = 2·φ·rows` ignores the
+  shared border cells); `cols = round(2·φ·(rows-1)) + 1` keeps the outer frame within 0.5% of φ and
+  cascading inside `(cols-2)*2 × (rows-2)*4` keeps every arc unclipped and every square cut clean
+  (2026-12-14). Visually inspect the rendered output, not just token assertions.
 
 ## 6. Environment
 

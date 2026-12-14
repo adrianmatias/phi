@@ -12,6 +12,7 @@ from typing import TextIO
 from phi.core.models import InterruptLevel
 from phi.hooks.base import InterruptController
 from phi.tui.terminal import KeyReader
+from phi.tui.vocab import TUI_CONST
 
 POLL_SECONDS = 0.05
 ESCAPE_DRAIN_SECONDS = 0.03
@@ -52,10 +53,7 @@ class InterruptWatcher:
             self.controller.resume()
             return "▶ resumed"
         self.controller.pause()
-        return (
-            "⏸ paused (r/Esc resume · s/Ctrl+S steer · d/Ctrl+T inspect · "
-            "Ctrl+X kids · Ctrl+C stop · Ctrl+\\ kill)"
-        )
+        return f"⏸ paused ({TUI_CONST.paused_controls()})"
 
     def _cancel_children(self) -> str:
         self.controller.cancel_children()

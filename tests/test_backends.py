@@ -18,7 +18,7 @@ from phi.backends.auth import CredentialStore
 from phi.backends.cli import CLI_SPECS, CliBackend, CliSpec
 from phi.backends.http import GeminiApiBackend, HttpSpec, OpenAICompatibleBackend
 from phi.backends.registry import BackendRegistry
-from phi.core.errors import BackendError
+from phi.core.errors import BackendError, PhiError
 from phi.core.models import Effort, Message, Role
 
 
@@ -52,7 +52,7 @@ def test_registry_resolves_builtin_providers_and_reports_statuses(
 
     _, default_ds = registry.resolve("deepseek:default")
     assert default_ds == "deepseek-flash"
-    assert registry.context_window("deepseek:deepseek-flash") == 1_000_000
+    assert registry.context_window("deepseek:deepseek-flash") == 1_048_576
     assert registry.catalog()[0].open_weights is True
     assert registry.providers()[0] == "deepseek"
 
@@ -150,7 +150,7 @@ def test_openai_compatible_backend_decodes_and_handles_errors(
     raw_data = seen_requests[-1].data
     assert isinstance(raw_data, bytes)
     or_payload = json.loads(raw_data.decode("utf-8"))
-    assert or_payload["reasoning"] == {"effort": "high"}
+    assert or_payload["reasoning"] == {"effort": "max"}
 
     def raise_http(_req: object, timeout: float = 0) -> object:
         raise urllib.error.HTTPError("https://x", 500, "err", EmailMessage(), io.BytesIO(b"fail"))
@@ -426,6 +426,7 @@ def test_cli_model_catalog_live_discovery_and_auth_error_diagnostics(
         return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="nope")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.delenv("PHI_NO_DISCOVERY", raising=False)
     monkeypatch.delenv("PHI_NO_CLI_DISCOVERY", raising=False)
 
     registry = BackendRegistry()
@@ -468,6 +469,7 @@ def test_cli_model_catalog_live_discovery_and_auth_error_diagnostics(
     monkeypatch.setenv("PHI_NO_CLI_DISCOVERY", "1")
     fresh_reg = BackendRegistry()
     assert any(m.spec == "gemini-cli:gemini-2.5-pro" for m in fresh_reg.models_for("gemini-cli"))
+    monkeypatch.delenv("PHI_NO_DISCOVERY", raising=False)
     monkeypatch.delenv("PHI_NO_CLI_DISCOVERY", raising=False)
     monkeypatch.setattr("shutil.which", lambda _name: None)
     assert gem_backend.discover_models() == ()
@@ -573,3 +575,163 @@ def test_cli_stream_json_warm_reuse_usage_timeout_and_cancel(tmp_path: Path) -> 
     decoded = CliBackend.decode_output(agy_raw, "agy-cli:gemini-4-hydrogen-high")
     assert decoded.usage.input_tokens == 13164
     assert decoded.usage.cached_tokens == 10973
+
+
+def test_minimax_m4_catalog_and_model_level_effort_discovery(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """MiniMax M4 is listed as a top open model and efforts are fetched per model."""
+    monkeypatch.delenv("PHI_NO_DISCOVERY", raising=False)
+    monkeypatch.delenv("PHI_NO_DISCOVERY", raising=False)
+    monkeypatch.delenv("PHI_NO_CLI_DISCOVERY", raising=False)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-ds")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or")
+
+    or_models_body = json.dumps(
+        {
+            "data": [
+                {
+                    "id": "minimax/minimax-m4",
+                    "name": "MiniMax: MiniMax M4",
+                    "context_length": 1_000_000,
+                    "reasoning": {
+                        "supported_efforts": ["max", "xhigh", "high", "medium", "low"],
+                        "default_effort": "max",
+                    },
+                },
+                {
+                    "id": "openai/gpt-5",
+                    "name": "OpenAI GPT-5",
+                    "context_length": 400_000,
+                    "reasoning": {
+                        "supported_efforts": ["high", "medium", "low", "minimal"],
+                        "default_effort": "medium",
+                    },
+                },
+                {
+                    "id": "qwen/qwen3-coder",
+                    "name": "Qwen3 Coder",
+                    "context_length": 262_144,
+                    "reasoning": None,
+                },
+            ]
+        }
+    )
+    ds_models_body = json.dumps(
+        {
+            "data": [
+                {
+                    "id": "deepseek-flash",
+                    "name": "DeepSeek-V4.1-Flash",
+                    "context_window": 1_048_576,
+                    "effort": {"supported_levels": ["low", "high", "max"], "default_level": "high"},
+                }
+            ]
+        }
+    )
+    agy_out = (
+        "gemini-4-neon-low      Gemini 4 Neon (Low)\n"
+        "gemini-4-neon-medium   Gemini 4 Neon (Medium)\n"
+        "gemini-4-neon-high     Gemini 4 Neon (High)\n"
+        "gemini-4-neon-xhigh    Gemini 4 Neon (XHigh)\n"
+        "claude-opus-5-5-low    Claude Opus 5.5 (Low)\n"
+        "claude-opus-5-5-medium\tClaude Opus 5.5 (Medium)\n"
+        "claude-opus-5-5-high   Claude Opus 5.5 (High)\n"
+    )
+
+    def fake_urlopen(req: urllib.request.Request, timeout: float = 0) -> _FakeHttpResponse:
+        _ = timeout
+        if "openrouter.ai" in req.full_url:
+            return _FakeHttpResponse(or_models_body)
+        if "deepseek.com" in req.full_url:
+            return _FakeHttpResponse(ds_models_body)
+        raise urllib.error.URLError("unexpected url")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **_kw: subprocess.CompletedProcess(
+            cmd, 0, stdout=agy_out if cmd[0] == "agy" else "", stderr=""
+        ),
+    )
+
+    reg = BackendRegistry(store=CredentialStore(tmp_path / "creds.json"))
+    open_top = [m for m in reg.catalog()[:5] if m.open_weights]
+    assert any(m.spec == "openrouter:minimax/minimax-m4" for m in open_top)
+
+    assert reg.efforts_for("openrouter:minimax/minimax-m4") == (
+        Effort.LOW,
+        Effort.MEDIUM,
+        Effort.HIGH,
+        Effort.XHIGH,
+        Effort.MAX,
+    )
+    assert reg.default_effort_for("openrouter:minimax/minimax-m4") is Effort.MAX
+    assert reg.efforts_for("openrouter:openai/gpt-5") == (
+        Effort.MINIMAL,
+        Effort.LOW,
+        Effort.MEDIUM,
+        Effort.HIGH,
+    )
+    assert reg.efforts_for("openrouter:qwen/qwen3-coder") == ()
+    assert reg.efforts_for("deepseek:deepseek-flash") == (Effort.LOW, Effort.HIGH, Effort.MAX)
+    assert reg.default_effort_for("deepseek:deepseek-flash") is Effort.HIGH
+    assert reg.efforts_for("agy-cli:gemini-4-neon-high") == (
+        Effort.LOW,
+        Effort.MEDIUM,
+        Effort.HIGH,
+        Effort.XHIGH,
+    )
+    assert reg.efforts_for("agy-cli:claude-opus-5-5-high") == (
+        Effort.LOW,
+        Effort.MEDIUM,
+        Effort.HIGH,
+    )
+    assert reg.efforts_for("claude-cli:opus") == (
+        Effort.LOW,
+        Effort.MEDIUM,
+        Effort.HIGH,
+        Effort.XHIGH,
+        Effort.MAX,
+    )
+
+    # Regression checks from cross-family review:
+    bare_ds = json.dumps({"data": [{"id": "deepseek-flash", "object": "model"}]})
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda _req, timeout=0: _FakeHttpResponse(bare_ds)
+    )
+    reg_bare = BackendRegistry(store=CredentialStore(tmp_path / "creds.json"))
+    assert reg_bare.context_window("deepseek:deepseek-flash") == 1_048_576
+    assert reg_bare.efforts_for("deepseek:deepseek-flash") == (Effort.LOW, Effort.HIGH, Effort.MAX)
+    assert reg_bare.validate_effort("deepseek:deepseek-flash", None) is Effort.HIGH
+    with pytest.raises(PhiError, match="invalid effort"):
+        reg_bare.validate_effort("deepseek:deepseek-flash", Effort.XHIGH)
+
+
+def test_deepseek_1214_catalog_and_model_badge_discovery() -> None:
+    """DeepSeek V4.1 Flash 1214 is cataloged and /models badge metadata surfaces in model notes."""
+    reg = BackendRegistry()
+    specs = {m.spec: m for m in reg.catalog()}
+    assert "openrouter:deepseek/deepseek-v4.1-flash-1214" in specs
+    assert specs["openrouter:deepseek/deepseek-v4.1-flash-1214"].open_weights is True
+    assert "1214" in specs["deepseek:deepseek-flash"].note
+
+    payload = json.dumps(
+        {
+            "data": [
+                {
+                    "id": "deepseek-flash",
+                    "name": "DeepSeek-V4.1-Flash",
+                    "context_window": 1_048_576,
+                    "effort": {"supported_levels": ["low", "high", "max"], "default_level": "high"},
+                    "client_metadata": {"deepseek-harness": {"badge": {"text": "1214"}}},
+                }
+            ]
+        }
+    )
+    parsed = OpenAICompatibleBackend.parse_models_payload(payload, "deepseek")
+    assert len(parsed) == 1
+    assert "(1214)" in parsed[0].note
