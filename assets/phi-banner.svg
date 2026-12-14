@@ -44,9 +44,9 @@
   <path d="M 356.52 220.96 A 13.64 13.64 0 0 1 342.88 234.60" fill="none" stroke="url(#goldGrad)" stroke-width="3.87" stroke-linecap="round"/>
   <path d="M 342.88 234.60 A 8.43 8.43 0 0 1 334.45 226.17" fill="none" stroke="url(#goldGrad)" stroke-width="3.42" stroke-linecap="round"/>
   <path d="M 334.45 226.17 A 5.21 5.21 0 0 1 339.66 220.96" fill="none" stroke="url(#goldGrad)" stroke-width="3.01" stroke-linecap="round"/>
-  <circle cx="340.55" cy="224.73" r="13.52" fill="#F5C76B" opacity="0.28" filter="url(#phiGlow)"/>
-  <circle cx="340.55" cy="224.73" r="5.20" fill="#FFF5D6"/>
-  <circle cx="340.55" cy="224.73" r="2.86" fill="#F4C15D"/>
+  <circle cx="339.66" cy="220.96" r="13.52" fill="#F5C76B" opacity="0.28" filter="url(#phiGlow)"/>
+  <circle cx="339.66" cy="220.96" r="5.20" fill="#FFF5D6"/>
+  <circle cx="339.66" cy="220.96" r="2.86" fill="#F4C15D"/>
 
   <line x1="480" y1="46" x2="480" y2="294" stroke="#263245" stroke-width="1"/>
 

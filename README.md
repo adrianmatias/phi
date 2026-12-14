@@ -224,8 +224,10 @@ uv run pytest                      # behaviour test suite alone
 
 ## visual identity
 
-All visual marks derive from the exact golden rectangle (`φ : 1`) and its self-referential
-Fibonacci subdivisions (`src/phi/tui/spiral.py` in the TUI, SVG/PNG in `assets/`):
+All visual marks derive from one rule: a golden rectangle (`φ : 1`) cut into the largest square it
+will hold, repeated. Each square contributes a quarter circle, and because every arc turns about the
+corner the previous one stopped on, the arcs form a single continuous spiral — no drawn curve, just
+the cascade (`src/phi/tui/spiral.py` in the TUI, SVG/PNG in `assets/`):
 
 | asset | use |
 |---|---|

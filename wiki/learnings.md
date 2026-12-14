@@ -128,6 +128,12 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   self-identity (`phi_model`, `phi_backends`), a DeepSeek Flash session assumed it was another
   family and called `deepseek` as its own "cross-family critic" (2026-12-10).
 
+- **A terminal "golden spiral" is a ratio in the dot grid, not a Fibonacci cell staircase.** The
+  shipped spiral cut 1:1 squares (2:1 on screen at 2×4 dots per cell) in a 1.75-aspect canvas and
+  normalised each arc's sweep, so it read as an off-ratio curl of unrelated pieces; the fix is
+  `cols = round(2·φ·rows)` plus one quarter turn chained through the corner the previous arc stopped
+  on (2026-12-14). Fix the ratio first, then the glyphs.
+
 ## 6. Environment
 
 - **One dependency home — refresh every installed editable env when dependencies change.** Declared in

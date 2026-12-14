@@ -864,3 +864,30 @@ and phi's current capabilities, verified live against the tree (`ci gates`, `pyt
   unchanged at `145/160`; `uv run python -m ci gates` **13/13 green** and `--prove` **13/13
   rejected**; `uv run pytest` **53 passed**; live `phi run "Compute 10!..." --backend
   deepseek:deepseek-flash --json` returned `3628800` in 1 turn (`523` tokens, clean trace).
+
+## commit the rounds, rebuild the golden spiral on real proportion, clean the icons (expand → compress)
+
+Closed `log/mat.md:227-231`:
+
+- **Commit & push the backlog.** Rounds 25–29 had accumulated 36 files (`+2,042/−457`) and the two
+  new `wiki/dreams/` files. Committed as `4ad98f4` (stream-json CLI bridge, autorearch loop, OOF
+  validation, TUI hygiene) and pushed with the pre-push hook running every gate.
+- **Golden-spiral root cause.** The intro spiral was a Fibonacci *cell* staircase: it cut 1:1 cell
+  squares (2:1 on screen, since a cell is 2×4 dots), inside a canvas whose aspect was 1.75 rather
+  than φ, and it normalised each arc's sweep independently so consecutive arcs did not share a
+  tangent. The visible symptom mat named — "does not keep the proportions" — was all three at once.
+- **Fix, one rule.** `GoldenSpiral(rows)` derives `cols = round(2·φ·rows)` so the dot canvas is a
+  golden rectangle (52×32 ≈ 1.625 vs 1.618); each turn cuts the largest square the leftover
+  rectangle will hold; each square contributes one quarter turn about the corner the previous arc
+  stopped on, chained through `ARC_TABLE` fractions. The arc carries the proportion, so the interior
+  cut lines and `SpiralTone.CUT` are gone. `MIN_SIDE_DOTS` and `TURN` are the only tolerances.
+- **Icons cleaned.** The terminal dot in `phi-mark.svg`, `phi-icon-mono.svg`, and `phi-banner.svg`
+  now sits on the smallest arc's real endpoint instead of a hand-placed anchor; both PNGs were
+  regenerated from the updated mark. README's visual-identity paragraph states the cascade rule
+  rather than claiming "Fibonacci subdivisions".
+- **Banner.** Eight spiral rows beside the info column; `/swarm` dropped from `cmds` so the widest
+  line stays under 100 columns (`98` max).
+- **Deltas & proof:** `src/phi/tui/spiral.py` `185 → 208` lines net of the round's rewrite
+  (`+140/−153` across the 8 changed files); `tests/` unchanged in count, `53/53` passing;
+  `wiki/learnings.md` `145 → 150/160`; `domain.md` re-rendered. `uv run python -m ci gates`
+  **13/13 green**, `--prove` **13/13 rejected**, pushed as `9d73c35`.
