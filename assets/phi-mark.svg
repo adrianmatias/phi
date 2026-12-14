@@ -36,7 +36,7 @@
   <path d="M 358.41 305.93 A 13.36 13.36 0 0 1 345.04 319.29" fill="none" stroke="url(#goldGrad)" stroke-width="5.19" stroke-linecap="round"/>
   <path d="M 345.04 319.29 A 8.26 8.26 0 0 1 336.78 311.03" fill="none" stroke="url(#goldGrad)" stroke-width="4.58" stroke-linecap="round"/>
   <path d="M 336.78 311.03 A 5.10 5.10 0 0 1 341.89 305.93" fill="none" stroke="url(#goldGrad)" stroke-width="4.04" stroke-linecap="round"/>
-  <circle cx="342.76" cy="309.62" r="16.12" fill="#F5C76B" opacity="0.28" filter="url(#phiGlow)"/>
-  <circle cx="342.76" cy="309.62" r="6.20" fill="#FFF5D6"/>
-  <circle cx="342.76" cy="309.62" r="3.41" fill="#F4C15D"/>
+  <circle cx="341.89" cy="305.93" r="16.12" fill="#F5C76B" opacity="0.28" filter="url(#phiGlow)"/>
+  <circle cx="341.89" cy="305.93" r="6.20" fill="#FFF5D6"/>
+  <circle cx="341.89" cy="305.93" r="3.41" fill="#F4C15D"/>
 </svg>

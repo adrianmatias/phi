@@ -23,6 +23,6 @@
   <path d="M 345.94 287.51 A 24.07 24.07 0 0 1 370.02 311.59" fill="none" stroke="url(#goldGrad)" stroke-width="7.49" stroke-linecap="round"/>
   <path d="M 370.02 311.59 A 14.88 14.88 0 0 1 355.14 326.47" fill="none" stroke="url(#goldGrad)" stroke-width="6.61" stroke-linecap="round"/>
   <path d="M 355.14 326.47 A 9.20 9.20 0 0 1 345.94 317.27" fill="none" stroke="url(#goldGrad)" stroke-width="5.83" stroke-linecap="round"/>
-  <circle cx="352.60" cy="315.70" r="8.50" fill="#FFF5D6"/>
-  <circle cx="352.60" cy="315.70" r="4.68" fill="#F4C15D"/>
+  <circle cx="345.94" cy="317.27" r="8.50" fill="#FFF5D6"/>
+  <circle cx="345.94" cy="317.27" r="4.68" fill="#F4C15D"/>
 </svg>

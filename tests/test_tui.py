@@ -1366,7 +1366,7 @@ def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None
     colored = TuiRenderer(color=True)
     wide = colored.banner(session, show_status=False, width=100)
     plain = TuiRenderer(color=False).banner(session, show_status=False, width=100)
-    assert "╭" in wide and "┬" in wide and "┤" in wide and "╰" in wide
+    assert "╭" in wide and "─" in wide and "│" in wide and "╰" in wide
     assert "φ phi" in wide and "φ = 1 + 1/φ" in wide
     assert colored.theme.gold in wide and colored.theme.arg in wide
     assert "deepseek:deepseek-flash" in wide
@@ -1376,14 +1376,13 @@ def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None
     # Framed spans separate frame, nested square cuts, outer sweep, and inner curl cleanly.
     spans = DEFAULT_SPIRAL.framed_spans()
     tones = {tone for row in spans for _text, tone in row}
-    assert {SpiralTone.FRAME, SpiralTone.CUT, SpiralTone.OUTER, SpiralTone.INNER} <= tones
-    assert len(spans) == DEFAULT_SPIRAL.rows + 2
+    assert {SpiralTone.FRAME, SpiralTone.OUTER, SpiralTone.INNER} <= tones
+    assert len(spans) == DEFAULT_SPIRAL.rows
     assert spans[0][0][0].startswith("╭")
-    assert "├" in plain and "┴" in plain
 
     # Tiny canvas with no room for internal cuts degrades safely without crashing.
-    tiny = GoldenSpiral(cols=1, rows=1, subdivisions=6).framed_spans()
-    assert len(tiny) == 3
+    tiny = GoldenSpiral(rows=1).framed_spans()
+    assert len(tiny) == 1
 
     # Narrow terminals degrade cleanly to a compact spiral-free header without line-wrap glitches.
     narrow = TuiRenderer(color=False).banner(session, show_status=True, width=50)
@@ -1452,8 +1451,8 @@ def test_start_of_run_prompt_verification_and_empty_code_label(
     assert TuiRenderer.code_preview("", fallback="(no python)") == "(no python)"
 
     # Tall spiral canvas exercises the width-constrained golden-ratio branch too.
-    tall = GoldenSpiral(cols=4, rows=6, subdivisions=9).framed_spans()
-    assert len(tall) == 8
+    tall = GoldenSpiral(rows=6).framed_spans()
+    assert len(tall) == 6
     assert any("\u2801" <= ch <= "\u28ff" for row in tall for text, _tone in row for ch in text)
 
     # Bounded inline errors and smart title derivation (skipping generic `Done` & command dumps).

@@ -196,7 +196,7 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `SessionStore` | component |  |  | Atomic JSON persistence for phi TUI sessions under XDG_STATE_HOME. |
 | `SpiralTone` | vocabulary |  |  | Visual role assigned to each cell or span of a framed golden spiral. |
 | `Glyphs` | value |  |  | Cohesive golden-spiral and φ iconography shared across TUI prompts, panels, and traces. |
-| `GoldenSpiral` | value |  |  | Computes a recursive golden-rectangle subdivision where each cut leaves a square and arc. |
+| `GoldenSpiral` | value |  |  | Largest-square cascade in a φ frame: each cut leaves a square, its quarter arcs chain inward. |
 | `KeyKind` | vocabulary |  |  | Decoded terminal keystroke event kind. |
 | `KeyEvent` | value |  | KeyKind | Single decoded keystroke from the interactive terminal. |
 | `CompletionItem` | value |  |  | One prefix-matching command, argument, or `@file` candidate for autocomplete display. |

@@ -108,7 +108,6 @@ class TuiRenderer:
     def _style_spiral_spans(self, spans: tuple[tuple[str, SpiralTone], ...]) -> str:
         tone_styles = {
             SpiralTone.FRAME: self.theme.dim,
-            SpiralTone.CUT: self.theme.dim,
             SpiralTone.OUTER: self.theme.arg,
             SpiralTone.INNER: self.theme.gold,
             SpiralTone.EMPTY: "",
@@ -139,7 +138,6 @@ class TuiRenderer:
                 "/trace",
                 "/zoom",
                 "/delegations",
-                "/swarm",
                 "/help",
             )
         )
@@ -176,7 +174,6 @@ class TuiRenderer:
             f"{self._style('keys', self.theme.dim)}  {nav_keys}",
             f"{self._style('live', self.theme.dim)}  {live_keys}",
             spec_line,
-            "",
         )
 
     def banner(
