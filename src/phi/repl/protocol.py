@@ -92,6 +92,10 @@ class CallbackRequest(BaseModel):
         default="",
         description="Optional backend:model override for the child invocation(s).",
     )
+    effort: str = Field(
+        default="",
+        description="Optional reasoning effort override for the child invocation(s).",
+    )
 
 
 class CallbackResponse(BaseModel):

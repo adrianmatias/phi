@@ -13,6 +13,7 @@ class Role(StrEnum):
     SYSTEM = "system"
     USER = "user"
     ASSISTANT = "assistant"
+    TOOL = "tool"
 
 
 class Effort(StrEnum):
@@ -63,13 +64,42 @@ DEFAULT_EFFORT_LEVELS: tuple[Effort, ...] = (
 )
 
 
+class ToolCall(BaseModel):
+    """One native function tool call requested by a model turn."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str = Field(description="Provider-assigned identifier paired with a Role.TOOL reply.")
+    name: str = Field(description="Tool function name invoked by the model.")
+    arguments: str = Field(description="Raw JSON-encoded arguments string for the tool.")
+
+
 class Message(BaseModel):
     """One message sent to a model backend."""
 
     model_config = ConfigDict(frozen=True)
 
-    role: Role = Field(description="Who authored this message: system, user, or assistant.")
-    content: str = Field(description="Plain-text content of the message.")
+    role: Role = Field(description="Who authored this message: system, user, assistant, or tool.")
+    content: str = Field(default="", description="Plain-text content of the message.")
+    reasoning_content: str = Field(
+        default="",
+        description="Model thinking trace preserved across tool turns inside one user turn.",
+    )
+    tool_calls: tuple[ToolCall, ...] = Field(
+        default=(),
+        description="Native tool calls emitted by an assistant turn.",
+    )
+    tool_call_id: str = Field(
+        default="",
+        description="Tool call identifier matched by a Role.TOOL result message.",
+    )
+
+    def text_for_plain_transport(self) -> str:
+        """Render message content plus any tool-call payloads for non-tool transports."""
+        if not self.tool_calls:
+            return self.content
+        calls = "\n".join(f"[{tc.name}({tc.id})]\n{tc.arguments}" for tc in self.tool_calls)
+        return f"{self.content}\n{calls}".strip()
 
 
 class Usage(BaseModel):
@@ -84,6 +114,11 @@ class Usage(BaseModel):
         ge=0,
         description="Prompt tokens served from provider prompt cache, if reported.",
     )
+    reasoning_tokens: int = Field(
+        default=0,
+        ge=0,
+        description="Reasoning tokens within output_tokens when reported by the backend.",
+    )
 
     @property
     def total_tokens(self) -> int:
@@ -92,12 +127,13 @@ class Usage(BaseModel):
 
     @classmethod
     def sum(cls, usages: Iterable[Usage]) -> Usage:
-        """Aggregate input, output, and cached token counts across an iterable of Usages."""
+        """Aggregate input, output, cached, and reasoning token counts across Usages."""
         items = tuple(usages)
         return cls(
             input_tokens=sum(u.input_tokens for u in items),
             output_tokens=sum(u.output_tokens for u in items),
             cached_tokens=sum(u.cached_tokens for u in items),
+            reasoning_tokens=sum(u.reasoning_tokens for u in items),
         )
 
 
@@ -129,6 +165,14 @@ class Completion(BaseModel):
     usage: Usage = Field(
         default_factory=Usage,
         description="Token accounting reported by the backend, if available.",
+    )
+    reasoning_content: str = Field(
+        default="",
+        description="Model thinking trace returned alongside the completion, if available.",
+    )
+    tool_calls: tuple[ToolCall, ...] = Field(
+        default=(),
+        description="Native function tool calls requested by the model, if any.",
     )
 
 

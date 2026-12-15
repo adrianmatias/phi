@@ -69,17 +69,27 @@ class WorkerSession:
             raise RuntimeError(response.error or "recursive invoke failed")
         return response.value
 
-    def _callback(self, task: str, *, model: str = "", **inputs: object) -> JsonValue:
+    def _callback(
+        self,
+        task: str,
+        *,
+        model: str = "",
+        effort: str = "",
+        **inputs: object,
+    ) -> JsonValue:
         clean_inputs: dict[str, JsonValue] = {
             key: JSON_VALUE.validate_python(val) for key, val in inputs.items()
         }
-        return self._send_callback(CallbackRequest(task=task, inputs=clean_inputs, model=model))
+        return self._send_callback(
+            CallbackRequest(task=task, inputs=clean_inputs, model=model, effort=effort)
+        )
 
     def _swarm_callback(
         self,
         tasks: list[str] | tuple[str, ...],
         *,
         model: str = "",
+        effort: str = "",
         max_workers: int = 4,
         **inputs: object,
     ) -> JsonValue:
@@ -91,6 +101,7 @@ class WorkerSession:
             max_workers=max(1, max_workers),
             inputs=clean_inputs,
             model=model,
+            effort=effort,
         )
         return self._send_callback(req)
 

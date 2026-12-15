@@ -1,5 +1,6 @@
 """Direct stdlib HTTP backends for OpenAI-compatible APIs (DeepSeek, OpenRouter, OpenAI, local) and Gemini."""
 
+import http.client
 import json
 import time
 import urllib.error
@@ -11,15 +12,65 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 from phi.backends.auth import AuthStatus, CredentialStore
 from phi.backends.base import Backend, BackendStatus, ModelInfo
 from phi.core.errors import BackendError
-from phi.core.models import Completion, Effort, Message, Role, Usage
+from phi.core.models import Completion, Effort, Message, Role, ToolCall, Usage
 
 RETRYABLE_HTTP_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 HTTP_RETRY_DELAYS: tuple[float, ...] = (0.15, 0.45)
+PYTHON_TOOL_NAME = "python"
+PYTHON_TOOL_SPEC: dict[str, JsonValue] = {
+    "type": "function",
+    "function": {
+        "name": PYTHON_TOOL_NAME,
+        "description": (
+            "Execute Python code inside the persistent isolated REPL. "
+            "Namespace variables persist across calls; use done(value) to finish."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "description": "Executable Python source to run in the persistent REPL.",
+                }
+            },
+            "required": ["code"],
+        },
+    },
+}
+
+
+class _OpenAIFunctionCall(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    name: str = Field(default="", description="Tool function name emitted by the model.")
+    arguments: str = Field(
+        default="", description="Raw JSON arguments string emitted by the model."
+    )
+
+
+class _OpenAIToolCall(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default="", description="Provider-assigned tool call identifier.")
+    function: _OpenAIFunctionCall = Field(
+        default_factory=_OpenAIFunctionCall,
+        description="Function name and serialized JSON arguments.",
+    )
 
 
 class _OpenAIMessage(BaseModel):
     model_config = ConfigDict(extra="ignore")
     content: str | None = Field(default="", description="Assistant message text.")
+    reasoning_content: str | None = Field(
+        default="",
+        description="DeepSeek thinking trace returned on assistant turns.",
+    )
+    reasoning: str | None = Field(
+        default="",
+        description="OpenRouter thinking trace fallback field.",
+    )
+    tool_calls: list[_OpenAIToolCall] = Field(
+        default_factory=list,
+        description="Native function tool calls requested by the model.",
+    )
 
 
 class _OpenAIChoice(BaseModel):
@@ -30,6 +81,14 @@ class _OpenAIChoice(BaseModel):
 class _OpenAIPromptDetails(BaseModel):
     model_config = ConfigDict(extra="ignore")
     cached_tokens: int = Field(default=0, description="Cached prompt tokens reported by OpenAI.")
+
+
+class _OpenAICompletionDetails(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    reasoning_tokens: int = Field(
+        default=0,
+        description="Reasoning tokens counted inside completion_tokens.",
+    )
 
 
 class _OpenAIUsage(BaseModel):
@@ -43,6 +102,10 @@ class _OpenAIUsage(BaseModel):
     prompt_tokens_details: _OpenAIPromptDetails = Field(
         default_factory=_OpenAIPromptDetails,
         description="Nested OpenAI prompt token breakdown.",
+    )
+    completion_tokens_details: _OpenAICompletionDetails = Field(
+        default_factory=_OpenAICompletionDetails,
+        description="Nested completion token breakdown including reasoning_tokens.",
     )
 
 
@@ -162,7 +225,12 @@ def _post_json(
                 continue
             detail = exc.read().decode("utf-8", errors="replace")[:300]
             raise BackendError(f"HTTP {exc.code} from {url}: {detail}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            http.client.HTTPException,
+            ConnectionError,
+        ) as exc:
             if attempt < len(HTTP_RETRY_DELAYS):
                 time.sleep(delay)
                 continue
@@ -184,6 +252,8 @@ class HttpSpec:
     supports_reasoning_effort: bool = False
     models_endpoint: bool = False
     public_models: bool = False
+    supports_tools: bool = False
+    interleaved_thinking: bool = False
 
 
 class OpenAICompatibleBackend(Backend):
@@ -193,6 +263,7 @@ class OpenAICompatibleBackend(Backend):
         self.spec = spec
         self.provider = spec.provider
         self.default_model = spec.default_model
+        self.supports_python_tool = spec.supports_tools
         self.store = store or CredentialStore()
 
     def _headers(self) -> dict[str, str]:
@@ -287,6 +358,50 @@ class OpenAICompatibleBackend(Backend):
             return ()
         return self.parse_models_payload(raw, self.provider)
 
+    @staticmethod
+    def _serialize_assistant(msg: Message, include_reasoning: bool) -> dict[str, JsonValue]:
+        item: dict[str, JsonValue] = {"role": "assistant", "content": msg.content}
+        if msg.tool_calls:
+            item["tool_calls"] = [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {"name": tc.name, "arguments": tc.arguments},
+                }
+                for tc in msg.tool_calls
+            ]
+        if include_reasoning:
+            item["reasoning_content"] = msg.reasoning_content
+        return item
+
+    def _serialize_message(
+        self,
+        msg: Message,
+        *,
+        include_reasoning: bool,
+    ) -> dict[str, JsonValue]:
+        if not self.supports_python_tool:
+            role = "user" if msg.role is Role.TOOL else str(msg.role)
+            return {"role": role, "content": msg.text_for_plain_transport()}
+        if msg.role is Role.TOOL:
+            return {"role": "tool", "tool_call_id": msg.tool_call_id, "content": msg.content}
+        if msg.role is Role.ASSISTANT:
+            return self._serialize_assistant(msg, include_reasoning)
+        return {"role": str(msg.role), "content": msg.content}
+
+    def _serialize_messages(self, messages: tuple[Message, ...]) -> list[JsonValue]:
+        last_user = max(
+            (idx for idx, msg in enumerate(messages) if msg.role is Role.USER),
+            default=-1,
+        )
+        return [
+            self._serialize_message(
+                msg,
+                include_reasoning=self.spec.interleaved_thinking and idx > last_user,
+            )
+            for idx, msg in enumerate(messages)
+        ]
+
     def complete(
         self,
         messages: tuple[Message, ...],
@@ -297,8 +412,10 @@ class OpenAICompatibleBackend(Backend):
         resolved = model or self.default_model
         payload: dict[str, JsonValue] = {
             "model": resolved,
-            "messages": [{"role": str(m.role), "content": m.content} for m in messages],
+            "messages": self._serialize_messages(messages),
         }
+        if self.supports_python_tool:
+            payload["tools"] = [PYTHON_TOOL_SPEC]
         self._apply_effort(payload, resolved, effort)
         url = f"{self.spec.base_url.rstrip('/')}/chat/completions"
         raw = _post_json(url, self._headers(), payload, self.spec.timeout)
@@ -316,11 +433,21 @@ class OpenAICompatibleBackend(Backend):
             input_tokens=decoded.usage.prompt_tokens,
             output_tokens=decoded.usage.completion_tokens,
             cached_tokens=cached,
+            reasoning_tokens=decoded.usage.completion_tokens_details.reasoning_tokens,
+        )
+        msg = decoded.choices[0].message
+        tool_calls = tuple(
+            ToolCall(
+                id=tc.id or f"call_{idx}", name=tc.function.name, arguments=tc.function.arguments
+            )
+            for idx, tc in enumerate(msg.tool_calls, start=1)
         )
         return Completion(
-            text=decoded.choices[0].message.content or "",
+            text=msg.content or "",
             model=decoded.model or resolved,
             usage=usage,
+            reasoning_content=msg.reasoning_content or msg.reasoning or "",
+            tool_calls=tool_calls,
         )
 
     def auth_status(self) -> AuthStatus:
@@ -363,7 +490,7 @@ class GeminiApiBackend(Backend):
         contents: list[JsonValue] = [
             {
                 "role": "model" if m.role is Role.ASSISTANT else "user",
-                "parts": [{"text": m.content}],
+                "parts": [{"text": m.text_for_plain_transport()}],
             }
             for m in messages
             if m.role is not Role.SYSTEM

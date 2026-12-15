@@ -1,5 +1,6 @@
 """Behaviour tests for BackendRegistry, direct HTTP backends, and sanctioned CLI plan bridges."""
 
+import http.client
 import io
 import json
 import subprocess
@@ -19,7 +20,7 @@ from phi.backends.cli import CLI_SPECS, CliBackend, CliSpec
 from phi.backends.http import GeminiApiBackend, HttpSpec, OpenAICompatibleBackend
 from phi.backends.registry import BackendRegistry
 from phi.core.errors import BackendError, PhiError
-from phi.core.models import Effort, Message, Role
+from phi.core.models import Effort, Message, Role, ToolCall
 
 
 class _FakeHttpResponse:
@@ -169,6 +170,20 @@ def test_openai_compatible_backend_decodes_and_handles_errors(
     monkeypatch.setattr(urllib.request, "urlopen", flaky_then_ok)
     assert backend.complete(msgs).text == "done(7)"
     assert transient_attempts == 2
+
+    partial_attempts = 0
+
+    def truncated_then_ok(_req: object, timeout: float = 0) -> _FakeHttpResponse:
+        nonlocal partial_attempts
+        _ = timeout
+        partial_attempts += 1
+        if partial_attempts == 1:
+            raise http.client.IncompleteRead(b"")
+        return _FakeHttpResponse(body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", truncated_then_ok)
+    assert backend.complete(msgs).text == "done(7)"
+    assert partial_attempts == 2
 
     monkeypatch.setattr(urllib.request, "urlopen", raise_http)
     with pytest.raises(BackendError, match="HTTP 500"):
@@ -757,3 +772,97 @@ def test_deepseek_1214_catalog_and_model_badge_discovery() -> None:
     parsed = OpenAICompatibleBackend.parse_models_payload(payload, "deepseek")
     assert len(parsed) == 1
     assert "(1214)" in parsed[0].note
+
+
+def test_openai_tool_calls_and_interleaved_reasoning_wire_roundtrip(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Tool-enabled HTTP backends attach the python tool, decode reasoning/calls, and replay active CoT."""
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-ds")
+    seen_payloads: list[dict[str, object]] = []
+    body = json.dumps(
+        {
+            "model": "deepseek-flash",
+            "choices": [
+                {
+                    "message": {
+                        "content": "",
+                        "reasoning_content": "plan step 1",
+                        "tool_calls": [
+                            {
+                                "id": "call_abc",
+                                "type": "function",
+                                "function": {"name": "python", "arguments": '{"code": "x = 1"}'},
+                            }
+                        ],
+                    }
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 200,
+                "completion_tokens": 50,
+                "prompt_cache_hit_tokens": 128,
+                "completion_tokens_details": {"reasoning_tokens": 35},
+            },
+        }
+    )
+
+    def capture(req: urllib.request.Request, timeout: float = 0) -> _FakeHttpResponse:
+        _ = timeout
+        assert isinstance(req.data, bytes)
+        seen_payloads.append(json.loads(req.data.decode("utf-8")))
+        return _FakeHttpResponse(body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", capture)
+    reg = BackendRegistry(store=CredentialStore(tmp_path / "creds.json"))
+    ds_backend, ds_model = reg.resolve("deepseek:deepseek-flash")
+    assert ds_backend.supports_python_tool is True
+
+    prior_call = ToolCall(id="call_old", name="python", arguments='{"code": "done(1)"}')
+    active_call = ToolCall(id="call_cur", name="python", arguments='{"code": "y = 2"}')
+    history = (
+        Message(role=Role.SYSTEM, content="sys"),
+        Message(role=Role.USER, content="turn 1"),
+        Message(
+            role=Role.ASSISTANT,
+            content="",
+            reasoning_content="stale old reasoning",
+            tool_calls=(prior_call,),
+        ),
+        Message(role=Role.TOOL, content="done", tool_call_id="call_old"),
+        Message(role=Role.ASSISTANT, content="Done."),
+        Message(role=Role.USER, content="turn 2"),
+        Message(
+            role=Role.ASSISTANT,
+            content="",
+            reasoning_content="active reasoning",
+            tool_calls=(active_call,),
+        ),
+        Message(role=Role.TOOL, content="stdout:\n2", tool_call_id="call_cur"),
+    )
+    comp = ds_backend.complete(history, model=ds_model, effort=Effort.HIGH)
+    assert comp.reasoning_content == "plan step 1"
+    assert comp.usage.reasoning_tokens == 35
+    assert len(comp.tool_calls) == 1 and comp.tool_calls[0].id == "call_abc"
+
+    wire = seen_payloads[-1]
+    assert isinstance(wire["tools"], list)
+    assert wire["tools"][0]["function"]["name"] == "python"
+    wire_msgs = wire["messages"]
+    assert isinstance(wire_msgs, list)
+    # Old turn assistant drops stale reasoning; active turn assistant preserves reasoning_content
+    assert "reasoning_content" not in wire_msgs[2]
+    assert wire_msgs[6]["reasoning_content"] == "active reasoning"
+    assert wire_msgs[7] == {"role": "tool", "tool_call_id": "call_cur", "content": "stdout:\n2"}
+
+    # Non-tool backend (local) degrades tool history cleanly without sending tools or Role.TOOL
+    local_backend, local_model = reg.resolve("local:qwen3")
+    assert local_backend.supports_python_tool is False
+    local_backend.complete(history, model=local_model)
+    local_wire = seen_payloads[-1]
+    assert "tools" not in local_wire
+    local_msgs = local_wire["messages"]
+    assert isinstance(local_msgs, list)
+    assert all(m["role"] != "tool" for m in local_msgs)
+    assert "python(call_cur)" in str(local_msgs[6]["content"])

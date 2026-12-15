@@ -1,12 +1,17 @@
 """The core recursive invoke, delegate, and parallel swarm loop over SubprocessRepl and Hooks."""
 
 import contextvars
+import json
+import os
 import re
 import secrets
+import shutil
+import sys
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 from pydantic import JsonValue, TypeAdapter
 
@@ -14,13 +19,17 @@ from phi.backends.base import Backend
 from phi.backends.registry import BackendRegistry
 from phi.core.errors import BackendError, PhiError, ReplError, ReturnValidationError
 from phi.core.models import (
+    Completion,
     Effect,
     EffectKind,
+    Effort,
     EventKind,
     Invocation,
     Message,
+    Prices,
     Role,
     StepEvent,
+    ToolCall,
     Turn,
     Usage,
 )
@@ -38,10 +47,10 @@ DSML_PYTHON_RE = re.compile(
 )
 PYTHON_FENCE_LANGS: frozenset[str] = frozenset({"python", "py"})
 JSON_VALUE: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
-# Hysteresis (dsh-style): trigger pruning above 8K, reclaim to 4K head + 2K tail.
-MAX_OBSERVATION_CHARS = 8_000
-OBSERVATION_HEAD_CHARS = 4_000
-OBSERVATION_TAIL_CHARS = 2_000
+# Hysteresis: trigger pruning above 32K (fits a full 600-line repo module), keep 24K head + 6K tail.
+MAX_OBSERVATION_CHARS = 32_000
+OBSERVATION_HEAD_CHARS = 24_000
+OBSERVATION_TAIL_CHARS = 6_000
 MAX_OBSERVATION_VARS = 20
 REPEAT_CODE_THRESHOLD = 2
 REPEAT_ERROR_THRESHOLD = 3
@@ -54,22 +63,35 @@ FRESH_REPL_NOTE = (
     "Only the bound input variables listed below exist until you rebind them."
 )
 
-SYSTEM_PROMPT = (
-    "You are phi, a minimal Python code-mode agent running inside an isolated REPL.\n"
-    "Emit exactly ONE executable ```python ... ``` block per turn, then inspect its concise stdout before the next step; batch related reads, edits, and verification assertions into one script instead of dumping full files.\n"
-    "Call done(value) only after final deliverables are written and verified against the real inputs.\n"
-    "Never emit XML/DSML tool-call tags; write plain Python directly inside ```python ... ```.\n"
+_SHARED_CORE_PROMPT = (
+    "Call done(value) only after final deliverables are written and every requested symbol, "
+    "file path, and behavior is verified against the real inputs.\n"
     "Available builtins in your namespace:\n"
     "- done(value): finish the task and return a clear human-readable Markdown summary (or typed value if requested).\n"
-    "- invoke(task, *, model='', **inputs): recursively spawn a child phi invocation.\n"
-    "- delegate(task, *, model='', **inputs): delegate a scoped sub-task to an inspectable child.\n"
-    "- swarm(tasks, *, model='', max_workers=4, **inputs): run independent sub-tasks in parallel.\n"
+    "- invoke(task, *, model='', effort='', **inputs): recursively spawn a child phi invocation.\n"
+    "- delegate(task, *, model='', effort='', **inputs): delegate a scoped sub-task to an inspectable child.\n"
+    "- swarm(tasks, *, model='', effort='', max_workers=4, **inputs): run independent sub-tasks in parallel.\n"
     "- transcript: list of prior turns (code, stdout, stderr, error) for self-inspection.\n"
-    "For invoke/delegate/swarm, leave model='' to inherit the active backend, or pass `provider:model` (with `:`, not `/`).\n"
+    "For invoke/delegate/swarm, leave model/effort empty to inherit, pass `provider:model` (with `:`, not `/`), or route effort dynamically (e.g. effort='low' for bulk fan-out, effort='high' or a different family from `phi_backends` to audit).\n"
     "When a task splits into 3+ independent web lookups, searches, or analyses, fan them out in parallel with swarm(tasks, max_workers=4) (or concurrent.futures.ThreadPoolExecutor for pure HTTP/file I/O) instead of slow serial loops.\n"
-    "Your active backend is `phi_model` and ready backends on this machine are in `phi_backends` (also shown under Runtime:). Never call your own model family as a cross-family critic — pick a different family from `phi_backends`, or state explicitly when no alternate family is ready.\n"
+    "Bound metacognitive variables: `phi_task` (exact original prompt contract — verify final symbol names and deliverables against it), `phi_state` (live turn/tokens/usd/effort/depth), `phi_model`, `phi_backends`, `phi_host_python`.\n"
+    "Never call your own model family as a cross-family critic — pick a different family from `phi_backends`, or state explicitly when no alternate family is ready.\n"
+    "When `host python` appears under Runtime:, this REPL runs inside phi's isolated Python; use `phi_host_python` for project imports, running test suites, and compiling C/C++ extensions.\n"
     "All provided inputs are already bound as top-level Python variables.\n"
     "Execute the task completely rather than echoing instructions, then pass the full outcome to done(value)."
+)
+
+SYSTEM_PROMPT = (
+    "You are phi, a minimal Python code-mode agent running inside an isolated REPL.\n"
+    "Emit exactly ONE executable ```python ... ``` block per turn, then inspect its concise stdout before the next step; avoid intermediate turn checkpoints—chain related reads, transforms, edits, and verification assertions into one Python stage instead of tiny single-step turns.\n"
+    "Never emit XML/DSML tool-call tags; write plain Python directly inside ```python ... ```.\n"
+    + _SHARED_CORE_PROMPT
+)
+
+TOOL_SYSTEM_PROMPT = (
+    "You are phi, a minimal Python code-mode agent running inside a persistent isolated REPL.\n"
+    "Call the `python` tool to run Python code (`done(value)` is a Python function called inside `python`, never a separate tool). Avoid intermediate turn checkpoints—chain related reads, transforms, edits, and verification assertions into one Python stage (or parallel `python` calls) instead of tiny single-command turns.\n"
+    + _SHARED_CORE_PROMPT
 )
 
 
@@ -205,18 +227,90 @@ class CodeExtractor:
             return f"```python\n{extracted}\n```"
         return "(rejected DSML tool-call markup)"
 
+    @staticmethod
+    def _decode_done_call(raw_args: str) -> tuple[str, str]:
+        try:
+            parsed = json.loads(raw_args) if raw_args.strip() else {}
+            value = parsed["value"] if isinstance(parsed, dict) and "value" in parsed else parsed
+            encoded = json.dumps(value, allow_nan=False)
+        except (json.JSONDecodeError, ValueError) as exc:
+            return "", f"Invalid JSON arguments for `done` tool: {exc}."
+        return f"import json as _phi_json\ndone(_phi_json.loads({encoded!r}))", ""
+
+    @staticmethod
+    def _parse_python_args(raw_args: str) -> tuple[str, str]:
+        try:
+            parsed = json.loads(raw_args)
+        except json.JSONDecodeError as exc:
+            return "", f"Malformed JSON arguments for `python` tool: {exc}."
+        code = parsed.get("code") if isinstance(parsed, dict) else None
+        if not isinstance(code, str) or not code.strip():
+            return "", "Missing non-empty `code` string in `python` tool arguments."
+        return code, ""
+
+    @staticmethod
+    def decode_tool_call(call: ToolCall) -> tuple[str, str]:
+        """Extract Python source from a native `python` (or `done`) tool call."""
+        if call.name == "done":
+            return CodeExtractor._decode_done_call(call.arguments)
+        if call.name != "python":
+            return (
+                "",
+                f'Unknown tool `{call.name}`; call the `python` tool with `{{"code": "..."}}`.',
+            )
+        return CodeExtractor._parse_python_args(call.arguments)
+
 
 class PromptBuilder:
     """Constructs initial prompts and formatted REPL turn observations."""
 
     @staticmethod
-    def _runtime_header(model_spec: str, ready_backends: tuple[str, ...]) -> str:
+    def detect_host_python(cwd: Path | None = None) -> str:
+        """Return project/system Python path when it differs from phi's isolated REPL venv."""
+        root = cwd or Path.cwd()
+        venv = os.environ.get("VIRTUAL_ENV", "").strip()
+        which_py = shutil.which("python3") or shutil.which("python") or ""
+        candidates = (
+            str(Path(venv) / "bin" / "python") if venv else "",
+            str(root / ".venv" / "bin" / "python"),
+            "/opt/venv/bin/python",
+            which_py,
+        )
+        first = next((p for p in candidates if p and os.access(p, os.X_OK)), "")
+        if not first or Path(first).is_relative_to(Path(sys.prefix)):
+            return ""
+        return first
+
+    @staticmethod
+    def runtime_header(
+        model_spec: str,
+        ready_backends: tuple[str, ...],
+        host_python: str = "",
+    ) -> str:
+        """Render the one-line runtime identity header naming model, backends, and host Python."""
         parts: list[str] = []
         if model_spec:
             parts.append(f"active model = {model_spec}")
         if ready_backends:
             parts.append(f"ready backends = {', '.join(ready_backends)}")
+        if host_python:
+            ver = f"{sys.version_info.major}.{sys.version_info.minor}"
+            parts.append(f"host python = {host_python} (REPL is isolated Python {ver})")
         return f"Runtime: {' | '.join(parts)}\n" if parts else ""
+
+    @staticmethod
+    def _close_open_tool_calls(messages: list[Message]) -> None:
+        answered: set[str] = set()
+        idx = len(messages) - 1
+        while idx >= 0 and messages[idx].role is Role.TOOL:
+            answered.add(messages[idx].tool_call_id)
+            idx -= 1
+        if idx >= 0 and messages[idx].role is Role.ASSISTANT and messages[idx].tool_calls:
+            for tc in messages[idx].tool_calls:
+                if tc.id not in answered:
+                    messages.append(
+                        Message(role=Role.TOOL, content="(interrupted)", tool_call_id=tc.id)
+                    )
 
     @staticmethod
     def initial_messages(
@@ -224,21 +318,24 @@ class PromptBuilder:
         inputs: dict[str, JsonValue],
         system_prefix: str = "",
         *,
-        model_spec: str = "",
-        ready_backends: tuple[str, ...] = (),
+        runtime_line: str = "",
+        tool_mode: bool = False,
     ) -> list[Message]:
         """Build or extend the append-only message list preserving the exact KV-cache prefix."""
         names = ", ".join(sorted(inputs)) or "(none)"
-        runtime_line = PromptBuilder._runtime_header(model_spec, ready_backends)
         user_text = f"Task:\n{invocation.task}\n\n{runtime_line}Bound input variables: {names}"
         if invocation.prefix_messages:
             messages = list(invocation.prefix_messages)
+            PromptBuilder._close_open_tool_calls(messages)
             if messages[-1].role is Role.USER:
                 messages.append(Message(role=Role.ASSISTANT, content="Paused before completion."))
+            elif messages[-1].role is Role.TOOL:
+                messages.append(Message(role=Role.ASSISTANT, content="Done."))
             messages.append(Message(role=Role.USER, content=f"{FRESH_REPL_NOTE}\n\n{user_text}"))
             return messages
+        base_prompt = TOOL_SYSTEM_PROMPT if tool_mode else SYSTEM_PROMPT
         static_prefix = invocation.system_prefix or system_prefix
-        system_text = f"{SYSTEM_PROMPT}\n\n{static_prefix}" if static_prefix else SYSTEM_PROMPT
+        system_text = f"{base_prompt}\n\n{static_prefix}" if static_prefix else base_prompt
         return [
             Message(role=Role.SYSTEM, content=system_text),
             Message(role=Role.USER, content=user_text),
@@ -304,6 +401,9 @@ class _RunState:
     hooks: tuple[Hook, ...]
     depth: int
     turn_limit: int
+    prices: Prices = field(default_factory=Prices)
+    usage: Usage = field(default_factory=Usage)
+    usd: float = 0.0
     repl_failures: int = 0
     empty_turns: int = 0
     repl_synced: bool = False
@@ -311,6 +411,20 @@ class _RunState:
     repeat_code_count: int = 0
     last_error_sig: str = ""
     repeat_error_count: int = 0
+
+    def live_state(self, turn: int) -> dict[str, JsonValue]:
+        """Snapshot of live execution telemetry bound into the REPL as `phi_state`."""
+        return {
+            "turn": turn,
+            "max_turns": self.turn_limit,
+            "depth": self.depth,
+            "effort": str(self.invocation.effort),
+            "input_tokens": self.usage.input_tokens,
+            "cached_tokens": self.usage.cached_tokens,
+            "output_tokens": self.usage.output_tokens,
+            "reasoning_tokens": self.usage.reasoning_tokens,
+            "usd": round(self.usd, 6),
+        }
 
     def event(self, kind: EventKind, turn: int) -> StepEvent:
         return StepEvent(
@@ -368,23 +482,40 @@ class Runtime:
                 return hook.validated
         return raw
 
+    def _resolve_child_effort(
+        self,
+        requested: str,
+        model_spec: str,
+        fallback: Effort,
+    ) -> Effort:
+        if not requested.strip():
+            return fallback
+        parsed = Effort.parse_optional(requested)
+        if parsed is None:
+            raise PhiError(f"invalid effort `{requested}` for child invocation")
+        registry = Scope.current().registry or self._registry
+        return registry.validate_effort(model_spec, parsed) if model_spec else parsed
+
     def _run_one_child(
         self,
         task: str,
         request: CallbackRequest,
-        parent: Invocation,
-        depth: int,
+        state: _RunState,
     ) -> JsonValue:
+        parent = state.invocation
+        child_model = request.model or parent.model
+        target_spec = child_model or state.model_spec
+        child_effort = self._resolve_child_effort(request.effort, target_spec, parent.effort)
         child = Invocation(
             task=task,
             inputs=request.inputs,
-            model=request.model or parent.model,
-            effort=parent.effort,
+            model=child_model,
+            effort=child_effort,
             max_turns=min(parent.max_turns, CHILD_MAX_TURNS),
             timeout_seconds=parent.timeout_seconds,
             system_prefix=parent.system_prefix,
         )
-        with Scope.merged(ScopeFrame(), depth=depth):
+        with Scope.merged(ScopeFrame(), depth=state.depth + 1):
             result = self.run(child)
         return JSON_VALUE.validate_python(result)
 
@@ -402,22 +533,22 @@ class Runtime:
             futures = [pool.submit(_call, contextvars.copy_context(), item) for item in tasks]
             return [fut.result() for fut in futures]
 
-    def _run_child(self, request: CallbackRequest, parent: Invocation, depth: int) -> JsonValue:
+    def _run_child(self, request: CallbackRequest, state: _RunState) -> JsonValue:
         if request.tasks:
             return self._run_parallel(
                 request.tasks,
-                lambda sub: self._run_one_child(sub, request, parent, depth),
+                lambda sub: self._run_one_child(sub, request, state),
                 request.max_workers,
             )
-        return self._run_one_child(request.task, request, parent, depth)
+        return self._run_one_child(request.task, request, state)
 
-    def _finalize(
+    def _finalize_result(
         self,
         state: _RunState,
         turn_index: int,
         response: EvalResponse,
         obs: str,
-    ) -> tuple[bool, object]:
+    ) -> tuple[bool, object, str]:
         event = replace(
             state.event(EventKind.INVOKE_EXIT, turn_index),
             usage=Usage(),
@@ -427,9 +558,8 @@ class Runtime:
         )
         feedback = self._dispatch_hooks(state.hooks, event)
         if not feedback:
-            return True, self._validated_result(state.hooks, response.value)
-        state.messages.append(Message(role=Role.USER, content="\n".join(feedback)))
-        return False, None
+            return True, self._validated_result(state.hooks, response.value), ""
+        return False, None, "\n".join(feedback)
 
     @staticmethod
     def _interrupt_controller(hooks: tuple[Hook, ...]) -> InterruptController | None:
@@ -445,12 +575,14 @@ class Runtime:
                 raise ReturnValidationError(
                     f"model returned no executable Python for {state.empty_turns} consecutive turns"
                 )
+            hint = (
+                "Call the `python` tool with executable code (and call done(value) when finished)."
+                if state.backend.supports_python_tool
+                else "Emit a single ```python ... ``` block (and call done(value) when finished)."
+            )
             return EvalResponse(
                 protocol_error=True,
-                error=(
-                    "No executable Python code found in completion. "
-                    "Emit a single ```python ... ``` block (and call done(value) when finished)."
-                ),
+                error=f"No executable Python code found in completion. {hint}",
             )
         state.empty_turns = 0
         if CodeExtractor.is_rejected_markup(source):
@@ -472,7 +604,7 @@ class Runtime:
         try:
             response = state.repl.evaluate(
                 request,
-                on_callback=lambda cb: self._run_child(cb, state.invocation, state.depth + 1),
+                on_callback=lambda cb: self._run_child(cb, state),
             )
             state.repl_failures = 0
             state.repl_synced = True
@@ -535,35 +667,32 @@ class Runtime:
             )
         return notes
 
-    def _step(self, state: _RunState, turn_index: int) -> tuple[bool, object]:
-        model_feedback = self._dispatch_hooks(
-            state.hooks, state.event(EventKind.MODEL_ENTER, turn_index)
-        )
-        self._append_feedback(state.messages, model_feedback)
-        completion = state.backend.complete(
-            tuple(state.messages),
-            model=state.model,
-            effort=state.invocation.effort,
-        )
-        self._dispatch_hooks(
-            state.hooks,
-            replace(state.event(EventKind.MODEL_EXIT, turn_index), usage=completion.usage),
-        )
-        source = CodeExtractor.extract(completion.text)
+    def _exec_and_record(
+        self,
+        state: _RunState,
+        turn_index: int,
+        source: str,
+        pre_error: str = "",
+    ) -> tuple[EvalResponse, str, list[str]]:
         self._dispatch_hooks(
             state.hooks,
             replace(state.event(EventKind.EXEC_ENTER, turn_index), code=source),
         )
-        request = (
-            EvalRequest(code=source)
-            if state.repl_synced
-            else EvalRequest(
-                code=source,
-                inputs=state.inputs,
-                transcript=[t.model_dump(mode="json") for t in state.transcript],
+        if pre_error:
+            state.repl_synced = False
+            response = EvalResponse(protocol_error=True, error=pre_error)
+        else:
+            live = state.live_state(turn_index)
+            request = (
+                EvalRequest(code=source, inputs={"phi_state": live})
+                if state.repl_synced
+                else EvalRequest(
+                    code=source,
+                    inputs={**state.inputs, "phi_state": live},
+                    transcript=[t.model_dump(mode="json") for t in state.transcript],
+                )
             )
-        )
-        response = self._eval_turn(state, request)
+            response = self._eval_turn(state, request)
         state.transcript.append(
             Turn(
                 index=turn_index,
@@ -586,14 +715,107 @@ class Runtime:
                 protocol_error=response.protocol_error,
             ),
         )
+        return response, obs, exec_feedback
+
+    def _format_turn_obs(
+        self,
+        state: _RunState,
+        source: str,
+        response: EvalResponse,
+        obs: str,
+        exec_feedback: list[str],
+    ) -> str:
+        notes = [*exec_feedback, *self._repeat_advisories(state, source, response.error)]
+        return f"{obs}\n\n" + "\n".join(notes) if notes else obs
+
+    def _run_one_tool_call(
+        self,
+        state: _RunState,
+        turn_index: int,
+        call: ToolCall,
+    ) -> tuple[bool, object, Message]:
+        source, decode_err = CodeExtractor.decode_tool_call(call)
+        response, obs, exec_feedback = self._exec_and_record(
+            state, turn_index, source, pre_error=decode_err
+        )
+        if response.done:
+            finished, value, repair = self._finalize_result(state, turn_index, response, obs)
+            body = obs if finished else f"{obs}\n\n{repair}"
+            return finished, value, Message(role=Role.TOOL, content=body, tool_call_id=call.id)
+        body = self._format_turn_obs(state, source, response, obs, exec_feedback)
+        return False, None, Message(role=Role.TOOL, content=body, tool_call_id=call.id)
+
+    def _step_tool_calls(
+        self,
+        state: _RunState,
+        turn_index: int,
+        completion: Completion,
+    ) -> tuple[bool, object]:
+        finished = False
+        value: object = None
+        tool_replies: list[Message] = []
+        for call in completion.tool_calls:
+            if finished:
+                tool_replies.append(
+                    Message(
+                        role=Role.TOOL,
+                        content="(skipped: done() already completed)",
+                        tool_call_id=call.id,
+                    )
+                )
+                continue
+            finished, value, reply = self._run_one_tool_call(state, turn_index, call)
+            tool_replies.append(reply)
+        state.messages.append(
+            Message(
+                role=Role.ASSISTANT,
+                content=completion.text,
+                reasoning_content=completion.reasoning_content,
+                tool_calls=completion.tool_calls,
+            )
+        )
+        state.messages.extend(tool_replies)
+        return finished, value
+
+    def _step_text(
+        self,
+        state: _RunState,
+        turn_index: int,
+        completion: Completion,
+    ) -> tuple[bool, object]:
+        source = CodeExtractor.extract(completion.text)
+        response, obs, exec_feedback = self._exec_and_record(state, turn_index, source)
         stored_reply = CodeExtractor.sanitize_history(completion.text, source)
         state.messages.append(Message(role=Role.ASSISTANT, content=stored_reply))
         if response.done:
-            return self._finalize(state, turn_index, response, obs)
-        notes = [*exec_feedback, *self._repeat_advisories(state, source, response.error)]
-        extra = ("\n\n" + "\n".join(notes)) if notes else ""
-        state.messages.append(Message(role=Role.USER, content=obs + extra))
+            finished, value, repair = self._finalize_result(state, turn_index, response, obs)
+            if finished:
+                return True, value
+            state.messages.append(Message(role=Role.USER, content=repair))
+            return False, None
+        body = self._format_turn_obs(state, source, response, obs, exec_feedback)
+        state.messages.append(Message(role=Role.USER, content=body))
         return False, None
+
+    def _step(self, state: _RunState, turn_index: int) -> tuple[bool, object]:
+        model_feedback = self._dispatch_hooks(
+            state.hooks, state.event(EventKind.MODEL_ENTER, turn_index)
+        )
+        self._append_feedback(state.messages, model_feedback)
+        completion = state.backend.complete(
+            tuple(state.messages),
+            model=state.model,
+            effort=state.invocation.effort,
+        )
+        state.usage = Usage.sum((state.usage, completion.usage))
+        state.usd += state.prices.usd(completion.usage)
+        self._dispatch_hooks(
+            state.hooks,
+            replace(state.event(EventKind.MODEL_EXIT, turn_index), usage=completion.usage),
+        )
+        if completion.tool_calls:
+            return self._step_tool_calls(state, turn_index, completion)
+        return self._step_text(state, turn_index, completion)
 
     def _drive_turns(
         self,
@@ -626,12 +848,15 @@ class Runtime:
         backend, model = self._resolve_backend(invocation, frame)
         model_spec = BackendRegistry.canonical_spec(backend, model)
         ready_backends = self._ready_providers(frame)
+        host_python = PromptBuilder.detect_host_python()
         run_id = secrets.token_hex(3)
         merged_inputs: dict[str, JsonValue] = {
-            "phi_model": model_spec,
-            "phi_backends": list(ready_backends),
             **frame.binding_map(),
             **invocation.inputs,
+            "phi_task": invocation.task,
+            "phi_model": model_spec,
+            "phi_backends": list(ready_backends),
+            "phi_host_python": host_python or sys.executable,
         }
         self._dispatch_hooks(
             all_hooks,
@@ -648,8 +873,8 @@ class Runtime:
             invocation,
             merged_inputs,
             system_prefix=frame.system_prefix,
-            model_spec=model_spec,
-            ready_backends=ready_backends,
+            runtime_line=PromptBuilder.runtime_header(model_spec, ready_backends, host_python),
+            tool_mode=backend.supports_python_tool,
         )
         controller = self._interrupt_controller(all_hooks)
         with SubprocessRepl(timeout_seconds=invocation.timeout_seconds) as repl:
@@ -664,6 +889,7 @@ class Runtime:
                 if controller is not None
                 else 0
             )
+            registry = frame.registry or self._registry
             state = _RunState(
                 run_id=run_id,
                 invocation=invocation,
@@ -677,6 +903,7 @@ class Runtime:
                 hooks=all_hooks,
                 depth=frame.depth,
                 turn_limit=invocation.max_turns,
+                prices=registry.prices_for(model_spec),
             )
             try:
                 return self._drive_turns(state, on_turn_limit)

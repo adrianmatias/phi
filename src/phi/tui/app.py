@@ -554,7 +554,7 @@ class TuiApp:
     def _auto_compact_prefix(self) -> None:
         """Drop the raw prefix only once it nears the active model's context window."""
         budget = int(self.session.stats.context_window * CHARS_PER_TOKEN * PREFIX_COMPACT_RATIO)
-        chars = sum(len(m.content) for m in self.session.messages)
+        chars = sum(len(m.text_for_plain_transport()) for m in self.session.messages)
         if chars <= budget:
             return
         self.session = self.session.model_copy(update={"messages": []})

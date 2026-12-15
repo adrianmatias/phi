@@ -67,9 +67,15 @@ def test_cli_run_end_to_end_and_error_exit(
     payload = json.loads(capsys.readouterr().out)
     assert payload["result"] == 42
     assert payload["error"] == ""
-    assert set(payload["usage"]) == {"input_tokens", "output_tokens", "cached_tokens"}
+    assert set(payload["usage"]) == {
+        "input_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "reasoning_tokens",
+    }
     assert payload["cost_usd"] == 0.0
     assert len(payload["trace"]) >= 4
+    assert any("done(6 * 7)" in str(item.get("code", "")) for item in payload["trace"])
 
     assert main(["run", "fail", "--backend", "missing:v1"], registry=registry) == 1
     assert "phi error" in capsys.readouterr().err
@@ -176,5 +182,13 @@ def test_cli_run_streams_progress_lines(tmp_path: Path, capsys: pytest.CaptureFi
     assert code == 0
     lines = [json.loads(line) for line in path.read_text().splitlines()]
     assert lines and lines[0]["turn"] == 1
-    assert set(lines[0]) >= {"input_tokens", "cached_tokens", "output_tokens", "usd", "elapsed_s"}
+    assert set(lines[0]) >= {
+        "input_tokens",
+        "cached_tokens",
+        "cache_pct",
+        "output_tokens",
+        "reasoning_tokens",
+        "usd",
+        "elapsed_s",
+    }
     capsys.readouterr()

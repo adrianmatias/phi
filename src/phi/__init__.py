@@ -24,6 +24,7 @@ from phi.core.models import (
     Message,
     Role,
     StepEvent,
+    ToolCall,
     Usage,
 )
 from phi.hooks.base import (
@@ -88,6 +89,7 @@ __all__ = [
     "SessionStats",
     "SessionStore",
     "StepEvent",
+    "ToolCall",
     "TraceHook",
     "TuiApp",
     "TuiConfig",

@@ -38,6 +38,7 @@ class Backend(ABC):
 
     provider: str
     default_model: str
+    supports_python_tool: bool = False
 
     @abstractmethod
     def complete(

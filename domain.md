@@ -102,10 +102,11 @@ The kernel: typed errors, wire models, transcript state, and lifecycle event val
 | `RunInterruptedError` | error | PhiError |  | Execution was cancelled, stopped, or emergency-killed by a user interrupt hotkey. |
 | `Role` | vocabulary |  |  | Speaker role in a model conversation. |
 | `Effort` | vocabulary |  |  | Reasoning effort level forwarded to backends that support configurable thinking depth. |
-| `Message` | wire |  | Role | One message sent to a model backend. |
+| `ToolCall` | wire |  |  | One native function tool call requested by a model turn. |
+| `Message` | wire |  | Role, ToolCall | One message sent to a model backend. |
 | `Usage` | wire |  |  | Token counts reported by a backend for a single completion. |
 | `Prices` | value |  |  | Vendor list prices in USD per 1M tokens: uncached input, cached input, and output. |
-| `Completion` | wire |  | Usage | Single model turn returned by a Backend. |
+| `Completion` | wire |  | ToolCall, Usage | Single model turn returned by a Backend. |
 | `Turn` | wire |  |  | One REPL step recorded in the transparent transcript exposed to the model. |
 | `Invocation` | wire |  | Effort, Message | Parameters describing a single invoke call. |
 | `EventKind` | vocabulary |  |  | Lifecycle point at which composable hooks observe or steer execution. |

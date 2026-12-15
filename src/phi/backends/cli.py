@@ -361,7 +361,9 @@ class CliBackend(Backend):
     @staticmethod
     def render_prompt(messages: tuple[Message, ...]) -> str:
         """Flatten structured messages with a CLI-bridge guard preventing inner tool loops."""
-        rendered = "\n\n".join(f"[{m.role.upper()}]\n{m.content}" for m in messages)
+        rendered = "\n\n".join(
+            f"[{m.role.upper()}]\n{m.text_for_plain_transport()}" for m in messages
+        )
         return f"{CLI_BRIDGE_NOTICE}\n\n{rendered}"
 
     @staticmethod

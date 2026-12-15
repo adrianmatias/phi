@@ -235,6 +235,8 @@ HTTP_SPECS: tuple[HttpSpec, ...] = (
         api_key_env="DEEPSEEK_API_KEY",
         supports_reasoning_effort=True,
         models_endpoint=True,
+        supports_tools=True,
+        interleaved_thinking=True,
     ),
     HttpSpec(
         provider="openrouter",
@@ -245,6 +247,8 @@ HTTP_SPECS: tuple[HttpSpec, ...] = (
         reasoning_object=True,
         models_endpoint=True,
         public_models=True,
+        supports_tools=True,
+        interleaved_thinking=True,
     ),
     HttpSpec(
         provider="local",
@@ -258,6 +262,7 @@ HTTP_SPECS: tuple[HttpSpec, ...] = (
         default_model="gpt-4.1-mini",
         api_key_env="OPENAI_API_KEY",
         models_endpoint=True,
+        supports_tools=True,
     ),
 )
 

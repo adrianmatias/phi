@@ -127,13 +127,20 @@ class ProgressHook(Hook):
     def _record(self, event: StepEvent) -> dict[str, object]:
         self.turns += 1
         self.usd += self.prices.usd(event.usage)
+        cache_pct = (
+            round(100.0 * event.usage.cached_tokens / event.usage.input_tokens, 1)
+            if event.usage.input_tokens
+            else 0.0
+        )
         return {
             "run_id": event.run_id,
             "depth": event.depth,
             "turn": event.turn,
             "input_tokens": event.usage.input_tokens,
             "cached_tokens": event.usage.cached_tokens,
+            "cache_pct": cache_pct,
             "output_tokens": event.usage.output_tokens,
+            "reasoning_tokens": event.usage.reasoning_tokens,
             "usd": round(self.usd, 6),
             "elapsed_s": round(time.monotonic() - self.started, 1),
         }
@@ -208,6 +215,9 @@ class TraceHook(Hook):
                 "input_tokens": ev.usage.input_tokens,
                 "output_tokens": ev.usage.output_tokens,
                 "cached_tokens": ev.usage.cached_tokens,
+                "reasoning_tokens": ev.usage.reasoning_tokens,
+                "code": ev.code[:400],
+                "error": ev.error[:200],
                 "output": ev.output[:200],
             }
             for ev in self.events

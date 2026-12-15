@@ -32,9 +32,11 @@ from phi import (
     ReplError,
     ReturnType,
     ReturnValidationError,
+    Role,
     RunInterruptedError,
     Runtime,
     StepEvent,
+    ToolCall,
     TraceHook,
     Usage,
     delegate,
@@ -309,7 +311,7 @@ def test_hook_composition_delegate_and_parallel_swarm() -> None:
         invoke("blocked")
 
     clipped = ScriptedBackend(
-        "clip", ["```python\nprint('a' * 15000)\n```", "```python\ndone('ok')\n```"]
+        "clip", ["```python\nprint('a' * 35000)\n```", "```python\ndone('ok')\n```"]
     )
     with scope(backend=clipped):
         assert invoke("Print big stdout") == "ok"
@@ -548,12 +550,12 @@ def test_code_extractor_handles_inner_fences_prose_doubled_fences_and_dsml_hygie
 def test_observation_pruning_variable_cap_and_advisory_repeat_guard() -> None:
     """Oversized stdout is pruned head+tail, variable list is capped, and repeat loops get nudged."""
     from phi.repl.protocol import EvalResponse
-    from phi.runtime.engine import PromptBuilder
+    from phi.runtime.engine import MAX_OBSERVATION_CHARS, PromptBuilder
 
-    big = "H" * 5000 + "M" * 5000 + "T" * 5000
+    big = "H" * 25_000 + "M" * 10_000 + "T" * 10_000
     many_vars = [f"v{i:02d}" for i in range(30)]
     obs = PromptBuilder.observation(EvalResponse(stdout=big, variables=many_vars), 1, 20)
-    assert len(obs) < 8_000
+    assert len(obs) < MAX_OBSERVATION_CHARS
     assert "truncated" in obs
     assert "(+10 more)" in obs
 
@@ -571,3 +573,254 @@ def test_observation_pruning_variable_cap_and_advisory_repeat_guard() -> None:
     # Message seen on turn 3 (index 2) carries the advisory repeat hint
     turn3_user = repeat_backend.seen_messages[2][-1].content
     assert "advisory" in turn3_user.lower() and "repeat" in turn3_user.lower()
+
+
+class _ToolScriptedBackend(Backend):
+    """Deterministic tool-calling backend replaying scripted Completion objects."""
+
+    provider = "tooltest"
+    default_model = "v1"
+    supports_python_tool = True
+
+    def __init__(self, replies: list[Completion]) -> None:
+        self._replies = list(replies)
+        self.seen_messages: list[tuple[Message, ...]] = []
+
+    def complete(
+        self,
+        messages: tuple[Message, ...],
+        model: str = "",
+        effort: Effort = Effort.MEDIUM,
+    ) -> Completion:
+        _ = model, effort
+        self.seen_messages.append(messages)
+        if not self._replies:
+            raise AssertionError("ran out of tool completions")
+        return self._replies.pop(0)
+
+    def status(self) -> BackendStatus:
+        return BackendStatus(provider=self.provider, kind="test", available=True, detail="tool")
+
+    def auth_status(self) -> AuthStatus:
+        return AuthStatus(provider=self.provider, source=AuthSource.LOCAL, available=True)
+
+
+def test_native_python_tool_loop_preserves_reasoning_and_tool_pairing() -> None:
+    """Tool-enabled backends keep one user turn, replay reasoning_content, and pair every tool_call_id."""
+    backend = _ToolScriptedBackend(
+        [
+            # Turn 1: unknown tool + valid python call + malformed JSON all in one turn
+            Completion(
+                text="",
+                model="v1",
+                reasoning_content="think-1",
+                usage=Usage(input_tokens=100, output_tokens=30, reasoning_tokens=20),
+                tool_calls=(
+                    ToolCall(id="c1", name="bash", arguments='{"cmd": "ls"}'),
+                    ToolCall(id="c2", name="python", arguments='{"code": "acc = 20\\nprint(acc)"}'),
+                    ToolCall(id="c3", name="python", arguments="{bad-json"),
+                ),
+            ),
+            # Turn 2: ReturnType failure inside tool mode -> repaired via Role.TOOL, not Role.USER
+            Completion(
+                text="",
+                model="v1",
+                reasoning_content="think-2",
+                usage=Usage(input_tokens=150, output_tokens=20, reasoning_tokens=5),
+                tool_calls=(
+                    ToolCall(id="c4", name="python", arguments='{"code": "done(\'bad\')"}'),
+                ),
+            ),
+            # Turn 3: valid done() + second trailing call skipped with matching Role.TOOL reply
+            Completion(
+                text="",
+                model="v1",
+                reasoning_content="think-3",
+                usage=Usage(input_tokens=180, output_tokens=25, reasoning_tokens=6),
+                tool_calls=(
+                    ToolCall(id="c5", name="python", arguments='{"code": "done(acc * 2 + 2)"}'),
+                    ToolCall(id="c6", name="python", arguments='{"code": "print(999)"}'),
+                ),
+            ),
+        ]
+    )
+    trace = TraceHook()
+    rt = Runtime()
+    with scope(backend=backend, hooks=(trace,)):
+        ans = rt.run(Invocation(task="Compute 42 via native tool"), hooks=(ReturnType(int),))
+
+    assert ans == 42
+    assert "Call the `python` tool" in backend.seen_messages[0][0].content
+    # Entire 3-turn invocation keeps exactly ONE Role.USER message so interleaved CoT survives
+    turn3_msgs = backend.seen_messages[2]
+    assert sum(1 for m in turn3_msgs if m.role is Role.USER) == 1
+    asst_msgs = [m for m in turn3_msgs if m.role is Role.ASSISTANT]
+    assert [m.reasoning_content for m in asst_msgs] == ["think-1", "think-2"]
+    tool_msgs = [m for m in turn3_msgs if m.role is Role.TOOL]
+    assert [m.tool_call_id for m in tool_msgs] == ["c1", "c2", "c3", "c4"]
+    assert "Unknown tool `bash`" in tool_msgs[0].content
+    assert "20" in tool_msgs[1].content
+    assert "Malformed JSON" in tool_msgs[2].content
+    assert "failed validation" in tool_msgs[3].content
+
+    # Final last_messages pairs c5 and skipped c6 with Role.TOOL, and TUI resume closes cleanly
+    final_tools = [m for m in rt.last_messages if m.role is Role.TOOL]
+    assert [m.tool_call_id for m in final_tools][-2:] == ["c5", "c6"]
+    assert "skipped" in final_tools[-1].content
+    assert trace.usage().reasoning_tokens == 31
+    assert any(item["code"] and item["kind"] == "exec_exit" for item in trace.summary())
+
+    # Resuming with prefix_messages inserts Assistant("Done.") between trailing Role.TOOL and next USER
+    followup = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(ToolCall(id="c7", name="python", arguments='{"code": "done(99)"}'),),
+            )
+        ]
+    )
+    with scope(backend=followup):
+        assert Runtime().run(Invocation(task="Follow up", prefix_messages=rt.last_messages)) == 99
+    resumed_tail = followup.seen_messages[0][-3:]
+    assert [m.role for m in resumed_tail] == [Role.TOOL, Role.ASSISTANT, Role.USER]
+
+    # Truncated prefix ending with partially answered tool_calls gets synthetic replies before USER
+    dangling_prefix = (
+        Message(role=Role.SYSTEM, content="sys"),
+        Message(role=Role.USER, content="start"),
+        Message(
+            role=Role.ASSISTANT,
+            content="",
+            tool_calls=(
+                ToolCall(id="d1", name="python", arguments='{"code": "x=1"}'),
+                ToolCall(id="d2", name="python", arguments='{"code": "y=2"}'),
+            ),
+        ),
+        Message(role=Role.TOOL, content="ok", tool_call_id="d1"),
+    )
+    repair_backend = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(ToolCall(id="d3", name="python", arguments='{"code": "done(7)"}'),),
+            )
+        ]
+    )
+    with scope(backend=repair_backend):
+        assert Runtime().run(Invocation(task="Resume", prefix_messages=dangling_prefix)) == 7
+    repaired = repair_backend.seen_messages[0]
+    assert [m.role for m in repaired[-4:]] == [Role.TOOL, Role.TOOL, Role.ASSISTANT, Role.USER]
+    assert repaired[-3].tool_call_id == "d2" and "interrupted" in repaired[-3].content
+
+
+def test_host_python_detection_surfaces_isolated_repl_mismatch(
+    tmp_path: object,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When project Python differs from phi's isolated REPL venv, Runtime exposes phi_host_python."""
+    from pathlib import Path
+
+    from phi.runtime.engine import PromptBuilder
+
+    proj = Path(str(tmp_path))
+    fake_py = proj / ".venv" / "bin" / "python"
+    fake_py.parent.mkdir(parents=True)
+    fake_py.write_text("#!/bin/sh\n", encoding="utf-8")
+    fake_py.chmod(0o755)
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    assert PromptBuilder.detect_host_python(proj) == str(fake_py)
+
+    # When cwd is inside phi's own repo (.venv == sys.prefix), no mismatch is reported
+    monkeypatch.chdir(proj)
+    backend = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(id="h1", name="python", arguments='{"code": "done(phi_host_python)"}'),
+                ),
+            )
+        ]
+    )
+    with scope(backend=backend):
+        seen_py = invoke("Inspect host python")
+    assert seen_py == str(fake_py)
+    assert f"host python = {fake_py}" in backend.seen_messages[0][1].content
+
+
+def test_metacognitive_repl_state_child_effort_routing_and_done_tool_alias() -> None:
+    """REPL exposes phi_task and live phi_state, routes child effort dynamically, and accepts done tool."""
+    seen_efforts: list[Effort] = []
+
+    class _EffortRecorderBackend(Backend):
+        provider = "meta"
+        default_model = "v1"
+        supports_python_tool = True
+
+        def __init__(self, replies: list[Completion]) -> None:
+            self._replies = list(replies)
+
+        def complete(
+            self,
+            messages: tuple[Message, ...],
+            model: str = "",
+            effort: Effort = Effort.MEDIUM,
+        ) -> Completion:
+            _ = messages, model
+            seen_efforts.append(effort)
+            return self._replies.pop(0)
+
+        def status(self) -> BackendStatus:
+            return BackendStatus(provider=self.provider, kind="test", available=True, detail="m")
+
+        def auth_status(self) -> AuthStatus:
+            return AuthStatus(provider=self.provider, source=AuthSource.LOCAL, available=True)
+
+    backend = _EffortRecorderBackend(
+        [
+            # Parent turn 1 (effort=high): delegates child at effort="low" and inspects phi_task/phi_state
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=100, output_tokens=40, reasoning_tokens=15),
+                tool_calls=(
+                    ToolCall(
+                        id="p1",
+                        name="python",
+                        arguments=(
+                            "{\"code\": \"sub = delegate('audit', effort='low'); "
+                            "print(phi_task, phi_state['turn'], phi_state['output_tokens'], sub)\"}"
+                        ),
+                    ),
+                ),
+            ),
+            # Child turn 1 (effort=low): returns its own phi_state effort via native `done` tool alias
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=50, output_tokens=10, reasoning_tokens=2),
+                tool_calls=(
+                    ToolCall(
+                        id="ch1",
+                        name="python",
+                        arguments='{"code": "done(phi_state[\'effort\'])"}',
+                    ),
+                ),
+            ),
+            # Parent turn 2: calls native `done` tool alias directly with payload
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=150, output_tokens=20, reasoning_tokens=4),
+                tool_calls=(ToolCall(id="p2", name="done", arguments='{"value": "verified-ok"}'),),
+            ),
+        ]
+    )
+    with scope(backend=backend):
+        result = Runtime().run(Invocation(task="Verify contract", effort=Effort.HIGH))
+
+    assert result == "verified-ok"
+    assert seen_efforts == [Effort.HIGH, Effort.LOW, Effort.HIGH]
