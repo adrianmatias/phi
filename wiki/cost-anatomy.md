@@ -97,7 +97,8 @@ mat asked to reflect "around error inspection". Three observations from the fold
    difference in `phi`'s cost across folds tracks its *verification* rounds, not its failures
    (`phi` had 0 crashes in R3/R4/R5/R6).
 2. **`phi` sees its errors as structured observation** (`error:` with a traceback, `stdout:`
-   pruned to 4K head + 2K tail, `variables:` capped at 20 names). A model that can read a short
+   originally pruned to 4K head + 2K tail — later raised to `32K` / `24K head + 6K tail` in Round 52
+   after `8K` forced pagination checkpoints on 20–26 KB files — and `variables:` capped at 20 names). A model that can read a short
    traceback and re-run the same expression in the same REPL namespace recovers in one turn; that
    is why its error-recovery rate in the R1 Tier-A replay was 14/14 after the CodeExtractor fix.
    The same property makes failures *quiet*: a DSML slip used to print a red `✗` block every turn
@@ -123,3 +124,23 @@ Three levers, in order of leverage (each is an A/B on a *discriminating* fold, n
 
 None of these is applied yet: each changes behaviour and must be A/B'd on the Round-5/6 fold
 once a fold actually discriminates.
+
+## 6. update (rounds 49–52): long-horizon CoT amnesia and premature checkpoints
+
+Moving from saturated short folds to long-horizon Terminal-Bench 4.1 (`85–234` turns) and
+open-ended real work (R6-J) revealed two second-order cost laws invisible on 10-turn tasks:
+
+1. **Wire-level CoT amnesia explodes output superlinearly with horizon (`c11`, promoted):** sending
+   REPL outputs as `role="user"` and dropping `reasoning_content` forced DeepSeek to re-think from
+   scratch on every turn (`1.6×` R2B → `4.0×` `vf2` → `9.3×` `vllm`), while cache hit was already
+   `98.5%–98.8%` (uncached input was only `4%` of the bill). Exposing `SubprocessRepl` as one
+   native tool `python(code)` (`Role.TOOL` + replayed `reasoning_content`) cut output **`3.46×`
+   (`-71%`)** and wall time **`2.67×` (`-63%`)**, bringing `vf2` output (`198.3k`) and reasoning
+   (`120.9k`) *below* `pi` (`199.5k` / `122.4k`) at `60/60` (`9,046x`).
+2. **At 100+ turns, premature checkpoints turn cached input quadratic (`O(T²)`):** even at `$0.015/M`
+   cached input, multiplying `234` turns × `100k` context costs `~$0.35` in cached replay alone
+   (`65%` of `vllm`'s post-`c11` bill). This is mat's Spark lesson (`foundation.md` §phi): every
+   unnecessary LLM turn — whether tiny 1-line `ls`/`grep` scripts or `8 KB` read-clipping forcing
+   5 pagination turns per file — acts as an intermediate checkpoint barrier. Raising stdout width
+   to `32 KB` and fusing read→transform→verify stages inside Python attacks both turns and cost
+   together (`c12`).

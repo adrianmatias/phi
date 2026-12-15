@@ -336,3 +336,42 @@ at some point i would be confortable having custom datasets on the r6-j path. ma
 - aside of that commit this and continue when ready.
 - the setting for unsaturated eval seems ok to me, and the trace collection for error inspection rounds.
 - do not drop the r6-j. coding is solved, my usecases are the one to optimize if we can set a measurement of output quality.
+## prompt
+
+- continue. if there is a valid eval for a harness and its traces, we can launch a delegated set for other ones and compare.
+
+## prompt
+
+- now at agy
+- last session provide scarce data, as single datapoint in favour of pi relative to phi.
+- the interpretation makes sense to me, the expresivity of the composition does not balance the cache savings.
+- any idea, refutation of the result and conclusion, any plan, enough to surrender to naked pi?
+
+## prompt
+
+- ok, maybe the composition is reducing the need for high effort.
+- try to improve the observability, address the weakness based on your rich insights and perform some superficial evals to validate
+- if progress measured or credible, launch the new benchmark round. not from agy/gemini
+
+## prompt
+
+- the phi-tb-c11 is complete
+- go ahead
+
+## prompt
+
+- the phi-vf2-hostpy is complete
+- go ahead
+- elaborate about graph isomorphism and consider hypothesis based on error inspection and approach principle understanding.
+- try ~/pro/wit, a new source of wisdom
+- we are optimizing towards a small dataset: data is limited so reflection and wisdom should guide progress.
+- maybe metacognition about the repl/graph could allow better combinations of expressiveness and optimization
+- if we are stuck, we should expand the test set or combine with insights from r6-j. balance reflection, test size, and heterogeneity of evaluation scenarios. we have plenty of token budget. If we can find something deep about harness malleability, is worthy.
+
+## note
+
+- a lesson i took from working with spark was to avoid intermediate checkpoints. chain as many transformation into a single spark command to allow query optimization on a wider piece of the full task. this is similar to the metacognition on the repl/graph you seem trying here.
+
+## prompt
+still running phi-tb-slice2
+in the meantime, ingest my prev note, and commit-push-pub a clean checkpoint. the narrative and insights through this eval climb is worthy to keep and to add to the human readable surface

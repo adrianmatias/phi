@@ -114,4 +114,10 @@ Invariants specific to this harness:
   scraping, client spoofing or undocumented endpoints.
 - **State is transparent.** Inputs, `transcript`, and delegated child runs are visible and
   inspectable so both model and director can observe and compress context programmatically.
+- **Avoid intermediate LLM checkpoints (fuse inside the REPL).** Like Apache Spark avoiding eager
+  intermediate checkpoints so Catalyst can optimize across a full query plan, every LLM turn
+  boundary is a materialization barrier that drops cross-step fusion and pays quadratic prefix
+  replay plus extra CoT turns. Chain reads, transforms, assertions, and report rendering inside
+  wider Python stages, and expose live contract and budget telemetry (`phi_task`, `phi_state`,
+  per-child `effort=`) so the model can optimize over a wider slice of the task.
 

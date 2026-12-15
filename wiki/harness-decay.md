@@ -38,6 +38,35 @@ Jeremy Howard points at — a cell that keeps state (`variables:` echoed every t
 move: a cell may call back into the harness. `phi` is not a smaller Cordis; it is the same claim as
 `minimal` taken to its limit: nothing is installed, everything is written.
 
+## the Spark principle: avoid intermediate checkpoints
+
+mat's Spark lesson (`log/mat.md`, 2026-12-15) names the deeper reason a malleable REPL beats
+fixed tool lists — and also names the exact failure mode when a REPL harness gets in its own way:
+
+> In Apache Spark, writing intermediate checkpoints (`.collect()`, eager disk writes) inserts a
+> barrier that prevents Catalyst from optimizing across the full DAG. Chaining transformations
+> into one lazy command gives the optimizer a wider piece of the full task.
+
+In an LLM harness, **every LLM turn boundary is a Spark action barrier**:
+
+- **Premature checkpoints destroy code-mode's advantage.** On Terminal-Bench `vllm-deepseek-streaming`,
+  `66%` (`100/152`) of `phi`'s root turns were tiny `≤ 3`-line shell wrappers — paying quadratic
+  `O(T²)` cached-prefix replay and extra CoT turns per line. Worse, on open-ended R6-J
+  (`wiki/benchmarks/r6-j-results.md`), an `8 KB` observation cap tuned on 50-line OOF toys forced
+  4–5 serial checkpoints just to read one 24 KB repo module, causing two `max_turns=40` stalls even
+  though `phi-high` tied or beat `pi-high` on every task it finished (`15/15`, `18/17`, `15/14`
+  Gemini 4 / `19/13` Claude 5.5). And on `r6j_04_analysis`, all three arms materialized numbers to
+  stdout and hand-transcribed Markdown prose, introducing arithmetic slips that fused
+  compute→assert→render Python stages eliminate.
+- **Wide fused stages + metacognition unlock the win.** Once wire-level CoT amnesia was fixed
+  (`c11`: single native `python(code)` tool + preserved `reasoning_content`, cutting output `3.46×`
+  and wall `2.67×`) and hidden Python-3.14 indirection removed (`phi_host_python`), `phi` cleared
+  `vf2-speedup-networkx` **`60/60` at `9,045.7x` (+19% faster than `pi`'s `7,620x`, with fewer
+  output and reasoning tokens)**. Raising observation width to `32 KB` (`24K/6K`) and binding
+  metacognitive state (`phi_task` contract, live `phi_state` turn/token/USD meter, dynamic
+  per-child `effort=` routing on `invoke`/`delegate`/`swarm`) lets the model optimize over a wider
+  slice of the task graph instead of checkpointing blindly turn by turn (`c12`).
+
 ## the ontology, measured
 
 Rendered from the AST (`domain.md`): **8 packages, 23 edges, a strict DAG** — no cycles. Fan-in is
