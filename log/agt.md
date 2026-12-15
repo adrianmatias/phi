@@ -1342,3 +1342,36 @@ $USER i can run commands in another term if you propose").
   rootless recipe; `learnings.md` 160/160 (added the rootless-Docker line, folded an older two-line
   entry to stay inside the budget); `now.md` rewritten; `log/agt.md` appended. `uv run python -m ci
   gates` **13/13 green**, `--prove` **13/13 rejected**, `uv run pytest` **58/58**.
+
+
+## round 45 — checkpoint commit/push, then the Harbor `phi` adapter and the first Terminal-Bench run
+
+Closed `log/mat.md:325`: "take 1 as checkpoint and then 2" — (1) commit and push rounds 32–44, then
+(2) build the `PhiAgent` Harbor adapter and run Terminal-Bench (`c10`).
+
+- **Checkpoint pushed (4 commits, pre-push gates 13/13):** `038fade` (TUI prefix compaction,
+  fresh-REPL note, protocol-nudge rendering, DSML false-positive fix), `7857bc4` (skip `--effort`
+  when a CLI slug already encodes its level; demote MiniMax M4), `fc74ee2` (autoresearch skill,
+  folds R3–R7 with raw results, cost anatomy, public-benchmark survey, harness-decay), `b7d8dc8`
+  (anchors, README, conjecture ledger, learnings, logs). `git push origin main` → `46117ce..b7d8dc8`.
+- **`PhiAgent` adapter** (`skills/autoresearch/scripts/phi_harbor_agent.py`): a `BaseAgent` subclass
+  with `options_model = PhiAgentOptions` (`backend`, `api_key_name`, `api_key`, `effort`,
+  `max_turns`, `timeout` → `--ak` kwargs and `harbor agent schema`). `setup()` installs `uv` then a
+  **locally built `phi` wheel** uploaded into the container (the `git+https://github.com/...`
+  install fails inside the task container: no git credentials), `run()` runs `phi run --json` and
+  copies the trace's input/cached/output tokens into Harbor's `AgentContext`.
+- **Debugged end to end.** First runs returned reward 0 with `phi: command not found` — the setup
+  step's exit code was hidden by a `uv tool install` failure (git auth), so I made setup fail-fast
+  and wrote `setup_debug.json`; then switched to the wheel. The local smoke task (`hello`: write
+  `42` into `answer.txt`) then scored **reward 1.0** with tokens captured.
+- **First Terminal-Bench 4.1 task** (`harbor run -d terminal-bench/terminal-bench@5 -l 1 -a
+  phi_harbor_agent:PhiAgent -m deepseek:deepseek-flash`): task `vllm-deepseek-streaming` (fix a
+  streaming-parse corruption in `/app/vllm`) → **reward 0.0, exception none, cause
+  `phi error: invocation exceeded max_turns=60 without calling done(value)`**. A turn-budget
+  exhaustion on a repo-scale debugging task — not a crash, not a wrong answer; the next knob is
+  `--ak max_turns=200` / `--timeout 300`, then a 5-task slice for a comparable row.
+- **Docs & ledger:** new `wiki/benchmarks/terminal-bench.md` (rootless Docker, the adapter, the
+  smoke task, the first TB run, what `c10` still needs), links from `public-benchmarks.md` and the
+  2026-12-14 benchmark page, `c10` updated (open, now testable), `now.md` rewritten.
+- **Verified:** `uv run python -m ci gates` **13/13 green**, `--prove` **13/13 rejected**,
+  `uv run pytest` **58/58**.

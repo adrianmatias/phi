@@ -181,3 +181,11 @@ symptom-driven integrity hunt), 11-40 hidden checks each, all five harnesses, `D
 @ `high`, 600 s cap. **All five arms 3/3** — seventh fold in a row saturating on accuracy, so no cost
 comparison is recorded. `phi` spent the most turns (59) and USD ($0.0463) here; cost shape per
 `wiki/cost-anatomy.md` §2b.
+
+## the public yardstick (2026-12-15)
+
+`wiki/benchmarks/terminal-bench.md` + `public-benchmarks.md`: the public boards are **not saturated**
+(Terminal-Bench 4.1 spans 71.2%→0%) but they rank *models*; a `PhiAgent` Harbor adapter now runs
+`phi` on the public task set under **rootless Docker** (no sudo). Local smoke task reward **1.0**;
+first real Terminal-Bench task (`vllm-deepseek-streaming`) reward **0.0 — `max_turns=60` exhausted**,
+not a crash.
