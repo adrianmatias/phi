@@ -852,7 +852,9 @@ def test_kv_prefix_cache_invariants_across_prompts_resume_children_and_compact(
     assert "Conversation so far:" in seen[4][1].content
 
 
-def test_tui_auto_compacts_oversized_message_prefix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_tui_auto_compacts_oversized_message_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A prefix above its context-window budget is dropped to exchange summaries."""
     from phi.tui import app as app_module
 

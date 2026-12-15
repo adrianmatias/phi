@@ -7,7 +7,7 @@ from phi.backends.base import Backend, BackendStatus, ModelInfo
 from phi.backends.cli import CLI_SPECS, CliBackend
 from phi.backends.http import GeminiApiBackend, HttpSpec, OpenAICompatibleBackend
 from phi.core.errors import AuthError, BackendError, PhiError
-from phi.core.models import DEFAULT_EFFORT_LEVELS, Effort
+from phi.core.models import DEFAULT_EFFORT_LEVELS, Effort, Prices
 
 DEFAULT_CONTEXT_WINDOW = 128_000
 MAX_MERGED_DISCOVERY = 30
@@ -40,6 +40,7 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
         open_weights=True,
         supported_efforts=_DS_EFFORTS,
         default_effort=Effort.HIGH,
+        prices=Prices(uncached_in=0.15, cached_in=0.015, out=0.60),
     ),
     ModelInfo(
         "openrouter:minimax/minimax-m4",
@@ -48,6 +49,7 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
         open_weights=True,
         supported_efforts=_MM4_EFFORTS,
         default_effort=Effort.MAX,
+        prices=Prices(uncached_in=0.80, cached_in=0.05, out=3.10),
     ),
     ModelInfo(
         "deepseek:deepseek-v4-pro",
@@ -64,6 +66,7 @@ MODEL_CATALOG: tuple[ModelInfo, ...] = (
         open_weights=True,
         supported_efforts=_DS_OR_V41_EFFORTS,
         default_effort=Effort.HIGH,
+        prices=Prices(uncached_in=0.15, cached_in=0.003, out=0.60),
     ),
     ModelInfo(
         "openrouter:deepseek/deepseek-v4.1-flash",
@@ -370,6 +373,7 @@ class BackendRegistry:
             open_weights=static.open_weights or live.open_weights,
             supported_efforts=live.supported_efforts or static.supported_efforts,
             default_effort=live.default_effort or static.default_effort,
+            prices=static.prices,
         )
 
     def model_info(self, spec: str) -> ModelInfo | None:
@@ -448,6 +452,11 @@ class BackendRegistry:
             return tuple(merged)
         spec = self.canonical_spec(target, target.default_model)
         return (ModelInfo(spec, self.context_window(spec), f"{provider} default"),)
+
+    def prices_for(self, spec: str) -> Prices:
+        """Return standardized list prices for `provider[:model]`, zeros when unknown."""
+        info = self.model_info(spec)
+        return info.prices if info is not None else Prices()
 
     def context_window(self, spec: str) -> int:
         """Look up context-window size in tokens for a `provider[:model]` spec."""

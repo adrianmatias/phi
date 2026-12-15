@@ -536,10 +536,7 @@ def test_code_extractor_handles_inner_fences_prose_doubled_fences_and_dsml_hygie
     quoted = ScriptedBackend(
         "quoted-dsml",
         [
-            "```python\n"
-            f"marker = '<{bar}DSML{bar} calls>'\n"
-            "print(len(marker))\n"
-            "```",
+            f"```python\nmarker = '<{bar}DSML{bar} calls>'\nprint(len(marker))\n```",
             "```python\ndone('ran-with-marker')\n```",
         ],
     )

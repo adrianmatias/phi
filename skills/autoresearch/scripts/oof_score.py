@@ -82,7 +82,9 @@ class Interval:
     def render(self) -> str:
         """`p/n (rate%, [lo-hi%])` as printed in the summary table."""
         lo, hi = self.bounds
-        return f"{self.passed}/{self.total} ({self.rate * 100:.0f}%, [{lo * 100:.1f}-{hi * 100:.1f}%])"
+        return (
+            f"{self.passed}/{self.total} ({self.rate * 100:.0f}%, [{lo * 100:.1f}-{hi * 100:.1f}%])"
+        )
 
 
 @dataclass(frozen=True, slots=True)

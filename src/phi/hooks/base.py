@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from phi.core.errors import BudgetExceededError, RecursionLimitError, RunInterruptedError
-from phi.core.models import Effect, EffectKind, EventKind, InterruptLevel, StepEvent
+from phi.core.models import Effect, EffectKind, EventKind, InterruptLevel, Prices, StepEvent, Usage
 
 
 class Hook(ABC):
@@ -67,30 +67,41 @@ class RecursionLimit(Hook):
 
 
 class BudgetPool(Hook):
-    """Shared turn and token budget enforced across an invocation tree."""
+    """Shared turn, token, and USD budget enforced across an invocation tree."""
 
-    def __init__(self, max_turns: int = 20, max_tokens: int = 0) -> None:
-        if max_turns < 1 or max_tokens < 0:
-            raise ValueError("max_turns must be >= 1 and max_tokens >= 0")
+    def __init__(
+        self,
+        max_turns: int = 20,
+        max_tokens: int = 0,
+        max_usd: float = 0.0,
+        prices: Prices | None = None,
+    ) -> None:
+        if max_turns < 1 or max_tokens < 0 or max_usd < 0:
+            raise ValueError("max_turns must be >= 1 and max_tokens, max_usd >= 0")
         self.max_turns = max_turns
         self.max_tokens = max_tokens
+        self.max_usd = max_usd
+        self.prices = prices or Prices()
         self.turns_used = 0
         self.tokens_used = 0
+        self.usd_used = 0.0
         self._lock = threading.Lock()
 
     def on_event(self, event: StepEvent) -> Effect:
-        """Account turns and tokens on MODEL_EXIT and raise when a cap is crossed."""
+        """Account turns, tokens, and USD on MODEL_EXIT and raise when a cap is crossed."""
         if event.kind is not EventKind.MODEL_EXIT:
             return Effect.ok()
         with self._lock:
             self.turns_used += 1
             self.tokens_used += event.usage.total_tokens
-            turns = self.turns_used
-            tokens = self.tokens_used
+            self.usd_used += self.prices.usd(event.usage)
+            turns, tokens, usd = self.turns_used, self.tokens_used, self.usd_used
         if turns > self.max_turns:
             raise BudgetExceededError(f"turn budget exceeded: {turns} > {self.max_turns}")
         if self.max_tokens and tokens > self.max_tokens:
             raise BudgetExceededError(f"token budget exceeded: {tokens} > {self.max_tokens}")
+        if self.max_usd and usd > self.max_usd:
+            raise BudgetExceededError(f"cost budget exceeded: ${usd:.4f} > ${self.max_usd:.2f}")
         return Effect.ok()
 
 
@@ -133,6 +144,11 @@ class TraceHook(Hook):
         """Return a thread-safe immutable snapshot of recorded lifecycle events so far."""
         with self._lock:
             return tuple(self.events)
+
+    def usage(self) -> Usage:
+        """Aggregate token usage recorded across every MODEL_EXIT event so far."""
+        with self._lock:
+            return Usage.sum(ev.usage for ev in self.events if ev.kind is EventKind.MODEL_EXIT)
 
     def summary(self) -> list[dict[str, JsonValue]]:
         """Compact JSON-serializable trace of recorded lifecycle events."""

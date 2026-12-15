@@ -323,3 +323,16 @@ at some point i would be confortable having custom datasets on the r6-j path. ma
 ## prompt
 
 - take 1 as checkpoint and then 2
+
+## prompt
+
+- budget: 1 usd per harness eval
+- track data to allow error inspection to feed later rounds of optimization
+- if a complete test round is available, eval in parallel
+
+## prompt
+
+- deepseek keeps reporting ongoing cost, but i have no observability of the running tasks.
+- aside of that commit this and continue when ready.
+- the setting for unsaturated eval seems ok to me, and the trace collection for error inspection rounds.
+- do not drop the r6-j. coding is solved, my usecases are the one to optimize if we can set a measurement of output quality.

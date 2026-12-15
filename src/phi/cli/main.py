@@ -106,6 +106,12 @@ def _add_shared_runtime_flags(
         default=argparse.SUPPRESS if suppress else 300.0,
         help="Per-turn REPL timeout (s).",
     )
+    parser.add_argument(
+        "--max-usd",
+        type=float,
+        default=argparse.SUPPRESS if suppress else 0.0,
+        help="Shared USD cost budget across the invocation tree (0 = unlimited).",
+    )
 
 
 def _add_tui_session_flags(
@@ -234,13 +240,36 @@ def _cmd_auth(registry: BackendRegistry, args: argparse.Namespace) -> int:
     return _cmd_auth_secret(registry, args)
 
 
+def _run_payload(
+    result: object,
+    error: str,
+    trace: TraceHook,
+    registry: BackendRegistry,
+    canonical: str,
+) -> dict[str, object]:
+    """Build the `phi run --json` payload: result, error, usage, USD cost, and trace."""
+    usage = trace.usage()
+    return {
+        "result": result,
+        "error": error,
+        "usage": usage.model_dump(mode="json"),
+        "cost_usd": round(registry.prices_for(canonical).usd(usage), 6),
+        "trace": trace.summary(),
+    }
+
+
 def _cmd_run(registry: BackendRegistry, args: argparse.Namespace) -> int:
     trace = TraceHook()
-    hooks = (RecursionLimit(args.max_depth), BudgetPool(max_turns=args.max_turns * 4), trace)
     spec = args.backend or registry.default_spec()
     backend, resolved_model = registry.resolve(spec)
     canonical = BackendRegistry.canonical_spec(backend, resolved_model)
     effort = registry.validate_effort(canonical, Effort(args.effort) if args.effort else None)
+    prices = registry.prices_for(canonical)
+    hooks = (
+        RecursionLimit(args.max_depth),
+        trace,
+        BudgetPool(max_turns=args.max_turns * 4, max_usd=args.max_usd, prices=prices),
+    )
     invocation = Invocation(
         task=args.task,
         model=spec,
@@ -248,13 +277,21 @@ def _cmd_run(registry: BackendRegistry, args: argparse.Namespace) -> int:
         max_turns=args.max_turns,
         timeout_seconds=args.timeout,
     )
-    with scope(registry=registry, hooks=hooks):
-        result = Runtime(registry=registry).run(invocation)
+    error = ""
+    result: object = None
+    try:
+        with scope(registry=registry, hooks=hooks):
+            result = Runtime(registry=registry).run(invocation)
+    except PhiError as exc:
+        if not args.as_json:
+            raise
+        error = str(exc)
     if args.as_json:
-        print(json.dumps({"result": result, "trace": trace.summary()}, indent=2))
+        payload = _run_payload(result, error, trace, registry, canonical)
+        print(json.dumps(payload, indent=2))
     else:
         print(result)
-    return 0
+    return 1 if error else 0
 
 
 def _cmd_tui(

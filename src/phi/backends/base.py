@@ -1,12 +1,12 @@
 """Abstract Backend contract, model metadata value, and availability status wire model."""
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from phi.backends.auth import AuthStatus
-from phi.core.models import Completion, Effort, Message
+from phi.core.models import Completion, Effort, Message, Prices
 
 
 class BackendStatus(BaseModel):
@@ -30,6 +30,7 @@ class ModelInfo:
     open_weights: bool = False
     supported_efforts: tuple[Effort, ...] = ()
     default_effort: Effort | None = None
+    prices: Prices = field(default_factory=Prices)
 
 
 class Backend(ABC):

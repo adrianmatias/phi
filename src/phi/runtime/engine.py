@@ -235,9 +235,7 @@ class PromptBuilder:
             messages = list(invocation.prefix_messages)
             if messages[-1].role is Role.USER:
                 messages.append(Message(role=Role.ASSISTANT, content="Paused before completion."))
-            messages.append(
-                Message(role=Role.USER, content=f"{FRESH_REPL_NOTE}\n\n{user_text}")
-            )
+            messages.append(Message(role=Role.USER, content=f"{FRESH_REPL_NOTE}\n\n{user_text}"))
             return messages
         static_prefix = invocation.system_prefix or system_prefix
         system_text = f"{SYSTEM_PROMPT}\n\n{static_prefix}" if static_prefix else SYSTEM_PROMPT

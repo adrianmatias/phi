@@ -101,6 +101,24 @@ class Usage(BaseModel):
         )
 
 
+@dataclass(frozen=True, slots=True)
+class Prices:
+    """Vendor list prices in USD per 1M tokens: uncached input, cached input, and output."""
+
+    uncached_in: float = 0.0
+    cached_in: float = 0.0
+    out: float = 0.0
+
+    def usd(self, usage: Usage) -> float:
+        """Estimate the USD cost of one Usage at these prices, cached input priced separately."""
+        uncached = max(0, usage.input_tokens - usage.cached_tokens)
+        return (
+            uncached * self.uncached_in
+            + usage.cached_tokens * self.cached_in
+            + usage.output_tokens * self.out
+        ) / 1_000_000
+
+
 class Completion(BaseModel):
     """Single model turn returned by a Backend."""
 

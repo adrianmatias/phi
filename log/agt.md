@@ -1375,3 +1375,37 @@ Closed `log/mat.md:325`: "take 1 as checkpoint and then 2" — (1) commit and pu
   2026-12-14 benchmark page, `c10` updated (open, now testable), `now.md` rewritten.
 - **Verified:** `uv run python -m ci gates` **13/13 green**, `--prove` **13/13 rejected**,
   `uv run pytest` **58/58**.
+
+
+## round 46 — $1 budget per harness eval, error tracking, and a parallel 5-task Terminal-Bench slice
+
+mat's prompt: *"budget: 1 usd per harness eval; track data to allow error inspection to feed later
+rounds of optimization; if a complete test round is available, eval in parallel."*
+
+- **Prices in the domain.** `Prices(uncached_in, cached_in, out)` (frozen dataclass, `usd(usage)`
+  prices cached input separately) in `core/models.py`; `ModelInfo.prices` on the catalog —
+  `deepseek:deepseek-flash` 0.15/0.015/0.60, `openrouter:minimax/minimax-m4` 0.80/0.05/3.10,
+  `openrouter:deepseek/deepseek-v4.1-flash-1214` 0.15/0.003/0.60 — merged in `_merge_entry`;
+  `BackendRegistry.prices_for(spec)`. `BudgetPool(max_turns, max_tokens, max_usd, prices)` raises
+  `BudgetExceededError("cost budget exceeded: $x > $y")`; `phi run --max-usd` (and the TUI flag
+  table) thread the registry's price sheet into it.
+- **Error inspection.** `phi run --json` now emits `{"result","error","usage","cost_usd","trace"}`:
+  a `PhiError` is caught inside `_cmd_run` and returned inside that payload with exit 1, so a
+  turn-cap or budget stop is data, not lost stderr. `PhiAgent._record_usage` reads it into Harbor's
+  `AgentContext` (`n_input_tokens`, `n_cache_tokens`, `n_output_tokens`, `cost_usd`) and stores the
+  error in `context.metadata`.
+- **Adapter defaults** for repo-scale tasks: `max_turns` 60 → 200 (≤ 400), `timeout` 180 → 300,
+  new `max_usd` (0 = unlimited). Wheel rebuilt; smoke `hello` → reward 1.0 with
+  `usage 1095/217/640`, `cost_usd 0.000208`.
+- **Parallel slice launched:** `harbor run -d terminal-bench/terminal-bench@5 -l 5 -n 5 -a
+  phi_harbor_agent:PhiAgent -m deepseek:deepseek-flash --ak effort=high --ak max_turns=200 --ak
+  max_usd=1.0 --ak timeout=300 -o /tmp/htask/tb-slice1`. First result: `gsea-proteomics` reward
+  **0.0** with 11/16 checks passing (5 failing: positive-correlation entries, borderline nom_p,
+  leading-edge size, leading-edge intersection, top protein) — a genuine wrong answer at **$0.0346**
+  (452,702 in / 425,600 cached / 40,297 out) and `error == ""`. `fp8-rmsnorm-gemm` failed in docker
+  compose (task asks for an H100 GPU; rootless Docker has none) — infra, not harness. Three trials
+  were still running at close.
+- **Docs & proof:** `wiki/benchmarks/terminal-bench.md` (round-46 section), `wiki/conjectures.md`
+  `c10` updated, `now.md` rewritten, `domain.md` re-rendered (`Prices`), `tests/test_cli.py` covers
+  the new payload and the `--max-usd` stop. `uv run python -m ci gates` **13/13 green**, `--prove`
+  **13/13 rejected**, `uv run pytest` **59/59**.

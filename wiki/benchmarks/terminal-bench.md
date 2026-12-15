@@ -52,3 +52,37 @@ agents — which is exactly why running it ourselves is the only comparison avai
   Docker (overlayfs, cgroup v2).
 - Record `reward`, `agent_result` tokens, and the reason for a zero (`max_turns` vs test failure)
   separately — a 0 from a turn cap is a different signal from a 0 from a failed test.
+
+
+## round 46 — a $1 per-eval budget, error tracking, and the first parallel slice (2026-12-15)
+
+mat's three asks: *budget: 1 usd per harness eval; track data to allow error inspection;
+if a complete test round is available, eval in parallel.*
+
+- **Price sheet is code now.** `Prices(uncached_in, cached_in, out)` in `core/models.py` (USD per 1M
+  tokens, `usd(usage)` prices cached input separately), `ModelInfo.prices` filled for
+  `deepseek:deepseek-flash` (0.15 / 0.015 / 0.60), `openrouter:minimax/minimax-m4` (0.80 / 0.05 /
+  3.10) and `openrouter:deepseek/deepseek-v4.1-flash-1214` (0.15 / 0.003 / 0.60);
+  `BackendRegistry.prices_for(spec)`. `BudgetPool` gained `max_usd` + `prices` (raises
+  `BudgetExceededError("cost budget exceeded: ...")`); `phi run --max-usd` hooks it to the resolved
+  model's prices.
+- **Error inspection in the payload.** `phi run --json` is now
+  `{"result", "error", "usage": {input,output,cached}, "cost_usd", "trace"}` — a `PhiError` keeps
+  the JSON shape with `error` filled and exit 1, so the Harbor adapter records the refusal as data
+  rather than losing stdout. `PhiAgent._record_usage` copies tokens + `cost_usd` into Harbor's
+  `AgentContext` and the phi error into `context.metadata["error"]`.
+- **Adapter defaults raised** for repo-scale tasks: `max_turns` 60 → 200 (bound ≤ 400), `timeout`
+  180 → 300, plus `--ak max_usd=1.0`.
+- **Smoke proved the wiring:** local `hello` → reward 1.0, `usage 1095/217/640`, `cost_usd
+  0.000208` captured in `AgentContext`.
+- **Slice launched in parallel:** `harbor run -d terminal-bench/terminal-bench@5 -l 5 -n 5 ...`,
+  job dir `/tmp/htask/tb-slice1/phi-tb-slice1`. First trial to finish: **`gsea-proteomics` reward
+  0.0** — 11/16 checks pass, 5 fail (`test_positive_correlation_entries`,
+  `test_borderline_groups_nom_p`, `test_leading_edge_size_per_group`,
+  `test_leading_edge_intersection`, `test_top_protein_per_group`), cost **$0.0346** for 452,702 in
+  / 425,600 cached / 40,297 out, `error == ""` (a real wrong-answer, not a turn cap).
+  `fp8-rmsnorm-gemm` errored before any turn: it requests an H100 GPU and rootless Docker has none —
+  an infra error, not a phi datum. The remaining three were still running when this round closed.
+- **Protocol note for the next round:** read `/tmp/htask/tb-slice1/phi-tb-slice1/result.json` and
+  each `*/result.json` + `agent/phi_debug.json`; a GPU-requesting task must be recorded as an
+  environment error (not counted as a harness failure).

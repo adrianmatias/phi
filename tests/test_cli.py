@@ -13,7 +13,7 @@ from phi.backends.base import Backend, BackendStatus
 from phi.backends.registry import BackendRegistry
 from phi.cli.main import main
 from phi.cli.worker import main as worker_main
-from phi.core.models import Completion, Effort, Message
+from phi.core.models import Completion, Effort, Message, Usage
 from phi.repl.protocol import FrameKind, WireFrame
 from phi.tui.session import SessionStore
 
@@ -66,6 +66,9 @@ def test_cli_run_end_to_end_and_error_exit(
     assert main(["run", "multiply", "--json"], registry=registry) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["result"] == 42
+    assert payload["error"] == ""
+    assert set(payload["usage"]) == {"input_tokens", "output_tokens", "cached_tokens"}
+    assert payload["cost_usd"] == 0.0
     assert len(payload["trace"]) >= 4
 
     assert main(["run", "fail", "--backend", "missing:v1"], registry=registry) == 1
@@ -111,3 +114,51 @@ def test_cli_plain_phi_accepts_tui_flags(
     assert main(["-l"], registry, store) == 0
     resumed_out = capsys.readouterr().out
     assert "multiply" in resumed_out
+
+
+class _LoopedBackend(_EchoCodeBackend):
+    """A backend that never finishes, so the USD cap must stop the invocation."""
+
+    provider = "deepseek"
+    default_model = "deepseek-flash"
+
+    def complete(
+        self,
+        messages: tuple[Message, ...],
+        model: str = "",
+        effort: Effort = Effort.MEDIUM,
+    ) -> Completion:
+        _ = messages, effort
+        return Completion(
+            text="```python\nprint(1)\n```",
+            model=model or self.default_model,
+            usage=Usage(input_tokens=10_000, output_tokens=10_000),
+        )
+
+
+def test_cli_run_json_reports_error_and_enforces_max_usd(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`run --json` keeps the payload on a hook refusal and `--max-usd` stops a runaway loop."""
+    looping = BackendRegistry()
+    looping.register(_LoopedBackend())
+    code = main(
+        [
+            "run",
+            "loop",
+            "--backend",
+            "deepseek:deepseek-flash",
+            "--json",
+            "--max-turns",
+            "5",
+            "--max-usd",
+            "0.001",
+        ],
+        registry=looping,
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert "cost budget exceeded" in payload["error"]
+    assert payload["result"] is None
+    assert payload["trace"]
+    assert payload["usage"]["output_tokens"] == 10_000

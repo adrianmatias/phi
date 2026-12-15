@@ -71,7 +71,7 @@ Sovereign model backends: unified Backend protocol over direct HTTP APIs and off
 | `RotationResult` | wire |  |  | Confirmation returned after setting or rotating a stored provider secret. |
 | `CredentialStore` | component |  |  | Atomic, 0600-permission local credential store with env-var precedence and rotation tracking. |
 | `BackendStatus` | wire |  |  | Availability snapshot for one registered backend provider on this machine. |
-| `ModelInfo` | value |  | Effort | Known or discovered model preset, context window, openness, and effort capabilities. |
+| `ModelInfo` | value |  | Effort, Prices | Known or discovered model preset, context window, openness, and effort capabilities. |
 | `Backend` | component |  |  | Uniform completion interface shared by direct HTTP APIs and official CLI plan bridges. |
 | `CliSpec` | value |  | Effort | Declarative invocation contract for one official headless provider CLI. |
 | `CliBackend` | component | Backend |  | Executes one sanctioned vendor CLI in headless print mode under the user's plan. |
@@ -104,6 +104,7 @@ The kernel: typed errors, wire models, transcript state, and lifecycle event val
 | `Effort` | vocabulary |  |  | Reasoning effort level forwarded to backends that support configurable thinking depth. |
 | `Message` | wire |  | Role | One message sent to a model backend. |
 | `Usage` | wire |  |  | Token counts reported by a backend for a single completion. |
+| `Prices` | value |  |  | Vendor list prices in USD per 1M tokens: uncached input, cached input, and output. |
 | `Completion` | wire |  | Usage | Single model turn returned by a Backend. |
 | `Turn` | wire |  |  | One REPL step recorded in the transparent transcript exposed to the model. |
 | `Invocation` | wire |  | Effort, Message | Parameters describing a single invoke call. |
@@ -122,7 +123,7 @@ Composable lifecycle hooks: typed-effect observers that constrain, validate, and
 | `Hook` | component |  |  | Composable lifecycle interceptor that observes a StepEvent and returns a typed Effect. |
 | `CompositeHook` | component | Hook |  | Algebraic composition of multiple Hooks executed left-to-right as a single Hook. |
 | `RecursionLimit` | component | Hook |  | Guards recursive invoke depth across nested sub-invokes. |
-| `BudgetPool` | component | Hook |  | Shared turn and token budget enforced across an invocation tree. |
+| `BudgetPool` | component | Hook |  | Shared turn, token, and USD budget enforced across an invocation tree. |
 | `ReturnType` | component | Hook |  | Validates the value passed to done(value) against a Pydantic-compatible type. |
 | `TraceHook` | component | Hook |  | Records every lifecycle StepEvent in memory for inspection and replay. |
 | `InterruptController` | component |  |  | Thread-safe multi-level interruption coordinator across root and delegated sessions. |

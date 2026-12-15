@@ -312,7 +312,11 @@ class CliBackend(Backend):
             args.extend([self.spec.model_flag, resolved])
         # A vendor slug that already encodes its level (`gemini-4-neon-xhigh`) refuses a second
         # `--effort` with the same level: agy exits 1 with "conflicts with --effort=...".
-        if self.spec.effort_flag and effort is not Effort.MEDIUM and not self._slug_has_effort(resolved):
+        if (
+            self.spec.effort_flag
+            and effort is not Effort.MEDIUM
+            and not self._slug_has_effort(resolved)
+        ):
             args.extend([self.spec.effort_flag, str(effort)])
         return args
 

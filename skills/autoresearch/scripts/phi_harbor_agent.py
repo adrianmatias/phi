@@ -36,8 +36,11 @@ class PhiAgentOptions(AgentOptions):
     api_key_name: str = Field(default="DEEPSEEK_API_KEY", description="Env var name for the key.")
     api_key: str = Field(default="", description="API key value injected into the task env.")
     effort: str = Field(default="high", description="Reasoning effort for the backend.")
-    max_turns: Annotated[int, Field(ge=1, le=200)] = Field(default=60)
-    timeout: Annotated[int, Field(ge=30, le=3600)] = Field(default=180)
+    max_turns: Annotated[int, Field(ge=1, le=400)] = Field(default=200)
+    timeout: Annotated[int, Field(ge=30, le=3600)] = Field(default=300)
+    max_usd: Annotated[float, Field(ge=0.0, le=100.0)] = Field(
+        default=0.0, description="USD cap (0 = unlimited)."
+    )
 
 
 class PhiAgent(BaseAgent):
@@ -98,7 +101,8 @@ class PhiAgent(BaseAgent):
             'export PATH="$HOME/.local/bin:$PATH"; '
             f"phi run --json --backend {shlex.quote(backend)} "
             f"--effort {shlex.quote(options.effort)} "
-            f"--max-turns {options.max_turns} --timeout {options.timeout} {quoted}"
+            f"--max-turns {options.max_turns} --timeout {options.timeout} "
+            f"--max-usd {options.max_usd} {quoted}"
         )
         debug: dict[str, Any] = {"command": command, "backend": backend}
         try:
@@ -124,7 +128,7 @@ class PhiAgent(BaseAgent):
 
     @staticmethod
     def _record_usage(stdout: str, context: AgentContext) -> None:
-        """Copy phi's `--json` trace usage into Harbor's AgentContext."""
+        """Copy phi's `--json` payload (usage, cost, error) into Harbor's AgentContext."""
         text = stdout.strip()
         start = text.find("{")
         if start < 0:
@@ -133,17 +137,11 @@ class PhiAgent(BaseAgent):
             data: dict[str, Any] = json.loads(text[start:])
         except Exception:
             return
-        trace = data.get("trace")
-        if not isinstance(trace, list):
+        usage = data.get("usage")
+        if not isinstance(usage, dict):
             return
-        input_tokens = output_tokens = cached = turns = 0
-        for event in trace:
-            if isinstance(event, dict) and event.get("kind") == "model_exit":
-                turns += 1
-                input_tokens += int(event.get("input_tokens", 0) or 0)
-                output_tokens += int(event.get("output_tokens", 0) or 0)
-                cached += int(event.get("cached_tokens", 0) or 0)
-        if turns:
-            context.n_input_tokens = input_tokens
-            context.n_cache_tokens = cached
-            context.n_output_tokens = output_tokens
+        context.n_input_tokens = int(usage.get("input_tokens", 0) or 0)
+        context.n_cache_tokens = int(usage.get("cached_tokens", 0) or 0)
+        context.n_output_tokens = int(usage.get("output_tokens", 0) or 0)
+        context.cost_usd = float(data.get("cost_usd", 0.0) or 0.0)
+        context.metadata = {"error": data.get("error", "")}
