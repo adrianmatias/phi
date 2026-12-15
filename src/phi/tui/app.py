@@ -43,6 +43,9 @@ from phi.tui.vocab import TUI_CONST, ModalKind, SlashCommand
 
 CHARS_PER_TOKEN = 4
 HISTORY_WINDOW = 6
+# Compact only when the raw prefix nears the model's context window: every compaction
+# throws away the KV-cache prefix, so it must be rare, not a routine trim.
+PREFIX_COMPACT_RATIO = 0.75
 DEFAULT_TUI_MAX_TURNS = TUI_CONST.default_max_turns
 DEFAULT_TUI_TIMEOUT = TUI_CONST.default_timeout_seconds
 
@@ -546,6 +549,20 @@ class TuiApp:
         telemetry = self._collect_usage(trace, prompt, duration_ms, status=outcome_status)
         delegations = self._record_exchange(prompt, answer_text, trace, telemetry)
         self._render_completion(answer_text, root_stdout, delegations)
+        self._auto_compact_prefix()
+
+    def _auto_compact_prefix(self) -> None:
+        """Drop the raw prefix only once it nears the active model's context window."""
+        budget = int(self.session.stats.context_window * CHARS_PER_TOKEN * PREFIX_COMPACT_RATIO)
+        chars = sum(len(m.content) for m in self.session.messages)
+        if chars <= budget:
+            return
+        self.session = self.session.model_copy(update={"messages": []})
+        self.store.save(self.session)
+        self._write(
+            f"auto-compacted message prefix ({chars:,} chars over {budget:,} budget; "
+            f"{len(self.session.exchanges)} exchange(s) retained as summary context)"
+        )
 
     def _run_delegations(self, tasks: tuple[str, ...]) -> None:
         trace = TraceHook()

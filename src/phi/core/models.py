@@ -226,6 +226,7 @@ class StepEvent:
     output: str = ""
     stdout: str = ""
     error: str = ""
+    protocol_error: bool = False
     result: JsonValue = None
     run_id: str = ""
     model: str = ""

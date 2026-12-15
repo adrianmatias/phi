@@ -531,6 +531,22 @@ def test_code_extractor_handles_inner_fences_prose_doubled_fences_and_dsml_hygie
     assert "DSML/XML tool-call markup is not supported" in bad_dsml.seen_messages[1][-1].content
     assert "SyntaxError" in bad_dsml.seen_messages[2][-1].content
 
+    # 3) Valid Python that merely mentions a DSML marker inside a string literal runs untouched
+    bar = "\uff5c"
+    quoted = ScriptedBackend(
+        "quoted-dsml",
+        [
+            "```python\n"
+            f"marker = '<{bar}DSML{bar} calls>'\n"
+            "print(len(marker))\n"
+            "```",
+            "```python\ndone('ran-with-marker')\n```",
+        ],
+    )
+    with scope(backend=quoted):
+        assert invoke("Quote a DSML marker in Python") == "ran-with-marker"
+    assert "DSML/XML tool-call markup is not supported" not in quoted.seen_messages[1][-1].content
+
 
 def test_observation_pruning_variable_cap_and_advisory_repeat_guard() -> None:
     """Oversized stdout is pruned head+tail, variable list is capped, and repeat loops get nudged."""

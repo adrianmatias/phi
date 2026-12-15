@@ -48,6 +48,11 @@ REPEAT_ERROR_THRESHOLD = 3
 MAX_CONSECUTIVE_REPL_FAILURES = 3
 MAX_CONSECUTIVE_EMPTY_TURNS = 3
 CHILD_MAX_TURNS = 40
+# A resumed session always starts a new worker: prior turn variables no longer exist.
+FRESH_REPL_NOTE = (
+    "Note: this run starts a fresh REPL namespace; variables created in earlier turns are gone. "
+    "Only the bound input variables listed below exist until you rebind them."
+)
 
 SYSTEM_PROMPT = (
     "You are phi, a minimal Python code-mode agent running inside an isolated REPL.\n"
@@ -187,6 +192,11 @@ class CodeExtractor:
         return bool(DSML_TAG_RE.search(source))
 
     @classmethod
+    def is_rejected_markup(cls, source: str) -> bool:
+        """Return True only for DSML markup that is not valid Python (quoted markers are legal)."""
+        return cls.is_dsml_markup(source) and cls._compile_status(source) != "ok"
+
+    @classmethod
     def sanitize_history(cls, raw: str, extracted: str) -> str:
         """Strip DSML wrappers before appending to history so prior turns never reinforce DSML."""
         if not cls.is_dsml_markup(raw):
@@ -225,7 +235,9 @@ class PromptBuilder:
             messages = list(invocation.prefix_messages)
             if messages[-1].role is Role.USER:
                 messages.append(Message(role=Role.ASSISTANT, content="Paused before completion."))
-            messages.append(Message(role=Role.USER, content=user_text))
+            messages.append(
+                Message(role=Role.USER, content=f"{FRESH_REPL_NOTE}\n\n{user_text}")
+            )
             return messages
         static_prefix = invocation.system_prefix or system_prefix
         system_text = f"{SYSTEM_PROMPT}\n\n{static_prefix}" if static_prefix else SYSTEM_PROMPT
@@ -436,19 +448,21 @@ class Runtime:
                     f"model returned no executable Python for {state.empty_turns} consecutive turns"
                 )
             return EvalResponse(
+                protocol_error=True,
                 error=(
                     "No executable Python code found in completion. "
                     "Emit a single ```python ... ``` block (and call done(value) when finished)."
-                )
+                ),
             )
         state.empty_turns = 0
-        if CodeExtractor.is_dsml_markup(source):
+        if CodeExtractor.is_rejected_markup(source):
             return EvalResponse(
+                protocol_error=True,
                 error=(
                     "DSML/XML tool-call markup is not supported in phi. "
                     "Write plain Python inside a ```python ... ``` block "
                     "(use stdlib, delegate(), swarm(), or done(value))."
-                )
+                ),
             )
         return None
 
@@ -571,6 +585,7 @@ class Runtime:
                 output=obs,
                 stdout=response.stdout,
                 error=response.error or response.stderr,
+                protocol_error=response.protocol_error,
             ),
         )
         stored_reply = CodeExtractor.sanitize_history(completion.text, source)

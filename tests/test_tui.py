@@ -852,6 +852,54 @@ def test_kv_prefix_cache_invariants_across_prompts_resume_children_and_compact(
     assert "Conversation so far:" in seen[4][1].content
 
 
+def test_tui_auto_compacts_oversized_message_prefix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A prefix above its context-window budget is dropped to exchange summaries."""
+    from phi.tui import app as app_module
+
+    monkeypatch.setattr(app_module, "PREFIX_COMPACT_RATIO", 0.0005)
+    seen: list[int] = []
+
+    class _BigBackend(Backend):
+        provider = "big"
+        default_model = "v1"
+
+        def complete(
+            self,
+            messages: tuple[Message, ...],
+            model: str = "",
+            effort: Effort = Effort.MEDIUM,
+        ) -> Completion:
+            _ = effort
+            seen.append(sum(len(m.content) for m in messages))
+            return Completion(
+                text="```python\ndone('x' * 400)\n```",
+                model=model or self.default_model,
+                usage=Usage(input_tokens=10, output_tokens=10, cached_tokens=0),
+            )
+
+        def status(self) -> BackendStatus:
+            return BackendStatus(provider="big", kind="test", available=True, detail="big")
+
+        def auth_status(self) -> AuthStatus:
+            return AuthStatus(provider="big", source=AuthSource.LOCAL, available=True)
+
+    registry = BackendRegistry()
+    registry.register(_BigBackend())
+    store = SessionStore(tmp_path / "sessions")
+    out = io.StringIO()
+    app = TuiApp(
+        config=TuiConfig(backend_spec="big:v1"),
+        registry=registry,
+        store=store,
+        streams=TuiStreams(io.StringIO("first\nsecond\n/exit\n"), out),
+    )
+    assert app.run() == 0
+    assert "auto-compacted message prefix" in out.getvalue()
+    assert app.session.messages == []
+    assert len(app.session.exchanges) == 2
+    assert len(seen) == 2 and seen[1] < seen[0] + 2_000
+
+
 def test_enriched_session_metadata_live_refresh_title_and_search(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1071,6 +1119,43 @@ def test_markdown_renderer_and_zoomable_hierarchical_observability(
     assert "print('ls')" in rendered_noise
     assert "README.md" in rendered_noise
     assert "errors.py" not in rendered_noise
+
+    # Protocol nudges (DSML markup, empty code) render as dim note, not as a red ✗ failure.
+    nudge_out = _FakeTty()
+    nudge_hook = ActivityHook(nudge_out, TuiRenderer(color=False))
+    nudge_hook.on_event(
+        StepEvent(
+            EventKind.EXEC_EXIT,
+            0,
+            3,
+            "nudge",
+            code="",
+            error="DSML/XML tool-call markup is not supported in phi.",
+            protocol_error=True,
+        )
+    )
+    nudge_text = nudge_out.getvalue()
+    # Normal zoom: the step line names the slip (`no python`) without a red ✗ or an error dump.
+    assert "DSML/XML tool-call markup" not in nudge_text
+    assert "✗" not in nudge_text
+    # Verbose zoom still shows the full nudge text for diagnosis, styled as a dim note.
+    verbose_out = _FakeTty()
+    verbose_hook = ActivityHook(verbose_out, TuiRenderer(color=False))
+    verbose_hook.zoom = TraceZoom.VERBOSE
+    verbose_hook.on_event(
+        StepEvent(
+            EventKind.EXEC_EXIT,
+            0,
+            3,
+            "nudge",
+            code="",
+            error="DSML/XML tool-call markup is not supported in phi.",
+            protocol_error=True,
+        )
+    )
+    verbose_text = verbose_out.getvalue()
+    assert "DSML/XML tool-call markup" in verbose_text
+    assert "✗" not in verbose_text
 
 
 def test_key_reader_over_real_pty_decodes_arrows_escape_and_utf8() -> None:

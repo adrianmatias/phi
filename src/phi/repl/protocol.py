@@ -54,6 +54,10 @@ class EvalResponse(BaseModel):
     stdout: str = Field(default="", description="Captured standard output from the block.")
     stderr: str = Field(default="", description="Captured standard error from the block.")
     error: str = Field(default="", description="Syntax or runtime traceback, empty on success.")
+    protocol_error: bool = Field(
+        default=False,
+        description="True when the error is a protocol nudge (DSML markup or empty code) rather than a code failure.",
+    )
     done: bool = Field(default=False, description="True if code terminated via done(value).")
     value: JsonValue = Field(default=None, description="JSON-serializable argument passed to done.")
     variables: list[str] = Field(

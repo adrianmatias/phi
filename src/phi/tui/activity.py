@@ -313,7 +313,7 @@ class ActivityHook(Hook):
         if self.zoom is TraceZoom.VERBOSE and event.code.strip():
             self._emit_code_lines(event.code, branch_pad)
         if event.error.strip():
-            self._emit_preview_lines(event.error, branch_pad, is_error=True)
+            self._emit_preview_lines(event.error, branch_pad, is_error=not event.protocol_error)
             return
         if event.stdout.strip():
             self._emit_preview_lines(event.stdout, branch_pad, is_error=False)
@@ -321,13 +321,15 @@ class ActivityHook(Hook):
     def _should_emit_details(self, event: StepEvent) -> bool:
         if self.zoom is TraceZoom.VERBOSE:
             return True
+        if event.protocol_error:
+            return False
         return self.zoom is TraceZoom.NORMAL and (event.depth == 0 or bool(event.error.strip()))
 
     def _emit_exec_exit(self, event: StepEvent) -> None:
         if event.depth > 0 and self.zoom is TraceZoom.COMPACT:
             return
         pad = self._tree_prefix(event.depth)
-        has_err = bool(event.error.strip())
+        has_err = bool(event.error.strip()) and not event.protocol_error
         tag = f"d{event.depth}·t{event.turn}" if event.depth > 0 else f"t{event.turn}"
         code_hint = self._snippet(self._renderer.code_preview(event.code, fallback="(no python)"))
         meta = self._format_turn_meta(event)
