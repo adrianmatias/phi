@@ -33,7 +33,7 @@ Machine-local: edit the right columns when providers change; skills speak in rol
 |---|---|---|
 | director | mat | — |
 | integrator | `claude-opus` (plan, fixed cost) or `gemini-4` (plan / API) | high |
-| lane | `deepseek-v4.1-flash` (DeepSeek) or `minimax-m4` (OpenRouter): top open models | high/max |
+| lane | `deepseek-v4.1-flash` (DeepSeek): top open model | high/max |
 | critic | distinct family from author (`claude-opus` ↔ `gemini-4` ↔ `deepseek-v4.1-flash`) | high |
 
 The default is one session, direct. Never run parallel lanes on a plan quota, and meter
@@ -60,6 +60,7 @@ starting; fix a skill when it was wrong, and propose the fix to ini when it hold
 | `compress` | a round ends, or code, docs or skills have grown |
 | `dream` | logs outpace docs or wiki, or `wiki/conjectures.md` stalls: replay, pair, judge |
 | `harvest` | a lesson holds beyond this project, or ini has moved on |
+| `autoresearch` | a benchmark round: state the bet, freeze the fold, try, measure, keep or discard |
 
 ## gates
 

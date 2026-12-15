@@ -254,3 +254,72 @@ src/phi/tui/render.py:135 is an antipattern, single point declaration enums and 
 
 - commit push
 - llm-deam
+
+## prompt
+
+tui trace
+## note
+
+- i am more familiar with dsh modes cordis/creator/pct/minimal. help me understand the malleable composition of repl in phi in relation to them. i remind @jeremyphoward mentioning that allowing the llm to interact with and run a jupyter notebook was a great idea. seems to have a paralelism too.
+- would you consider the ontology too interconnected? intimacy, decoupling, good-abstractions, consistency-vs-modularity? discuss based on the principles and persistent takes on my approach
+- too many repeated log lines for
+>     │  ✗ DSML/XML tool-call markup is not supported in phi. Write plain Python inside a ```python ... ``` block (use stdlib, delegate(), swarm(), or done…
+
+>       │  ✗ No executable Python code found in completion. Emit a single ```python ... ``` block (and call done(value) when finished).
+- seems to flag a persistent issue or need to decrease the log severity for them
+- i can not see the outcome of the prompted llm-dream round
+- do not focus any longer on minimax-m4, it seems far behind DeepSeek-V4.1-Flash-1214.
+
+
+## prompt
+
+- prepare more rounds of pi-autoresearch to continue benchmarks
+- you may need more conjectures/dreams/reflection in advance to support the next rounds
+- digest the interpretations about the malleable repl and ontology connectivity
+- the auto-compactation at 200k tokens seems premature to me. too freq and too harming to cache hits
+- the objective of the consolidation and optimization is to provide insights for the human surface in the readme and validation of the utility of the thesis and implementation of phi. omarchy thesis is similar. Jack Dorsey also mentioned recently that harness is a temporary solution to the incipient capabilities of the current llms. my bet is that naked harness will benefit better of the llm evolution in the comming weeks/moths. somehow hermes seems to suffer in hindsight, having worse performance in this benchmark against more minimal harnesses. early 2026 hermes was ahead from claude-code on my use cases. but seems too bloated to absorb the gains of recent llms.
+- go, man! this is getting beautiful
+
+## prompt
+
+- next path 2: go for the round-3
+- the cache hit rate seems impressive at 99% as of now
+
+## prompt
+
+- we have mentioned the eval saturation even at the dialog in oof. this is a problem because masks the accuracy differences across harnesses. we should dive better into the dataset/eval. my usecases are wider, but lack ground truth. a synthetic dataset or llm-as-a-judge would unlock. another approach would be harder public datasets for code. but frontier models saturate most of the light ones. maybe another options could be the self-supervised variant, in the shape of planted defects in code tasks. plant subtle defects on perfect code and try to find them. make sure not other detectable defects are available unlabeled to avoid contaminating the experiment.
+
+## prompt
+
+ 2 Build R5 (compositional defects, 120–200 LOC) or R5-J (LLM-judge on your open-ended work with a frozen rubric).
+
+## prompt
+
+at that token cost i would say we are not saturating the benchmark. we should need longer horizon tasks to saturate. i would only trust cost comparison if the accuracy band is less than perfect. R6 and R6-J seem both good paths. do not engage in comparison until finding a staurating task set.
+
+## prompt
+
+the efficiency in turns and token count reveals the expressivity and compactness of phi. it is counter-intuitive that the cost is higher while fewer tokens and high cache hit rate.
+take these considerations and reflect around error inspection
+
+## prompt
+
+r6-j would add many moving parts and subjectivity. try saturating with harder repo-level/agentic problems
+consider gemini-neon-xhigh as dataset creator
+
+## prompt
+
+the delegated gemini-neon-xhigh are not working
+## prompt
+
+jaz and freehand report benchmarks, i guess they are not saturated. there are publick benchmarks out there, for instance https://openrouter.ai/benchmarks.
+if the public nature invalidates the oof, that would be a problem
+at some point i would be confortable having custom datasets on the r6-j path. maybe is a solid path if we solve the moving parts and accept this is optimized for my work and domain. so far, the experience and power of phi is better than what i would expect after a week since birth.
+
+# 2026-12-15
+## prompt
+
+- any alternative requiring fewer auth than sudo usermod -aG docker $USER i can run commands in another term if you propose
+## prompt
+
+- take 1 as checkpoint and then 2
