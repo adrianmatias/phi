@@ -34,20 +34,20 @@ _CLAUDE_EFFORTS: tuple[Effort, ...] = (
 
 MODEL_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo(
-        "openrouter:minimax/minimax-m4",
-        1_000_000,
-        "MiniMax M4 (1M ctx, 66B/2.74T top efficient open model)",
-        open_weights=True,
-        supported_efforts=_MM4_EFFORTS,
-        default_effort=Effort.MAX,
-    ),
-    ModelInfo(
         "deepseek:deepseek-flash",
         1_048_576,
-        "DeepSeek V4.1 Flash 1214 (1M ctx, thinking, vision, cache)",
+        "DeepSeek V4.1 Flash 1214 (1M ctx, thinking, vision, cache; #1 open model)",
         open_weights=True,
         supported_efforts=_DS_EFFORTS,
         default_effort=Effort.HIGH,
+    ),
+    ModelInfo(
+        "openrouter:minimax/minimax-m4",
+        1_000_000,
+        "MiniMax M4 (1M ctx, open weights; benchmarked behind DeepSeek V4.1 Flash 1214)",
+        open_weights=True,
+        supported_efforts=_MM4_EFFORTS,
+        default_effort=Effort.MAX,
     ),
     ModelInfo(
         "deepseek:deepseek-v4-pro",

@@ -310,9 +310,19 @@ class CliBackend(Backend):
         args: list[str] = []
         if resolved and resolved != "default":
             args.extend([self.spec.model_flag, resolved])
-        if self.spec.effort_flag and effort is not Effort.MEDIUM:
+        # A vendor slug that already encodes its level (`gemini-4-neon-xhigh`) refuses a second
+        # `--effort` with the same level: agy exits 1 with "conflicts with --effort=...".
+        if self.spec.effort_flag and effort is not Effort.MEDIUM and not self._slug_has_effort(resolved):
             args.extend([self.spec.effort_flag, str(effort)])
         return args
+
+    @classmethod
+    def _slug_has_effort(cls, resolved: str) -> bool:
+        """True when the model slug already carries an effort suffix (`...-high`, `...-xhigh`)."""
+        base, _, tail = resolved.rpartition("-")
+        if not base:
+            return False
+        return Effort.parse_optional(tail) is not None
 
     def _prompt_args(self, prompt: str) -> list[str]:
         if not self.spec.prompt_flag:

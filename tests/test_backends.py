@@ -576,6 +576,28 @@ def test_cli_stream_json_warm_reuse_usage_timeout_and_cancel(tmp_path: Path) -> 
     assert decoded.usage.input_tokens == 13164
     assert decoded.usage.cached_tokens == 10973
 
+    # A slug that already encodes its level must not get a second --effort (agy rejects the pair).
+    slug_spec = CliSpec(
+        provider="agy-cli",
+        binary="agy",
+        base_args=(),
+        model_flag="--model",
+        effort_flag="--effort",
+    )
+    slug_backend = CliBackend(slug_spec)
+    assert slug_backend.build_stream_command("gemini-4-neon-xhigh", effort=Effort.MAX) == [
+        "agy",
+        "--model",
+        "gemini-4-neon-xhigh",
+    ]
+    assert slug_backend.build_stream_command("gemini-4-neon", effort=Effort.HIGH) == [
+        "agy",
+        "--model",
+        "gemini-4-neon",
+        "--effort",
+        "high",
+    ]
+
 
 def test_minimax_m4_catalog_and_model_level_effort_discovery(
     monkeypatch: pytest.MonkeyPatch,
