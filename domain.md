@@ -124,6 +124,7 @@ Composable lifecycle hooks: typed-effect observers that constrain, validate, and
 | `CompositeHook` | component | Hook |  | Algebraic composition of multiple Hooks executed left-to-right as a single Hook. |
 | `RecursionLimit` | component | Hook |  | Guards recursive invoke depth across nested sub-invokes. |
 | `BudgetPool` | component | Hook |  | Shared turn, token, and USD budget enforced across an invocation tree. |
+| `ProgressHook` | component | Hook |  | Streams one compact JSON line per completed model turn so a live run is observable. |
 | `ReturnType` | component | Hook |  | Validates the value passed to done(value) against a Pydantic-compatible type. |
 | `TraceHook` | component | Hook |  | Records every lifecycle StepEvent in memory for inspection and replay. |
 | `InterruptController` | component |  |  | Thread-safe multi-level interruption coordinator across root and delegated sessions. |

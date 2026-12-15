@@ -1,7 +1,9 @@
 """Built-in composable Hook protocol (`a | b`), interrupts, and batteries."""
 
 import contextlib
+import json
 import threading
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
@@ -102,6 +104,51 @@ class BudgetPool(Hook):
             raise BudgetExceededError(f"token budget exceeded: {tokens} > {self.max_tokens}")
         if self.max_usd and usd > self.max_usd:
             raise BudgetExceededError(f"cost budget exceeded: ${usd:.4f} > ${self.max_usd:.2f}")
+        return Effect.ok()
+
+
+class ProgressHook(Hook):
+    """Streams one compact JSON line per completed model turn so a live run is observable."""
+
+    def __init__(
+        self,
+        prices: Prices | None = None,
+        sink: Callable[[str], None] | None = None,
+        path: str = "",
+    ) -> None:
+        self.prices = prices or Prices()
+        self.sink = sink
+        self.path = path
+        self.turns = 0
+        self.usd = 0.0
+        self.started = time.monotonic()
+        self._lock = threading.Lock()
+
+    def _record(self, event: StepEvent) -> dict[str, object]:
+        self.turns += 1
+        self.usd += self.prices.usd(event.usage)
+        return {
+            "run_id": event.run_id,
+            "depth": event.depth,
+            "turn": event.turn,
+            "input_tokens": event.usage.input_tokens,
+            "cached_tokens": event.usage.cached_tokens,
+            "output_tokens": event.usage.output_tokens,
+            "usd": round(self.usd, 6),
+            "elapsed_s": round(time.monotonic() - self.started, 1),
+        }
+
+    def on_event(self, event: StepEvent) -> Effect:
+        """Emit a JSON progress line on every MODEL_EXIT to the sink and/or append-only file."""
+        if event.kind is not EventKind.MODEL_EXIT:
+            return Effect.ok()
+        with self._lock:
+            line = json.dumps(self._record(event))
+            if self.path:
+                with open(self.path, "a", encoding="utf-8") as handle:
+                    handle.write(line + "\n")
+        if self.sink is not None:
+            self.sink(line)
         return Effect.ok()
 
 

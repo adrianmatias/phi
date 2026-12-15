@@ -86,3 +86,25 @@ if a complete test round is available, eval in parallel.*
 - **Protocol note for the next round:** read `/tmp/htask/tb-slice1/phi-tb-slice1/result.json` and
   each `*/result.json` + `agent/phi_debug.json`; a GPU-requesting task must be recorded as an
   environment error (not counted as a harness failure).
+
+
+## round 47 — observability of a running eval (2026-12-15)
+
+mat: *"deepseek keeps reporting ongoing cost, but i have no observability of the running tasks"*.
+
+- **`ProgressHook`** (`hooks/base.py`): on every `MODEL_EXIT` it writes one JSON line — `run_id,
+  depth, turn, input_tokens, cached_tokens, output_tokens, usd, elapsed_s` — to a sink and/or an
+  append-only file. `phi run --progress` streams it to stderr; `--progress-file <path>` appends to
+  a file (`tail -f` friendly, atomic line per turn).
+- **Harbor adapter**: `run()` passes `--progress-file /logs/agent/phi_progress.jsonl` and a
+  background `_poll_progress` task mirrors that file to the trial's `logs/phi_progress.jsonl`
+  every 60 s while the container runs — so an in-flight trial shows its turns, tokens, and USD
+  before it finishes.
+- **Cost/usage stay in the payload**: `{"result","error","usage","cost_usd","trace"}`.
+- **R6-J is kept** (`wiki/benchmarks/r6-j-fold.md`): open-ended prompts from mat's real work, a
+  frozen 5-criterion 0–4 rubric per task, a judge outside the arms (`gemini-4-neon-xhigh` via
+  `agy-cli`), a hand-scored agreement sample on 2 prompts, and no cost comparison unless the band
+  splits. Written, not yet run.
+- Slice 1 status at close: `gsea-proteomics` 0.0 (11/16, $0.0346, real wrong answer),
+  `fp8-rmsnorm-gemm` infra error (H100 GPU absent under rootless Docker), `formal-crypto`,
+  `vf2-speedup-networkx`, `vllm-deepseek-streaming` still running after ~1 h.

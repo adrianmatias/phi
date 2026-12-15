@@ -11,6 +11,7 @@ Harbor's `AgentContext`.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import shlex
 from pathlib import Path
@@ -25,6 +26,8 @@ from harbor.models.agent.context import AgentContext
 # The repo is cloned locally; a wheel is built and uploaded into the container because
 # `git+https://github.com/...` needs credentials the task container does not have.
 WHEEL_PATH = Path("/tmp/phi_wheel/phi-0.1.0-py3-none-any.whl")
+REMOTE_PROGRESS = "/logs/agent/phi_progress.jsonl"
+PROGRESS_POLL_SECONDS = 60.0
 REMOTE_WHEEL = "/tmp/phi-0.1.0-py3-none-any.whl"
 UV_INSTALL = "curl -LsSf https://astral.sh/uv/install.sh | sh"
 
@@ -102,9 +105,11 @@ class PhiAgent(BaseAgent):
             f"phi run --json --backend {shlex.quote(backend)} "
             f"--effort {shlex.quote(options.effort)} "
             f"--max-turns {options.max_turns} --timeout {options.timeout} "
-            f"--max-usd {options.max_usd} {quoted}"
+            f"--max-usd {options.max_usd} --progress-file {REMOTE_PROGRESS} {quoted}"
         )
         debug: dict[str, Any] = {"command": command, "backend": backend}
+        stop = asyncio.Event()
+        poller = asyncio.create_task(self._poll_progress(environment, stop))
         try:
             result = await environment.exec(
                 command=command,
@@ -118,6 +123,8 @@ class PhiAgent(BaseAgent):
             debug["exception"] = repr(exc)[:1000]
             raise
         finally:
+            stop.set()
+            poller.cancel()
             try:
                 (self.logs_dir / "phi_debug.json").write_text(
                     json.dumps(debug, indent=1)[:20000], encoding="utf-8"
@@ -125,6 +132,23 @@ class PhiAgent(BaseAgent):
             except Exception:
                 pass
         self._record_usage(getattr(result, "stdout", "") or "", context)
+
+    async def _poll_progress(self, environment: BaseEnvironment, stop: asyncio.Event) -> None:
+        """Mirror phi's in-container progress file to the trial logs while the agent runs."""
+        seen = ""
+        while not stop.is_set():
+            await asyncio.sleep(PROGRESS_POLL_SECONDS)
+            try:
+                probe = await environment.exec(command=f"cat {REMOTE_PROGRESS} 2>/dev/null")
+            except Exception:
+                continue
+            text = getattr(probe, "stdout", "") or ""
+            if text and text != seen:
+                seen = text
+                try:
+                    (self.logs_dir / "phi_progress.jsonl").write_text(text, encoding="utf-8")
+                except Exception:
+                    pass
 
     @staticmethod
     def _record_usage(stdout: str, context: AgentContext) -> None:

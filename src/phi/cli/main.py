@@ -10,7 +10,7 @@ from phi.backends.cli import CliBackend
 from phi.backends.registry import BackendRegistry
 from phi.core.errors import PhiError
 from phi.core.models import EFFORT_LEVELS, Effort, Invocation
-from phi.hooks.base import BudgetPool, RecursionLimit, TraceHook
+from phi.hooks.base import BudgetPool, ProgressHook, RecursionLimit, TraceHook
 from phi.runtime.engine import Runtime, scope
 from phi.tui.app import TuiApp, TuiConfig
 from phi.tui.session import SessionStore
@@ -111,6 +111,17 @@ def _add_shared_runtime_flags(
         type=float,
         default=argparse.SUPPRESS if suppress else 0.0,
         help="Shared USD cost budget across the invocation tree (0 = unlimited).",
+    )
+    parser.add_argument(
+        "--progress",
+        action="store_true",
+        default=argparse.SUPPRESS if suppress else False,
+        help="Emit one JSON progress line per model turn to stderr.",
+    )
+    parser.add_argument(
+        "--progress-file",
+        default=argparse.SUPPRESS if suppress else "",
+        help="Append one JSON progress line per model turn to this file (tail -f friendly).",
     )
 
 
@@ -265,10 +276,16 @@ def _cmd_run(registry: BackendRegistry, args: argparse.Namespace) -> int:
     canonical = BackendRegistry.canonical_spec(backend, resolved_model)
     effort = registry.validate_effort(canonical, Effort(args.effort) if args.effort else None)
     prices = registry.prices_for(canonical)
+    progress = ProgressHook(
+        prices=prices,
+        sink=(lambda line: print(line, file=sys.stderr, flush=True)) if args.progress else None,
+        path=args.progress_file,
+    )
     hooks = (
         RecursionLimit(args.max_depth),
         trace,
         BudgetPool(max_turns=args.max_turns * 4, max_usd=args.max_usd, prices=prices),
+        progress,
     )
     invocation = Invocation(
         task=args.task,

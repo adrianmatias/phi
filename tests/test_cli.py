@@ -162,3 +162,19 @@ def test_cli_run_json_reports_error_and_enforces_max_usd(
     assert payload["result"] is None
     assert payload["trace"]
     assert payload["usage"]["output_tokens"] == 10_000
+
+
+def test_cli_run_streams_progress_lines(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """`run --progress-file` appends one JSON line per completed model turn and keeps cost."""
+    registry = BackendRegistry()
+    registry.register(_EchoCodeBackend())
+    path = tmp_path / "progress.jsonl"
+    code = main(
+        ["run", "multiply", "--backend", "fake:v1", "--progress-file", str(path)],
+        registry=registry,
+    )
+    assert code == 0
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert lines and lines[0]["turn"] == 1
+    assert set(lines[0]) >= {"input_tokens", "cached_tokens", "output_tokens", "usd", "elapsed_s"}
+    capsys.readouterr()

@@ -1409,3 +1409,34 @@ rounds of optimization; if a complete test round is available, eval in parallel.
   `c10` updated, `now.md` rewritten, `domain.md` re-rendered (`Prices`), `tests/test_cli.py` covers
   the new payload and the `--max-usd` stop. `uv run python -m ci gates` **13/13 green**, `--prove`
   **13/13 rejected**, `uv run pytest` **59/59**.
+
+
+## round 47 — commit + push, live progress observability, R6-J kept as a frozen-rubric spec
+
+Closed `log/mat.md:336-340`: *"deepseek keeps reporting ongoing cost, but i have no observability
+of the running tasks · aside of that commit this and continue when ready · the setting for
+unsaturated eval seems ok to me, and the trace collection for error inspection rounds · do not
+drop the r6-j."*
+
+- **Committed and pushed round 46** (`cef1e8e`): price sheet as code, `BudgetPool(max_usd)`,
+  `phi run --max-usd`, error-tracking `--json` payload, Harbor adapter defaults (`max_turns=200`,
+  `timeout=300`, `max_usd`), round-46 docs. Pre-push gates 13/13, `c5a5940..cef1e8e` on `main`.
+- **Observability of a running eval:** new `ProgressHook` (`phi.hooks.base`) writes one JSON line
+  per `MODEL_EXIT` — `run_id, depth, turn, input_tokens, cached_tokens, output_tokens, usd,
+  elapsed_s` — to a sink and/or an append-only file. `phi run --progress` prints it to stderr,
+  `phi run --progress-file <path>` appends it (`tail -f` friendly). The Harbor adapter now launches
+  phi with `--progress-file /logs/agent/phi_progress.jsonl` and a background `_poll_progress` task
+  mirrors that file to the trial's `logs/phi_progress.jsonl` every 60 s while the container runs,
+  so a running trial is observable turn by turn instead of only at the end.
+- **R6-J kept, moving parts bounded** (`wiki/benchmarks/r6-j-fold.md`): four open-ended tasks from
+  mat's real work (memo, plan, refactor judgement, benchmark analysis); per task a frozen
+  5-criterion 0–4 rubric with anchored descriptors and a hard gate; the judge is outside the arms
+  (`gemini-4-neon-xhigh` via `agy-cli`, blind to the harness, structured JSON); a hand-scored
+  agreement sample on 2 prompts is reported with the judge's spread; no cost comparison unless the
+  accuracy band splits (same rule as every fold since Round 6). Written, not yet run.
+- **Slice 1 status at close:** `gsea-proteomics` 0.0 (11/16 checks, $0.0346, `error ""`),
+  `fp8-rmsnorm-gemm` infra error (task asks for an H100 GPU; rootless Docker has none), the three
+  others (`formal-crypto`, `vf2-speedup-networkx`, `vllm-deepseek-streaming`) still running after
+  ~1 h and left to finish.
+- **Verified:** `uv run python -m ci gates` **13/13 green**, `--prove` **13/13 rejected**,
+  `uv run pytest` **61/61**; wheel rebuilt; `domain.md` re-rendered.
