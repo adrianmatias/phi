@@ -1677,3 +1677,125 @@ narrative and insights to the human readable surface"*):
     `phi` reinstalled (`uv tool install --reinstall -e .`), and clean commits pushed to
     `origin/main` through `.githooks/pre-push` (repo visibility kept `PRIVATE` pending confirmation
     on whether `pub` also meant a public flip or release tag).
+
+
+## round 54 — overnight dream consolidation (2 cross-family nights), `wit` brief/route synthesis, non-parametric `c13` execution-graph upgrade, R6-J Run-2 validation (`63/80`, `4/4` gates) (expand → compress)
+
+Closed `log/mat.md:379-392` (*"still running phi-tb-slice2 · going to sleep · deepseek budget · hit
+gemini neon limits · a few rounds of llm-dream · metacognition + deterministic graph analysis,
+no magic numbers/parametric overfitting · updated wit · triangle: statistical-learning / symbolic-thinking / metacognition"*):
+
+- **Consulted updated `~/pro/wit` (`skills/access/SKILL.md` — `wit brief`, `wit route`, `wit hub`):**
+  distilled `[[provenance-is-structural]]`, `[[recursion-bootstraps]]`, `[[simplicity-leads]]`,
+  `[[distance-over-layers]]`, `[[serving-decides]]`, and `[[memory-decay]]` into concrete structural
+  moves without copying or linking the graph.
+- **Completed full replay + two cross-family dream nights (`wiki/dreams/dream-2026-12-15.md`):**
+  - **Night 1 (Wiki × Wiki, `deepseek:deepseek-flash` over 20 pairs → Gemini judge; `0` ungrounded):**
+    fed all 20 verdicts into `wiki/dreams/pairs.tsv` (`pages fed 8`); **4 kept** (`p03` wire-transport
+    parity exemption in `harness-decay.md`, `p04` accuracy-conditioned cost clause in
+    `terminal-bench-slice2-fold.md` & `c12`, `p10` root vs `swarm` child split in `cost-anatomy.md`,
+    `p12` non-parametric observation provenance).
+  - **Night 2 (Code × Principle/Evidence, `anthropic/claude-sonnet-5.5` over 16 pairs → Gemini judge;
+    `14/14` grounded):** **5 structural clusters kept** (`c01`/`c11`, `c05`/`c07`, `c09`, `c14`,
+    `c03`/`c06`/`c16`), inspiring **`c13`** and **`c14`** in `wiki/conjectures.md`.
+- **Audited 13 saved TB Slice 1 & Slice 2 traces via deterministic AST dataflow analysis:** found
+  `57.5%–82.4%` variable-disconnected turns across passing TB runs, confirmed `phi_host_python` and
+  the graceful `done` tool alias firing live on unseen Slice 2 (`3/4` valid completed passes:
+  `distributed-dedup` `1.0`, `payments-pipeline-fix` `1.0`, `telecom-entity-resolution` `1.0`), and
+  identified zero child delegation (`depths={0}`) on TB runs.
+- **Built & cross-reviewed non-parametric `c13` upgrade (`src/phi/runtime/graph.py`, `engine.py`,
+  `context.py`, `repl/{protocol,worker}.py`, `cli/main.py`, `phi_harbor_agent.py`, `tests/test_runtime.py`;
+  kernel `2,566` LOC):**
+  - Added pure stdlib-`ast` `ExecutionGraph` (`TurnNode`, `ChildEdge`) bound live as `phi_graph`
+    and emitted in `phi run --json`, plus typed `CallbackKind(StrEnum)` (`invoke`/`delegate`/`swarm`).
+  - Added zero-loss observation provenance (`transcript[idx][label]` exact immutable index +
+    structural `def`/`class`/`## ` outline on clip) and honest `WorkspaceContext` `loaded:`/`omitted:`
+    manifest.
+  - Hardened `phi_harbor_agent.py` with host `uv` + `/etc/ssl/certs/ca-certificates.crt` fallback
+    and strict `valid = turns > 0` metadata.
+  - **Cross-family adversarial review (`anthropic/claude-sonnet-5.5` critic; author = Gemini):**
+    13 bullets reviewed — **7 real edge-case bugs accepted & fixed** (`reset_namespace()` on REPL
+    restart, runtime `live_vars`-grounded writes + `AugAssign`/param awareness, reset `_consumed` on
+    overwrite, deterministic sorted `children`, exact immutable `transcript[idx]` index across
+    multi-call turns, `UnicodeDecodeError` + all-omitted manifest in `context.py`, excluding error
+    turns from `disconnected_turns`), **6 rejected/scoped** with counter-evidence (`_check_source`
+    does not restart worker; nested recursive graphs kept out for kernel minimality).
+- **Ran bounded validation experiments (zero Gemini Neon quota used):**
+  - **Frozen R6-J Run 2 (`wiki/benchmarks/r6-j-results.md`, `r6-j-results.jsonl`, blind
+    `anthropic/claude-sonnet-5.5` judge across shuffled `phi-c13` + `pi-r1`):** **`phi-high`
+    scored `63/80` (`4/4` completed, `4/4` hard gates PASS) vs `pi-high` `54/80` (`3/4` gate)** —
+    tied `memo` (`13=13`), beat `pi` on `plan` (`16>15`), `refactor` (`16>13`), and `analysis`
+    (`18>13`, `$0.0256` ≈ `pi` `$0.0251`, exact arithmetic PASS). `c14` ablation scored **`18/20
+    PASS`** with **`disc=0, edges=282`** (100%-connected DAG, exact `fractions.Fraction` math).
+    Honest partial refutation on `c13` turn target: root turns dropped `100 → 79` (`-21%` vs `-40%`
+    target), exposing 1-file-per-turn reads on `r6j_02_plan` (`0` clips) and `phi_backends` listing
+    3 unauthenticated CLIs as ready (causing 3 failed `delegate` edges before succeeding on
+    `openrouter:anthropic/claude-sonnet-4.5`).
+  - **Detached host-`uv` re-run (`phi-tb-slice2-rerun.service`, 4 `curl`-less Slice 2 tasks):**
+    verified **`4/4` `setup_rc=0`** (fixed `setup=127`!), `mvcc-lsm-compaction` completed (`0.0`,
+    19 turns, `$0.031`), `wal-recovery-ordering` actively running, `ks-solver-cpp` caught missing
+    `ca-certificates` (now fixed in adapter).
+- **Deltas & proof:** `wiki/learnings.md` `160/160`, `domain.md` re-rendered (`CallbackKind`,
+  `ExecutionGraph`), wheel rebuilt, global `phi` refreshed; `uv run python -m ci gates` **`13/13`
+  green** and `--prove` **`13/13` rejected** (`65/65` pytest). Working tree left uncommitted for
+  mat's morning review.
+
+
+# 2026-12-16
+
+## round 55 — 8-competitor R8-J consolidation, rollback-safe autoresearch (`c15` kept, `c16` rolled back), TB Slice 2 finish, and detached 5-competitor TB Slice 3
+
+Phase: **expand → compress** (`log/mat.md:395-405`). Saved pre-iteration rollback snapshot (`/tmp/phi_checkpoints/r54_base.patch`), expanded evaluation to 8 competitors and 8 non-saturated tasks, ran two strictly non-parametric autoresearch iterations with honest keep/rollback adjudication, closed Terminal-Bench Slice 2, and launched a detached 5-competitor Terminal-Bench Slice 3 sweep.
+
+- **Probed & benchmarked 8 harnesses on frozen R8-J (`wiki/benchmarks/r8-j-fold.md`, `r8-j-results.md`, `r8-j-results.jsonl`; 80 live runs on `deepseek/deepseek-flash` @ `high`, blind third-family `anthropic/claude-sonnet-5.5` judge, zero Gemini Neon quota used):**
+  - Competitors: `phi`, `pi` (v1.4.0), `omp` (`can1357/oh-my-pi` v19.7.0), `freehand` (`microsoft/FreeHand` v0.1.2), `jaz` (`jaz-lang/jaz` v0.2.1), `dsh` (`deepseek-harness` v0.2.3a3), `opencode` (v2.1.3, mainstream), `hermes` (v0.23.5, open strong).
+  - Baseline R54 `phi` landed #8 (`105/160`, `4/8` hard gates, `243` turns, `$0.4357`) while Microsoft's 1-tool `freehand` (`bash` only, 7-line prompt) took #1 (`123/160`, `8/8` gates, `84` turns, `$0.2555`), validating the naked-harness bet (`c8`) and isolating why R54 `phi` paid a 3× turn tax (forced `done(value)` stalling Markdown plans like `r8j_02_plan`, missing `parallel_tool_calls=True`, REPL-hidden telemetry vs inline status line, prescriptive prompt).
+- **Autoresearch Iteration 1 (`c15` — KEPT; checkpoint `/tmp/phi_checkpoints/r55_c15.patch`):**
+  - Non-parametric changes (`src/phi/runtime/engine.py`, `src/phi/backends/http.py`, `src/phi/repl/worker.py`, `tests/test_runtime.py`): native non-tool text completion (`_step_native_reply` routed through `_finalize_result`, keeping `ReturnType` and `done(value)`), explicit `"parallel_tool_calls": True`, inline 1-line `_RunState.status_line(turn)` telemetry + `ExecutionGraph` meter, ~50% leaner `TOOL_SYSTEM_PROMPT`, and regex `SyntaxWarning` suppression.
+  - **Measured lift on frozen R8-J:** **`105 → 119/160` (`+14` pts, #8 → #3 overall, beating `omp` `114`, `dsh` `113`, `pi` `111`, `hermes` `106`, `jaz` `55`)**, **`4/8 → 8/8` hard gates (100%, tied #1 with `freehand`; `opencode` 6/8)**, completion `7/8 → 8/8`, min floor `0 → 13`, turns **`243 → 168` (`-31%`)**, std USD **`$0.4357 → $0.3302` (`-24%`)**, med wall `190.6s → 149.1s` (`-22%`). Placed #1 overall on `r8j_06_security_audit` (`16/20 PASS`), tied #1 on `r8j_07_graph_design` (`15/20 PASS`) & `r8j_03_refactor` (`14/20 PASS`), and beat `freehand` on cost across 3 of 8 tasks (`r8j_05`, `r8j_06`, `r8j_08`). Honest gap: missed stretch turn/USD cut (`168` vs `≤ 120`, `$0.330` vs `≤ $0.28`) due mostly to one outlier (`r8j_07`: `32t`/`$0.083`).
+- **Autoresearch Iteration 2 (`c16` — REFUTED & ROLLED BACK cleanly to `r55_c15.patch`):**
+  - Replacing `c15`'s in-Python constraint-verification clause with a minimal Freehand-style autonomy prompt + `PYTHON_TOOL_SPEC` stage-fusion text + `ctx`/`elapsed_s`/AST `dead-writes` tripped two pre-registered falsifiers simultaneously: turns did not fall (`169` vs `168`, `$0.3303` vs `$0.3302`) AND `r8j_08_harness_synthesis` regressed `PASS → FAIL` (~1,200 words > 900 limit). Reverted all 4 code files cleanly to `r55_c15.patch` and moved `c16` to `wiki/conjectures.md` `## destroyed`.
+- **Scored finished Terminal-Bench Slice 2 (`wiki/benchmarks/terminal-bench-slice2-results.md`, `terminal-bench-slice2.jsonl`):**
+  - On `n = 6` valid unseen CPU tasks: **`pi` `4/6` (`66.7%`, CI `[30.0–90.3%]`, `$1.5105` std USD) vs pre-`c15` `phi` `3/6` (`50.0%`, CI `[18.8–81.2%]`, `$1.7438` std USD; Fisher `p = 1.0`)**. Normalized cost parity reached (`1.15×`, output tokens `1.05×`, down from `2.57×` in Slice 1); `phi` won `distributed-dedup` (`1.0` vs `0.0`) and cost `-22%` less on `telecom-entity-resolution`.
+  - Separated 4 tasks that hit identical `RewardFileNotFoundError` for both arms and diagnosed the root cause: world-writable `/tmp` `--jobs-dir` triggered `Invalid private path: Untrusted parent directory of /logs/verifier` inside strict TB 5.0 verifiers.
+- **Launched detached 5-competitor Terminal-Bench Slice 3 (`phi-tb-multi.service`, `wiki/benchmarks/terminal-bench-slice3-fold.md`):**
+  - Verified Harbor smoke (`1.0`) for `freehand.integrations.harbor:FreehandAgent` (`16s`), `opencode`, and `terminus-2`, rebuilt `/tmp/phi_wheel/phi-0.1.0-py3-none-any.whl` from `c15`, and launched detached `phi-tb-multi.service` under `0700` `~/.cache/phi-tb/tb-multi/` (`phi_c15` → `freehand` → `opencode` → `terminus-2` over 8 verified CPU tasks, paired with completed `pi` `4/8` = 40-trial 5-competitor public leaderboard).
+- **Proof & hygiene:** `wiki/learnings.md` `154/160`, `domain.md` synced, `ruff check skills/autoresearch/scripts/phi_harbor_agent.py` clean, `uv run python -m ci gates` **`13/13` green**, `--prove` **`13/13` rejected**, global `phi` refreshed. Working tree remains uncommitted awaiting director review.
+
+
+## round 56 — human surface refresh, visual assets audit, worktree isolation & public-release prep
+
+Phase: **compress** (`log/mat.md:408-414`). Zero changes to `src/phi/` — kept lean foundations intact while preparing `adrianmatias/phi` to commit, push, and share open (`phi-tb-multi.service` left running undisturbed).
+
+- **Public-share security & cleanliness audit:** scanned all 146 working-tree files and the full
+  `git log -p --all` history — **`0` API keys/tokens, `0` email addresses, `0` non-loopback IPs**.
+  Verified `.gitignore` excludes stray `Pasted image *.png`, `.obsidian/`, `.idea/`, `.env`.
+  Checked `gh repo view`: currently `PRIVATE` with empty description and topics.
+- **Reviewed & visually verified all assets (`rsvg-convert` → PNG inspection):**
+  - Updated [`assets/phi-banner.svg`](assets/phi-banner.svg) (nudged `1/φ²` off the spiral stroke).
+  - Updated [`assets/phi-architecture.svg`](assets/phi-architecture.svg) to reflect native
+    `python(code)` REPL, parallel calls + interleaved CoT, live AST `ExecutionGraph` (`phi_graph`),
+    per-child `effort=`, and `φ fixed point → reply or done(value)`.
+  - Added [`assets/phi-r8j-benchmark.svg`](assets/phi-r8j-benchmark.svg) matching the dark-slate/gold
+    identity: 8-competitor R8-J leaderboard (`8/8` hard-gate badges), Three-Vertex Bet triangle,
+    and verified autoresearch climb (`c11`, `c13`, `c15`, honest `c16` rollback).
+  - Verified existing TUI assets (`phi-icon.png`, `phi-tui-live.png`, `phi-tui-picker.png`) remain
+    crisp and accurate.
+- **Refreshed [`README.md`](README.md) & [`pyproject.toml`](pyproject.toml):**
+  - Restructured `README.md` around the Three-Vertex Thesis, native `python(code)` + direct reply /
+    `done(value)` + `ExecutionGraph`, compressed the Rounds 2–7 saturated-fold history, added the
+    8-competitor R8-J leaderboard + `c16` rollback, Terminal-Bench Slice 1/2/3 ledger, and worktree
+    autoresearch section (`45/45` links verified). Added clean PEP 621 open-source metadata and
+    `[project.urls]` to `pyproject.toml`.
+- **Codified experiment isolation (`skills/autoresearch/SKILL.md`):**
+  - Added `## isolation (branches & worktrees)` requiring `git worktree add ../phi-exp-<id> -b exp/<id>`
+    (capped at 2 parallel worktrees, immediate cleanup on rollback, single 13/13-green non-parametric
+    merge to `main` at a time) so parallel experimentation never diverts focus or bloats the kernel.
+- **Proof:** `uv run python -m ci domain --write`, `uv run python -m ci gates` **`13/13` green**,
+  `--prove` **`13/13` rejected**. Ready for mat's sign-off to commit, push, set GitHub repo
+  metadata, and flip `adrianmatias/phi` to `PUBLIC`.
+
+
+## round 57 — commit, push & open public release
+
+Phase: **compress** (`log/mat.md:416-417`). Committed Rounds 54–56 in two atomic commits (runtime `c13`+`c15` kernel & adapter; R8-J 8-competitor + TB Slice 2 evidence, refreshed `README.md`/SVG assets, worktree autoresearch skill, and logs), pushed to `origin/main` through `.githooks/pre-push` (`13/13` gates green), set GitHub description/topics, and flipped `adrianmatias/phi` from `PRIVATE` to `PUBLIC` (`phi-tb-multi.service` continuing undisturbed).

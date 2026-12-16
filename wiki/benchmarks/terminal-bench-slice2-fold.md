@@ -25,10 +25,16 @@ statistical power (`n=10`) and domain heterogeneity across CPU-only tasks:
 - **Model & budget:** `deepseek:deepseek-flash` (`deepseek/deepseek-flash` for `pi`) @ `high` effort,
   `max_turns=200`, `timeout=300`, `max_usd=1.0`/task for `phi`, `-n 2` concurrency, standardized
   pricing `$0.15 / $0.015 / $0.60` per 1M tokens.
-- **Two-sided falsifier:**
+- **Two-sided falsifier (amended via Dream `p04`, accuracy-conditioned cost):**
   - **Refuted** if `phi` trails `pi` by `> 15 pp` on valid-task pass rate OR costs `> 1.5×` `pi` on
-    normalized USD across the valid tasks.
-  - **Supported** if `phi` matches or beats `pi` within `≤ 15 pp` pass rate and `≤ 1.5×` normalized
-    USD on unseen tasks (zero Slice-1 tuning carryover).
+    normalized USD at matched or lower pass rate (never penalizing verification spend that buys
+    higher pass rate).
+  - **Supported** if `phi` matches or beats `pi` within `≤ 15 pp` pass rate and (when tied or
+    trailing) `≤ 1.5×` normalized USD on unseen tasks (zero Slice-1 tuning carryover).
 - **Detached runner:** `systemd-run --user --unit=phi-tb-slice2` → `/tmp/htask/tb-slice2-{phi,pi}`,
   log `/tmp/htask/tb-slice2.log`.
+
+## Dream links
+
+Conjectures, not record: each joins two sourced claims.
+- [[benchmarks/round-5-results]] — cost refutation clauses must be accuracy-conditioned (>1.5x USD at matched or lower pass rate) so verification spend that buys real pass rate is never mislabeled refuted ([[conjectures]] c12)

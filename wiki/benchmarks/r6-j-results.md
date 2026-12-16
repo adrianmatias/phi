@@ -64,3 +64,51 @@ On the 6 deliverables in the frozen agreement sample (`r6j_01_memo` + `r6j_04_an
    `2/19` and `50.7%` cache instead of `47.4%`; `phi-low` divided 14-row tokens by 8-row turns;
    `phi-high` had 4 smaller slips). Building final tables/assertions programmatically inside the
    REPL before `done()` is an untapped structural advantage of code-mode.
+
+---
+
+## Run 2 — post-`c13` + `c14` symbolic grounding (2026-12-15, round 54)
+
+Re-ran all 4 frozen R6-J tasks on `phi-high` (`deepseek:deepseek-flash`, same `max_turns=40`,
+`max_usd=0.35`) after landing **`c13`** (`ExecutionGraph` → `phi_graph` + typed `CallbackKind` +
+zero-loss `transcript[idx]` observation provenance + honest `WorkspaceContext` manifest + `32K` +
+Spark prompt), plus a 5th controlled **`c14`** ablation on `r6j_04_analysis` (compute & assert all
+tables in Python before `done()`). Because Gemini Neon plan quota was exhausted, all 5 new `phi-c13`
+deliverables and all 4 Run-1 `pi-high` deliverables were anonymized (`E01..E09`) and shuffled
+together under the **same third-family blind judge (`anthropic/claude-sonnet-5.5`)** + exact Python
+ground-truth verification on `r6j_04_analysis`:
+
+| task | `pi-high` (R1, C5.5) | **`phi-high` (`c13`, C5.5)** | Δ | `phi` turns (root + child) | `phi` DAG (`disc / edges`) | `phi` USD | note |
+|---|---:|---:|---:|---:|---|---:|---|
+| `r6j_01_memo` | 13/20 PASS | **13/20 PASS** | `0` | **7** (R1: 8, `pi`: 3) | `1 / 8` | $0.0072 | tie on blind score |
+| `r6j_02_plan` | 15/20 PASS | **16/20 PASS** | **+1** | **34** (R1: 40 FAIL, `pi`: 8) | **`2 / 89`** | $0.0687 | `clips=0`; completed cleanly & beat `pi` |
+| `r6j_03_refactor` | 13/20 PASS | **16/20 PASS** | **+3** | **25** root + 36 child (R1: 34) | `10 / 79` (`5` child edges) | $0.1750* | autonomously delegated cross-family critique to `claude-sonnet-4.5` & `agy-cli`! |
+| `r6j_04_analysis` | 13/20 FAIL | **18/20 PASS** | **+5** | **13** (R1: 18, `pi`: 10) | **`1 / 76`** | **$0.0256** | **cost parity with `pi` (`$0.0251`)**, +5 pts & exact-match PASS! |
+| **4-task total** | **54 / 80 (`3/4` gate)** | **63 / 80 (`4/4` gate)** | **+9** | **79 root** (+36 child) | | $0.2765* | **4/4 completed, 4/4 hard gates PASS** |
+| `r6j_04_analysis_c14` | 13/20 FAIL | **18/20 PASS** | **+5** | 33 | **`0 / 282`** | $0.0456 | `disc=0`, exact `Fraction` solver, `c4=4, c5=4` |
+
+\*`$0.1750` on `r6j_03_refactor` includes `36` cross-family child turns; without the extra cross-family review delegation, root-only USD across the other 3 tasks totaled `$0.1015`.
+
+### Honest falsifier readout (`c13` & `c14`)
+
+- **What won decisively:** completion jumped **`3/4 → 4/4`**, hard-gate pass jumped **`2/4 → 4/4`**,
+  blind quality on the exact same third-family judge jumped to **`63/80` vs `pi-high` `54/80` (`+9`
+  points; tied 1, beat `pi` on 3)**, `r6j_04_analysis` hit exact cost parity (`$0.0256` vs `$0.0251`)
+  and flipped from FAIL → **`18/20 PASS`** (confirmed by independent Python arithmetic checks: exact
+  `$4.1834`, `137,011,318`, `2` passes, `0.30/0.006/1.20`, zero `176,107` or `1/19` errors), and
+  `r6j_04_analysis_c14` achieved **`disc=0, edges=282`** (100%-connected symbolic DAG).
+- **What did NOT clear `c13`'s turn target (and why — exposed immediately by `ExecutionGraph`):**
+  root turns fell `100 → 79` (**`-21%`**, short of `c13`'s pre-registered `-40%` / `≤ 60` turn
+  target). Two exact structural causes stood out in the traces:
+  1. `r6j_02_plan` (`34` turns, `0` clips) still read 6 repo files **1 file per turn sequentially**
+     instead of looping over them in one fused Python turn (`pi` issues parallel `read` calls).
+  2. `r6j_03_refactor` autonomously tried cross-family delegation via `phi_backends`, hitting 3
+     wasted failures (`claude-cli`, `gemini-cli`, `codex-cli`) because `phi_backends` marks CLIs
+     `available=True` when the binary exists on `PATH` even when unauthenticated/broken, before
+     succeeding on `openrouter:anthropic/claude-sonnet-4.5` and `agy-cli`. That single trace caught
+     a concrete auth-readiness gap in `CliBackend.status()`.
+
+## Dream links
+
+Conjectures, not record: each joins two sourced claims.
+- [[cost-anatomy]] — raising MAX_OBSERVATION_CHARS from 8K to 32K is still parametric overfitting to R6-J file sizes; zero-loss provenance pointing to unclipped transcript[-1]['stdout'] plus structural line outlines removes the data-loss cliff ([[conjectures]] c13)

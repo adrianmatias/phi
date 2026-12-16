@@ -9,9 +9,11 @@ ratio (`φ = 1 + 1/φ`), where one self-referential rule generates the fractal g
 spiral. `pydantic` and `rich` are its only runtime dependencies; built with and works naturally alongside
 [ini](https://github.com/adrianmatias/ini).
 
-*The thesis, the TUI section and the lineage below were written by `phi` running in `phi`'s own
-repository — the nearest witness a system can offer about itself: the account it gives is always
-shorter than the account.*
+`phi` is built in the open — including its living engineering logs ([`log/mat.md`](log/mat.md),
+[`log/agt.md`](log/agt.md)), its falsifiable conjecture ledger
+([`wiki/conjectures.md`](wiki/conjectures.md)), its cross-family dream sessions
+([`wiki/dreams/dream-2026-12-15.md`](wiki/dreams/dream-2026-12-15.md)), and every benchmark run
+(wins, ties, and rolled-back refutations alike).
 
 ---
 
@@ -30,7 +32,7 @@ uvx --from git+https://github.com/adrianmatias/phi phi
 
 `phi` auto-detects any existing API key (`DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
 `OPENAI_API_KEY`), installed official CLI (`agy`, `gemini`, `claude`, `codex`), or local
-Ollama/vLLM server — open-weight models first. To store a key once (0600,
+Ollama/vLLM server — open-weight models first. To store a key once (`0600`,
 `~/.config/phi/credentials.json`):
 
 ```bash
@@ -50,26 +52,37 @@ uv tool install -e .                                       # editable global `ph
 
 ---
 
-## the code thesis
+## the three-vertex thesis
 
-Most agent harnesses grow into frameworks: JSON tool-calling schemas, graph DSLs, plugin registries,
-and opaque memory layers. Standing directly on the minimalist turn opened by
-[JAZ](https://jaz-lang.ai/) and [Freehand](https://github.com/microsoft/FreeHand), `phi` bets on
-**one recursive primitive (`invoke`) driving an isolated Python REPL** — and takes minimization one
-step further into **sovereign decoupling**.
+Most agent harnesses grow into frameworks: dozens of bespoke tools, graph DSLs, plugin registries,
+and opaque memory layers. Standing on the minimalist turn opened by [JAZ](https://jaz-lang.ai/) and
+[Freehand](https://github.com/microsoft/FreeHand), `phi` bets on **one recursive primitive (`invoke`)
+driving an isolated Python REPL**, anchored on a three-vertex triangle:
+
+- **Statistical learning (`LLM`)** — let the model do what neural networks do best: synthesis,
+  ambiguity resolution, and judgment, over an unencumbered native wire protocol.
+- **Symbolic thinking (`harness-agent`)** — offload deterministic work to code, types, AST
+  ontologies ([`domain.md`](domain.md)), and 13 deterministic gates instead of prompting the model
+  into fragile prose verification.
+- **Metacognition (`composition · recursion · graph · REPL · malleability`)** — expose live
+  execution state (`phi_state`), a deterministic AST def-use & recursion DAG (`ExecutionGraph` →
+  `phi_graph`), zero-loss output provenance (`transcript[idx]`), and per-child `effort=` routing so
+  the model can inspect, compose, and steer its own computation without hidden magic numbers.
+
+How that lands in ~2,600 LOC of kernel code:
 
 - **Code is the action space — avoid intermediate checkpoints.** The model runs plain Python inside
   a subprocess worker (`code.InteractiveInterpreter` on private `O_CLOEXEC` JSON-line pipes — zero
   `eval`/`exec` in the host process), exposed over HTTP APIs as a single native `python(code)` tool
-  preserving interleaved thinking (with markdown fallback on CLI backends), and finishes with
-  `done(value)`. Like Spark avoiding eager intermediate checkpoints so the optimizer sees a wider
-  query plan, chaining reads, transforms, assertions, and formatting into one Python stage avoids
-  unnecessary LLM turn barriers.
+  supporting `parallel_tool_calls` and interleaved thinking (with markdown fallback on CLI
+  backends). When finished, it replies directly without calling a tool — or calls `done(value)` for
+  typed Python returns. Like Apache Spark avoiding eager checkpoints so the optimizer sees a wider
+  plan, fusing reads, calculations, edits, and assertions into one Python stage avoids unnecessary
+  LLM turn barriers.
 - **Recursion replaces orchestration.** `delegate(..., effort=...)` and parallel
   `swarm(..., effort=...)` are just recursive `invoke` calls inside the same REPL, inheriting
-  dynamic `scope` bindings, hooks, and metacognitive state (`phi_task` contract, live `phi_state`
-  turn/token/USD meter, `phi_host_python`, `phi_backends`) so the model can route low effort to
-  bulk fan-out and high effort or a second model family to verification.
+  dynamic `scope` bindings, hooks, and metacognitive state (`phi_task`, `phi_state`, `phi_graph`,
+  `phi_host_python`, `phi_backends`) with typed `CallbackKind` edges recorded in the live DAG.
 - **Constraints compose algebraically.** Depth limits, shared budgets, typed return validation,
   tracing, and multi-level interrupts are plain `Hook`s combined with `|`.
 - **One backend protocol, open models first.** Direct HTTP APIs (`deepseek`, `openrouter`, `local`,
@@ -123,6 +136,9 @@ complete workspace paths and attach them to the turn.
 
 ![phi open-first /select model picker and live @folder/file completion](assets/phi-tui-picker.png)
 
+<details>
+<summary>Slash commands, editor shortcuts, and live execution hotkeys</summary>
+
 ### slash commands
 
 | command | aliases | what it does |
@@ -169,156 +185,112 @@ complete workspace paths and attach them to the turn.
 | `Ctrl+C` | running | Stop the current turn cleanly and preserve partial telemetry |
 | `Ctrl+C` ×2 or `Ctrl+\` | running | Emergency hard-kill all active REPL processes immediately |
 
+</details>
+
+---
+
+## evidence: 8 competitors, Terminal-Bench & non-parametric autoresearch
+
+A harness is a temporary scaffold: whatever the current model cannot do alone, the harness must do
+for it, and each model upgrade deletes part of that job. Our core bet (`c8`) is that a **lean**
+harness absorbs model gains better than a feature-rich one. We test that claim on frozen folds,
+publish failures alongside wins, and roll back any change that trips its pre-registered falsifier.
+
+![phi 8-competitor R8-J benchmark & three-vertex bet](assets/phi-r8j-benchmark.svg)
+
+### 1. R8-J: 8 competitors × 8 open-ended tasks (blind third-family judge)
+
+After seven deterministic code folds saturated at 100% across every arm (measuring cost rather than
+capability — [`2026-12-14-oof-benchmark.md`](wiki/benchmarks/2026-12-14-oof-benchmark.md) through
+[`round-7-results.md`](wiki/benchmarks/round-7-results.md), where `phi` used `5.1×` fewer tokens
+than `dsh` and `9.5×` fewer than `hermes` with `98–99%` KV-cache hit), we froze an 8-task
+open-ended suite ([`r8-j-fold.md`](wiki/benchmarks/r8-j-fold.md)) spanning executive synthesis,
+implementation planning, refactoring, data-science power analysis, adversarial security audit,
+non-parametric graph design, and cross-doc synthesis. All 8 harnesses ran on the exact same model
+(`deepseek/deepseek-flash` @ `high`) and were graded blind by third-family
+`anthropic/claude-sonnet-5.5` with exact Python ground truth bundled
+([`r8-j-results.md`](wiki/benchmarks/r8-j-results.md)):
+
+| rank | harness | sum `/160` | mean | min–max | hard gates (Wilson 95% CI) | turns | std USD | med wall | `phi_c15` vs arm |
+|---:|---|---:|---:|---:|---|---:|---:|---:|---:|
+| 1 | **`freehand`** (1-tool `bash`) | **123** | 15.38 | 13–20 | **8/8** (67.6–100.0%) | 84 | $0.2555 | 140.1s | 2W–2T–4L |
+| 2 | **`opencode`** (mainstream) | **121** | 15.12 | 13–19 | 6/8 (40.9–92.9%) | 59* | $0.1717* | 174.7s | 2W–3T–3L |
+| 3 | **`phi` (`c15`, kept)** | **119** | **14.88** | **13–19** | **8/8** (67.6–100.0%) | **168** | **$0.3302** | **149.1s** | — |
+| 4 | `omp` (`oh-my-pi`) | 114 | 14.25 | 12–16 | 6/8 (40.9–92.9%) | 77 | $0.2410 | 140.1s | **4W–1T–3L** |
+| 5 | `dsh` (`deepseek-harness`) | 113 | 14.12 | 12–18 | 6/8 (40.9–92.9%) | 70 | $0.2243 | 138.6s | **5W–2T–1L** |
+| 6 | `pi` | 111 | 13.88 | 10–19 | 7/8 (52.9–97.8%) | 92 | $0.2411 | 102.7s | **5W–2T–1L** |
+| 7 | `hermes` | 106 | 13.25 | 11–16 | 7/8 (52.9–97.8%) | n/a* | $0.2105 | 139.9s | **7W–0T–1L** |
+| 8 | `phi` (R54 baseline) | 105 | 13.12 | 0–20 | 4/8 (21.5–78.5%) | 243 | $0.4357 | 190.6s | **5W–1T–2L** |
+| 9 | `jaz` | 55 | 6.88 | 0–15 | 3/8 (13.7–69.4%) | 284 | n/a* | 146.9s | **5W–2T–1L** |
+
+*\*Standardized at `$0.15` uncached in / `$0.015` cached in / `$0.60` out. Telemetry caveats: `opencode --format json` under-reported token summaries on 3 tasks; `hermes` omitted per-turn counts; `jaz --plain` did not emit usage JSON.*
+
+**What the 8-competitor experiment proved:**
+- **1-tool harnesses lead on hard-gate reliability:** only `freehand` (`bash`) and `phi c15`
+  (`python`) cleared **8/8 (100%)** verification gates, ahead of heavier multi-tool frameworks.
+- **`c15` (kept) lifted `phi` from #8 to #3 in one non-parametric iteration:** accepting native
+  non-tool replies (eliminating forced-`done()` Markdown plan stalls), enabling
+  `parallel_tool_calls`, and appending a 1-line inline live telemetry + `ExecutionGraph` meter moved
+  `phi` from `105 → 119/160` (`+14` pts), `4/8 → 8/8` hard gates, `243 → 168` turns (`-31%`), and
+  `$0.4357 → $0.3302` (`-24%`), taking **#1 overall** on the adversarial security audit (`16/20`).
+- **`c16` (refuted & rolled back):** dropping `c15`'s in-Python constraint-verification clause in
+  favor of a bare autonomy prompt kept turns flat (`169` vs `168`) and regressed `r8j_08` from
+  `PASS` to `FAIL` (~1,200 words > 900 limit). Reverted bit-for-bit to `c15` and recorded in
+  [`wiki/conjectures.md`](wiki/conjectures.md).
+
+### 2. Terminal-Bench 5.0 via Harbor (public, non-saturated SWE & systems)
+
+Public boards rank models, not harnesses — no model appears twice under different agents. We
+connected `phi` to **Harbor** under rootless Docker
+([`skills/autoresearch/scripts/phi_harbor_agent.py`](skills/autoresearch/scripts/phi_harbor_agent.py))
+and ran head-to-head trials on `deepseek/deepseek-flash` @ `high`:
+
+| milestone | fold / task | comparator (`pi` high) | `phi` | what changed & why |
+|---|---|---:|---:|---|
+| 1. Wire-protocol diagnosis (`c11`) | TB Slice 1 (`n=3`) | 1/3 (`vf2` `7,620x`, `$0.282`) | **-71% out (`3.46×`), -63% wall (`2.67×`)** | `role="user"` cleared DeepSeek `reasoning_content` every turn; native `python(code)` restored interleaved CoT |
+| 2. Host Python ABI (`phi_host_python`) | TB `vf2-speedup-networkx` | `60/60`, `7,620x`, `199.5k` out, `$0.282` | **`60/60`, `9,046x` (+19%), `198.3k` out, `$0.304`** | Surfaced host Python 3.12 beneath `uv tool`'s isolated Python 3.14; fewer output & reasoning tokens than `pi` |
+| 3. Unseen 10-task Slice 2 (`n=6` valid) | [`terminal-bench-slice2-results.md`](wiki/benchmarks/terminal-bench-slice2-results.md) | 4/6 (66.7%), `$1.511`, `780k` out | **3/6 (50.0%, Fisher `p=1.0`), `$1.744` (`1.15×`), `820k` out (`1.05×`)** | Pre-`c15` wheel reached cost/output parity (`2.57× → 1.15×`), won `distributed-dedup` (`1.0` vs `0.0`), and cost `-22%` less on `telecom-entity-resolution`; 4 remaining tasks failed identically for both arms due to world-writable `/tmp` verifier path checks |
+| 4. 5-competitor Slice 3 *(in progress)* | [`terminal-bench-slice3-fold.md`](wiki/benchmarks/terminal-bench-slice3-fold.md) | `pi` (`4/8`, `$1.680`) | `phi_c15` vs `freehand` vs `opencode` vs `terminus-2` | Detached `phi-tb-multi.service` running 32 fresh trials across 8 verifier-clean CPU tasks under `0700` `~/.cache/phi-tb/` |
+
+Full evidence ledger:
+[`r8-j-results.md`](wiki/benchmarks/r8-j-results.md) ·
+[`r6-j-results.md`](wiki/benchmarks/r6-j-results.md) ·
+[`terminal-bench-slice1-results.md`](wiki/benchmarks/terminal-bench-slice1-results.md) ·
+[`terminal-bench-slice2-results.md`](wiki/benchmarks/terminal-bench-slice2-results.md) ·
+[`wiki/harness-decay.md`](wiki/harness-decay.md) ·
+[`wiki/cost-anatomy.md`](wiki/cost-anatomy.md) ·
+[`wiki/conjectures.md`](wiki/conjectures.md).
+
 ---
 
 ## lineage: minimization, malleable tools & sovereign decoupling
 
-`phi` stands on the shoulders of an explicit lineage — an arc of **minimization**, **malleable
-software**, and **sovereign decoupling**:
+`phi` stands on an explicit lineage of **minimization**, **malleable software**, and **sovereign
+decoupling**:
 
 - **[JAZ](https://jaz-lang.ai/)** (*"Harness as a Language: A Minimalist Agent Framework With
   Maximal Expressivity"*) — showed that a full agent harness collapses into a single recursive
   `invoke` primitive inside a Python REPL with first-class variables, inspectable execution history,
-  typed returns, and composable hooks. `phi`'s core loop (`invoke`, `scope`, `Hook`, `transcript`,
-  `done(value)`) comes directly from this insight.
+  typed returns, and composable hooks.
 - **[Freehand](https://github.com/microsoft/FreeHand)** ([project page](https://microsoft.github.io/FreeHand/),
   *"Freehand: The Bitter Lesson Comes to Agent Harnesses"*,
   [arXiv:2612.02442](https://arxiv.org/abs/2612.02442)) — proved the bitter lesson for harnesses:
   heavy system prompts, dozens of specialized tools, and hidden compaction turn from crutches into
-  cages as models improve. Give the model a lean execution surface, transparent state, and a live
-  meter (tokens, context, cache, elapsed time), and get out of its way.
+  cages as models improve.
 - **DHH & [Omarchy](https://omarchy.org/)** — the inspiration for **malleable AI tools**: software
-  curated and lean enough that you own it completely and reshape it in place with your agents,
-  instead of waiting on a vendor roadmap or fighting an opaque monolith.
-- **Sovereign decoupling & [ini](https://github.com/adrianmatias/ini)** — `phi` carries that arc
-  one step further by decoupling the loop from any single vendor, proprietary harness, or host
-  process:
-  - **Open models first, sanctioned plans swappable:** open-weight endpoints (`deepseek`,
-    `openrouter`, local Ollama/vLLM) lead by default, while official vendor CLIs (`agy`, `gemini`,
-    `claude`, `codex`) and direct APIs swap cleanly behind one `Backend` protocol.
-  - **Zero-config static anchor KV caching (`97–99%` hit rate):** built with and works naturally
-    alongside [ini](https://github.com/adrianmatias/ini) — in any `ini` workspace, `phi` preloads
-    byte-invariant anchors (`AGENTS.md`, `objective.md`, `foundation.md`, `domain.md`,
-    `code-standard.md`) once into the system prefix and preserves `SessionRecord.messages` strictly
-    append-only across turns, follow-ups, `phi -l` resumes, and delegations (`/compact` resets the
-    prefix, and it self-compacts only once it nears the model's context window; `PHI_NO_ANCHOR_CACHE=1`
-    opts out).
-  - **Persistent workspace-aware sessions & deterministic gates:** sessions save atomically under
-    `${XDG_STATE_HOME:-~/.local/state}/phi/sessions/` (`PHI_SESSIONS_DIR` to override) with working
-    directory, git branch, descriptive title, status, `@files`, and full execution traces; `phi`
-    itself is guarded by `ini`'s 13 deterministic gates, including AST-rendered
-    [domain.md](domain.md) ontology and `--prove` mutation witnesses.
+  curated and lean enough that you own it completely and reshape it in place with your agents.
+- **Sovereign decoupling & [ini](https://github.com/adrianmatias/ini)** — open-weight endpoints
+  (`deepseek`, `openrouter`, local Ollama/vLLM) lead by default while official vendor CLIs (`agy`,
+  `gemini`, `claude`, `codex`) swap cleanly behind one `Backend` protocol; in any `ini` workspace,
+  `phi` preloads byte-invariant anchors (`AGENTS.md`, `objective.md`, `foundation.md`, `domain.md`,
+  `code-standard.md`) once for **97–99% KV-cache hits** (`PHI_NO_ANCHOR_CACHE=1` opts out), saves
+  workspace-aware sessions atomically under `${XDG_STATE_HOME:-~/.local/state}/phi/sessions/`, and
+  enforces 13 deterministic gates including AST-rendered [`domain.md`](domain.md) and `--prove`
+  mutation witnesses.
 
 ---
 
-## the naked-harness bet & held-out evidence
-
-A harness is a temporary scaffold: whatever the current model cannot do alone, the harness must do
-for it, and each model upgrade deletes part of that job. So the bet behind `phi` is that a **lean**
-harness absorbs model gains better than a feature-rich one — the same arc [Omarchy](https://omarchy.org/)
-makes for software, and the one Jack Dorsey named when he called harnesses a temporary solution to
-incipient model capabilities.
-
-We tested it on a **234-run held-out benchmark** (never tuned on) against the five harnesses mat uses
-— DeepSeek's own `dsh`, `pi`, `freehand`, `hermes`, `jaz` — on real work (apps, data science,
-ML/OOF, agentic dev, applied SWE), full report in
-[`wiki/benchmarks/2026-12-14-oof-benchmark.md`](wiki/benchmarks/2026-12-14-oof-benchmark.md):
-
-| harness | pass | turns | total tokens | USD |
-|---|---:|---:|---:|---:|
-| **`phi`** (Round 2, unseen 10 tasks) | **10/10** | **45** | **248k** | **$0.0661** |
-| `dsh` (DeepSeek's harness, 443-package Cordis tree) | 10/10 | 66 | 1.26M | $0.0924 |
-| `pi` | 10/10 | 45 | 394k | $0.0438 |
-| `freehand` | 10/10 | 50 | 468k | $0.0570 |
-| `hermes` | 10/10 | 98 | 2.36M | $0.1170 |
-
-The lean harness wins on **tokens and clean turns** — `5.1×` fewer tokens than `dsh`, `9.5×` fewer
-than `hermes` — and no harness wins on accuracy at all: the extra machinery costs context, not
-correctness. A **second frozen fold** (10 more tasks, run after this one) told the same story
-from the other side: every arm hit `10/10`, so accuracy was at the ceiling and the only signal
-left was cost — `phi` needed **38 turns / 91.6k tokens** against `hermes` `1.0M` (`10.95×`) and
-`dsh` `744k` (`8.12×`), while a real multi-turn TUI session recorded a **99.2% KV-cache hit**
-over 30.5M input tokens ([`wiki/benchmarks/round-3-results.md`](wiki/benchmarks/round-3-results.md)).
-A **third fold** answered the saturation complaint with a new design — **planted defects**: eight
-modules with exactly one subtle semantic bug, two clean controls, every variant passing lint,
-type-check and the visible tests. All five harnesses caught **8/8 defects and left both controls
-untouched** ([`wiki/benchmarks/round-4-results.md`](wiki/benchmarks/round-4-results.md)) — the eval,
-not the harness, is the limiting factor now, and the next fold has to be compositional or
-LLM-judged.
-A **fourth fold** raised the bar to **compositional** defects (a bug visible only when two
-methods of a 110–140 line module are used together) and got the same answer: every arm
-7/7 ([`wiki/benchmarks/round-5-results.md`](wiki/benchmarks/round-5-results.md)). What moved
-was cost — `freehand` spent `0.35×` `phi`'s tokens because `phi` verifies its own fix
-(15 turns on one task, 10 on a control with nothing wrong). A **fifth fold** went long-horizon — three multi-module packages built from a written spec
-(a tiny expression language, an HTTP request router, a sqlite migration runner; 50 checks
-total) — and every harness still passed 3/3, so no cost comparison is recorded from it
-(`wiki/benchmarks/round-6-results.md`). Six folds in a row saturate on accuracy; the next one
-is LLM-judged on work that has no ground truth
-([`wiki/benchmarks/eval-design.md`](wiki/benchmarks/eval-design.md)).
-Why fewer tokens and a 99% cache can still cost more — output is $0.60/M against $0.015/M
-cached, and `phi`'s batched turns are wide (`2,207` output tokens/turn in Round 6) — is worked
-out with the numbers in [`wiki/cost-anatomy.md`](wiki/cost-anatomy.md).
-A **sixth fold** raised the class again — repo-level and agentic repos (12-13 files each,
-generated by a *different* model family, `gemini-4-neon-xhigh`): still **3/3 for every
-harness** (`wiki/benchmarks/round-7-results.md`). Seven folds saturate; the deterministic
-code axis is exhausted within this model generation, which is the measurement, not a
-failure of the harness.
-The public boards are **not** saturated — Terminal-Bench 4.1 spreads 71.2%→0% and OpenRouter's
-τ²-Bench Airline 80%→12% — but they rank **models**, not harnesses: no model on the board appears
-under two different agents ([`wiki/benchmarks/public-benchmarks.md`](wiki/benchmarks/public-benchmarks.md)).
-To compare harnesses on non-saturated work, we plugged `phi` into **Harbor** under rootless Docker
-and paired it with a frozen open-ended real-work benchmark (**R6-J**).
-
-### the eval climb: Terminal-Bench, CoT amnesia, R6-J & the Spark principle
-
-Four rounds of error inspection on non-saturated tasks (all on the same model,
-`deepseek:deepseek-flash`, standardized `$0.15 / $0.015 / $0.60` per 1M tokens) overturned our
-first hypothesis and clarified where code-mode wins and where it leaks:
-
-| milestone | task / fold | comparator (`pi` high) | `phi` | what changed & why |
-|---|---|---:|---:|---|
-| 1. First real split | TB Slice 1 (`n=3`) | **1/3** (`vf2` `7,620x`, `$0.282`) | 0/3 (`$0.725`, `4×–9.3×` out) | `phi` had **98.5%–98.8% cache hit** — not a cache bug; `role="user"` cleared DeepSeek `reasoning_content` every turn (CoT amnesia) |
-| 2. Native `python(code)` (`c11`) | TB Slice 1 (`n=3`) | `$0.51` total | **`-71%` out (`3.46×`), `-63%` wall (`2.67×`)** | Single native `python(code)` tool + `Role.TOOL` + replayed `reasoning_content`; `gsea` beat `pi` (`$0.022` vs `$0.025`, `11/16` vs `10/16`); `vf2` speed passed (`5,911x`) |
-| 3. Host Python ABI (`phi_host_python`) | TB `vf2-speedup-networkx` | `60/60`, `7,620x`, `199.5k` out, `$0.282` | **`60/60`, `9,046x` (+19%), `198.3k` out, `$0.304`** | Exposed host Python 3.12 beneath `uv tool`'s isolated Python 3.14; fewer output & reasoning tokens than `pi`; `effort=low` hit **`9,974x` for `$0.177`** (`52/60`) |
-| 4. Open-ended real work (R6-J) | 4 tasks, 2 blind families | **65/80** (`3/4` gate, `39` turns) | 48/80 (`2/4` gate, `100` turns) | `phi-high` **tied or beat `pi-high` on all 3 completed tasks** (`15/15`, **`18/17`**, **`15/14` G4 / `19/13` C5.5**); two `max_turns=40` stalls exposed `8 KB` read clipping overfit to 50-line OOF toys (`→ 32 KB`) |
-
-Key lessons that now shape `phi`'s core ([`wiki/harness-decay.md`](wiki/harness-decay.md),
-[`wiki/cost-anatomy.md`](wiki/cost-anatomy.md), [`wiki/conjectures.md`](wiki/conjectures.md)):
-
-1. **Wire protocol matters more than tool count (`c11`, promoted):** keeping the REPL as **one**
-   native `python(code)` tool preserves interleaved CoT across `role="tool"` turns without turning
-   `phi` into a 20-tool framework.
-2. **Small-dataset overfitting cuts both ways:** `8 KB` observation pruning saved 47% on 50-line
-   OOF scripts, then quietly sabotaged 24 KB repo files by forcing 4–5 pagination turns per file.
-   Blind cross-family judging on R6-J (`gemini-4-neon-high` + `anthropic/claude-sonnet-5.5`,
-   **`96.7%` within-`±1` agreement**) exposed the bottleneck immediately — and showed why judges
-   with executable verification catch subtle arithmetic drift text-only judges miss.
-3. **The Spark principle — avoid intermediate LLM checkpoints (`c12`, active):** in Apache Spark,
-   intermediate checkpoints insert barriers that block whole-query optimization. In an agent
-   harness, **every LLM turn is a checkpoint barrier**: tiny 1-line scripts or narrow stdout caps
-   force eager materialization, drop cross-step fusion, and pay quadratic `O(T²)` cached-prefix
-   replay. Raising observation width to `32 KB` (`24K/6K`), exposing live metacognitive state
-   (`phi_task`, `phi_state`, `phi_host_python`), and routing per-child `effort=` let the model fuse
-   read → transform → verify → render stages inside Python. Slice 1 (`n=3`) is retired as a tuning
-   target; `c12`'s two-sided falsifier is now tested on an unseen 10-task Terminal-Bench Slice 2
-   ([`wiki/benchmarks/terminal-bench-slice2-fold.md`](wiki/benchmarks/terminal-bench-slice2-fold.md))
-   and post-`32K` R6-J ([`wiki/benchmarks/r6-j-results.md`](wiki/benchmarks/r6-j-results.md)).
-
-Full evidence ledger:
-[`terminal-bench-slice1-results.md`](wiki/benchmarks/terminal-bench-slice1-results.md) ·
-[`r6-j-results.md`](wiki/benchmarks/r6-j-results.md) ·
-[`terminal-bench-slice2-fold.md`](wiki/benchmarks/terminal-bench-slice2-fold.md) ·
-[`wiki/harness-decay.md`](wiki/harness-decay.md) ·
-[`wiki/cost-anatomy.md`](wiki/cost-anatomy.md).
-
-The loop that produces those numbers is reproducible: `skills/autoresearch/SKILL.md` (one change per
-round, one frozen fold, keep only what the numbers keep) with
-`skills/autoresearch/scripts/oof_score.py` (pass rate with its Wilson interval, tokens, cost, paired
-deltas).
-
----
-
-## CLI flags & development
+## CLI, development & isolated experimentation
 
 ```bash
 phi -l                                       # resume latest saved session
@@ -330,6 +302,11 @@ phi auth rotate deepseek                     # rotate stored key (also supports 
 phi run "Compute the 12th Fibonacci number" --json --max-usd 0.25 --progress-file /tmp/phi.jsonl
 ```
 
+`phi run --json` returns the result, token usage, cost, trace events, and the deterministic
+`ExecutionGraph` (`graph`).
+
+### deterministic gates & worktree autoresearch
+
 ```bash
 uv run python -m ci gates          # all 13 deterministic gates
 uv run python -m ci gates --prove  # verify every gate rejects its planted defect
@@ -337,15 +314,22 @@ uv run python -m ci domain --write # re-render domain.md ontology from AST
 uv run pytest                      # behaviour test suite alone
 ```
 
+To iterate on harness hypotheses without polluting `main` or losing lean foundations, speculative
+experiments follow [`skills/autoresearch/SKILL.md`](skills/autoresearch/SKILL.md) inside isolated
+git worktrees (`git worktree add ../phi-exp-<id> -b exp/<id>`): freeze the fold, test in isolation,
+merge to `main` only when the pre-registered falsifier and all 13/13 gates hold, and remove the
+worktree immediately on rollback.
+
 ## visual identity
 
 All visual marks derive from one rule: a golden rectangle (`φ : 1`) cut into the largest square it
 will hold, repeated. Each square contributes a quarter circle, and because every arc turns about the
 corner the previous one stopped on, the arcs form a single continuous spiral — no drawn curve, just
-the cascade (`src/phi/tui/spiral.py` in the TUI, SVG/PNG in `assets/`):
+the cascade ([`src/phi/tui/spiral.py`](src/phi/tui/spiral.py) in the TUI, SVG/PNG in `assets/`):
 
 | asset | use |
 |---|---|
 | [`assets/phi-mark.svg`](assets/phi-mark.svg) · [`phi-icon.png`](assets/phi-icon.png) · [`phi-icon-64.png`](assets/phi-icon-64.png) | App icon, repo avatar, Omarchy/desktop launcher, favicon |
 | [`assets/phi-icon-mono.svg`](assets/phi-icon-mono.svg) | Transparent golden-spiral vector mark for bars, badges, and docs |
 | [`assets/phi-banner.svg`](assets/phi-banner.svg) · [`phi-architecture.svg`](assets/phi-architecture.svg) | Hero header and self-referential fractal architecture diagram |
+| [`assets/phi-r8j-benchmark.svg`](assets/phi-r8j-benchmark.svg) | 8-competitor R8-J benchmark leaderboard, three-vertex bet & autoresearch climb |

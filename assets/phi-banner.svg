@@ -33,7 +33,7 @@
   <rect x="54.00" y="47.63" width="396.00" height="244.74" rx="4" fill="none" stroke="#3E4E68" stroke-width="1.6" stroke-opacity="0.85"/>
   <text x="66.0" y="69.6" text-anchor="start" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#64748B" opacity="0.85">1</text>
   <text x="438.0" y="67.6" text-anchor="end" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#64748B" opacity="0.85">1/φ</text>
-  <text x="440.0" y="282.4" text-anchor="end" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#64748B" opacity="0.85">1/φ²</text>
+  <text x="441.0" y="216.0" text-anchor="end" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" fill="#64748B" opacity="0.85">1/φ²</text>
   <path d="M 54.00 292.37 A 244.74 244.74 0 0 1 298.74 47.63 M 298.74 47.63 A 151.26 151.26 0 0 1 450.00 198.89 M 450.00 198.89 A 93.48 93.48 0 0 1 356.52 292.37 M 356.52 292.37 A 57.78 57.78 0 0 1 298.74 234.60 M 298.74 234.60 A 35.71 35.71 0 0 1 334.45 198.89 M 334.45 198.89 A 22.07 22.07 0 0 1 356.52 220.96 M 356.52 220.96 A 13.64 13.64 0 0 1 342.88 234.60 M 342.88 234.60 A 8.43 8.43 0 0 1 334.45 226.17 M 334.45 226.17 A 5.21 5.21 0 0 1 339.66 220.96" fill="none" stroke="#F5C76B" stroke-width="17.22" stroke-linecap="round" stroke-opacity="0.24" filter="url(#phiGlow)"/>
   <path d="M 54.00 292.37 A 244.74 244.74 0 0 1 298.74 47.63" fill="none" stroke="url(#goldGrad)" stroke-width="8.20" stroke-linecap="round"/>
   <path d="M 298.74 47.63 A 151.26 151.26 0 0 1 450.00 198.89" fill="none" stroke="url(#goldGrad)" stroke-width="7.24" stroke-linecap="round"/>

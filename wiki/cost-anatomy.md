@@ -137,10 +137,18 @@ open-ended real work (R6-J) revealed two second-order cost laws invisible on 10-
    native tool `python(code)` (`Role.TOOL` + replayed `reasoning_content`) cut output **`3.46×`
    (`-71%`)** and wall time **`2.67×` (`-63%`)**, bringing `vf2` output (`198.3k`) and reasoning
    (`120.9k`) *below* `pi` (`199.5k` / `122.4k`) at `60/60` (`9,046x`).
-2. **At 100+ turns, premature checkpoints turn cached input quadratic (`O(T²)`):** even at `$0.015/M`
-   cached input, multiplying `234` turns × `100k` context costs `~$0.35` in cached replay alone
-   (`65%` of `vllm`'s post-`c11` bill). This is mat's Spark lesson (`foundation.md` §phi): every
-   unnecessary LLM turn — whether tiny 1-line `ls`/`grep` scripts or `8 KB` read-clipping forcing
-   5 pagination turns per file — acts as an intermediate checkpoint barrier. Raising stdout width
-   to `32 KB` and fusing read→transform→verify stages inside Python attacks both turns and cost
-   together (`c12`).
+2. **At 100+ turns, premature checkpoints and child fan-out turn cached input quadratic (`O(T²)`):**
+   even at `$0.015/M` cached input, `vllm`'s `234` post-`c11` turns — **`152` root turns** (`66%`
+   `≤ 3`-line scripts) **plus `82` turns across `6` recursive `swarm()` review children** (each
+   with its own prefix) — spent `65%` of its bill on cached replay alone. This is mat's Spark
+   lesson (`foundation.md` §phi): every unnecessary LLM turn — whether tiny 1-line `ls`/`grep`
+   scripts, unmeasured recursive fan-out, or lossy `8 KB` read-clipping forcing 5 pagination turns
+   per file — acts as an intermediate checkpoint barrier. Exposing the deterministic execution DAG
+   (`phi_graph`, splitting root vs child edges) and zero-loss `transcript[-1]["stdout"]` provenance
+   attacks both turns and cost without relying on magic truncation constants (`c12`, `c13`).
+
+## Dream links
+
+Conjectures, not record: each joins two sourced claims.
+- [[benchmarks/terminal-bench-slice1-results]] — vllm's 234 turns split into 152 root turns plus 82 across 6 swarm child reviews (isolated prefixes), so turn-cost accounting must separate root replay from child fan-out ([[conjectures]] c13)
+- [[benchmarks/r6-j-results]] — raising MAX_OBSERVATION_CHARS from 8K to 32K is still parametric overfitting to R6-J file sizes; zero-loss provenance pointing to unclipped transcript[-1]['stdout'] plus structural line outlines removes the data-loss cliff ([[conjectures]] c13)

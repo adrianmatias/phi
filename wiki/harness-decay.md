@@ -7,8 +7,10 @@ harnesses are temporary scaffolding, and lean scaffolding absorbs model gains be
 ## the claim
 
 Jack Dorsey said a harness is a temporary solution to the incipient capabilities of current LLMs.
-mat's bet is the same: the *naked* harness — the one that does not carry its own agent loop,
-tool schema, memory layer, or compaction heuristics — benefits more from each model upgrade.
+mat's bet is the same: the *naked* harness — the one that does not carry its own multi-tool
+domain schema, agent workflow graph, memory layer, or compaction heuristics (while still honouring
+provider-required wire transport parity such as one native `python(code)` tool envelope and
+`reasoning_content` replay) — benefits more from each model upgrade.
 
 The 234-run OOF benchmark (`wiki/benchmarks/2026-12-14-oof-benchmark.md`) is the first evidence:
 
@@ -89,3 +91,8 @@ package. Consistency wins where a wire record is shared; modularity wins inside 
   own rule (`objective.md` guidance: essentials in one sitting) is the guard.
 - A model whose emergent tools (built-in code execution, memory) make the REPL layer redundant —
   then `phi` shrinks into a prompt wrapper and the thesis has won, not lost.
+
+## Dream links
+
+Conjectures, not record: each joins two sourced claims.
+- [[benchmarks/terminal-bench-slice1-results]] — provider-required wire protocol (single native python tool + reasoning_content replay) is API transport parity, not a multi-tool scaffold, and must be exempted in the naked-harness definition ([[conjectures]] c8)

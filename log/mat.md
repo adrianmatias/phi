@@ -375,3 +375,43 @@ at some point i would be confortable having custom datasets on the r6-j path. ma
 ## prompt
 still running phi-tb-slice2
 in the meantime, ingest my prev note, and commit-push-pub a clean checkpoint. the narrative and insights through this eval climb is worthy to keep and to add to the human readable surface
+
+## prompt
+still running phi-tb-slice2
+i am going to sleep. go ahead. i left at deep-seek api token budget for the price of a couple rounds of good belgian beers.
+hit the gemini plan limits on neon
+a few rounds of llm-dream could help to consolidate and inspire powerful conjectures. you can plan experiments and run them.
+i love the idea of metacognition and deterministic graph analisys/optmization. i would suggest to be cautions of overfitting. any parametric approach would be a suspicious path for me: no magic numbers, compactation finetuning...
+trust your judgement better than narrow evals.
+i have updated wit, in case you want to try it.
+the phi-tb-slice2 experiment has been active for about 3 hours
+an overall, do not optimize the mechanism away from the objective, which is lean minimal harness supressing the capabilities of llms. they have flaws, and suffer from brute force intelligence. at ~/pro/ini i have accepted that delegating the deterministic load to code and ontologies is the path to address those issues. 
+i bet on this triangle:
+- statistical-learning: llm
+- symbolic-thinking: harness-agent
+- metacognition: composition, recursion, graph, repl, malleability
+
+
+## prompt
+well, it took like 20 min and 1eur. you plan poorly.
+this is amazing. but consolidate and do not take as a win yet. we have signal, go solid now. extend the test to more tasks and add new competitors:
+- deepseek-harness
+- https://github.com/microsoft/FreeHand
+- https://github.com/jaz-lang/jaz
+- https://github.com/can1357/oh-my-pi
+- a mainstream harness of your choice
+- an open strong harness of your choice
+once you have more error insights, try to advance in the principles stated in the project and the this conversation. llm-dream if useful. then validate on new round of experiments. be able to roll back. and iterate. i guess i am re-stating the auto-research recipe.
+review your time and cost estimations to plan more ambitiously
+
+
+# 2026-12-16
+## prompt
+
+make sense out of thee current status, get ready to commit-push even if work in progress
+focus on the human surface
+i am already delighted with phi and the path to build it. share it open. review the assets and readme, updating, correcting and extending what is needed. phi-tb-multi.service keeps running
+the experimentation may need a git branching or better isolation. even some experiments could run in paralel worktrees. crazy multiplexing now, do not let me divert focus and deviate from the lean foundations.
+
+## prompt
+commit, push, and open

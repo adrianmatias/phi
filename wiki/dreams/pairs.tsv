@@ -17,3 +17,23 @@ date	a	b	verdict	note
 2026-12-10	src/phi/tui/activity.py	skills/review/SKILL.md	killed	generator returned none
 2026-12-10	src/phi/tui/activity.py	now.md	killed	already covered by tests/test_runtime.py and tests/test_tui.py across all 4 InterruptLevels
 2026-12-10	src/phi/tui/interrupt.py	README.md	killed	false after context check: _handle_ctrl_c triggers emergency_kill whenever level is already STOP_TURN regardless of 1.5s window and prints an explicit prompt
+2026-12-15	benchmarks/round-6-fold	benchmarks/r6-j-fold	killed	generator returned none
+2026-12-15	benchmarks/terminal-bench	benchmarks/round-4-results	killed	generator returned none
+2026-12-15	benchmarks/terminal-bench-slice1-results	harness-decay	kept	naked-harness definition must distinguish provider wire transport (python tool + reasoning_content replay) from multi-tool domain scaffolds
+2026-12-15	benchmarks/round-5-results	benchmarks/terminal-bench-slice2-fold	kept	unconditional >1.5x USD OR clause could misclassify a higher-accuracy verification win as refuted; condition cost on matched or lower pass rate
+2026-12-15	benchmarks/r6-j-results	benchmarks/round-4-fold	killed	generator returned none
+2026-12-15	benchmarks/public-benchmarks	benchmarks/terminal-bench-slice2-fold	killed	already stated in public-benchmarks.md; Slice 2 explicitly pairs phi vs pi without citing board percentages
+2026-12-15	benchmarks/terminal-bench-slice2-fold	benchmarks/round-5-fold	killed	generator returned none
+2026-12-15	benchmarks/eval-design	benchmarks/round-4-fold	killed	R4 is a retired saturated fold; changing its verifier moves no active decision
+2026-12-15	benchmarks/terminal-bench-slice1-results	cost-anatomy	kept	cost-anatomy sec 6 lumped 82 swarm review child turns into vllm's 234 total turns as root O(T^2) replay; split root vs child turn accounting
+2026-12-15	cost-anatomy	benchmarks/r6-j-results	kept	8K->32K swapped one magic constant for another fitted to R6-J's 14-26KB files; replace lossy clipping with zero-loss transcript[-1] provenance + structural outline
+2026-12-15	benchmarks/round-7-results	benchmarks/round-5-results	killed	historical progression already reflected in R7, README, and c8
+2026-12-15	benchmarks/round-5-fold	benchmarks/public-benchmarks	killed	generator returned none
+2026-12-15	benchmarks/terminal-bench-slice1-results	benchmarks/eval-design	killed	overlaps p03 (wire-protocol parity) and terminal-bench-slice1-results.md forensic section
+2026-12-15	cost-anatomy	benchmarks/round-3-results	killed	R3 is archived historical record already superseded by cost-anatomy.md
+2026-12-15	benchmarks/round-4-results	benchmarks/round-7-results	killed	both R4 and R7 are retired saturated folds
+2026-12-15	benchmarks/round-6-results	benchmarks/r6-j-results	killed	overlaps p12, which captures the actionable non-parametric observation fix
+2026-12-15	benchmarks/round-3-fold	benchmarks/round-5-results	killed	historical; deterministic OOF folds already ended after R7
+2026-12-15	benchmarks/terminal-bench	harness-decay	killed	terminal-bench.md is a chronological log whose round-52 section already records vf2 60/60 at 9045.7x
+2026-12-15	benchmarks/round-5-fold	benchmarks/round-7-results	killed	generator returned none
+2026-12-15	benchmarks/eval-design	benchmarks/round-7-fold	killed	valid general insight for future synthetic dataset creation, but R7 is retired and no synthetic fold is active today

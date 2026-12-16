@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1164" height="470" viewBox="0 0 1164 470">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E1420"/>
+      <stop offset="100%" stop-color="#080B11"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D48B2A"/>
+      <stop offset="100%" stop-color="#F6CE73"/>
+    </linearGradient>
+    <linearGradient id="cyanBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0E7490"/>
+      <stop offset="100%" stop-color="#56D4DD"/>
+    </linearGradient>
+    <linearGradient id="slateBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+    <linearGradient id="dimBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="1160" height="466" rx="16" fill="url(#bg)" stroke="#243044" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="34" y="42" font-family="JetBrainsMono Nerd Font, monospace" font-size="16" font-weight="700" fill="#F1F5F9">R8-J · 8-Competitor Open-Ended Benchmark</text>
+  <text x="34" y="64" font-family="Inter, Adwaita Sans, sans-serif" font-size="12" fill="#8B9BB4">Same model (deepseek-flash @ high) · 8 frozen tasks (/160) · blind third-family judge (claude-sonnet-5.5)</text>
+
+  <!-- Vertical divider -->
+  <line x1="696" y1="26" x2="696" y2="442" stroke="#1E293B" stroke-width="1.2"/>
+
+  <!-- Grid lines for bar chart: x=170 (0) to x=538 (160) => scale 2.3 px/pt -->
+  <g stroke="#1E293B" stroke-width="1" stroke-dasharray="3,4">
+    <line x1="262" y1="84" x2="262" y2="412"/>
+    <line x1="354" y1="84" x2="354" y2="412"/>
+    <line x1="446" y1="84" x2="446" y2="412"/>
+    <line x1="538" y1="84" x2="538" y2="412"/>
+  </g>
+  <g font-family="JetBrainsMono Nerd Font, monospace" font-size="10" fill="#64748B" text-anchor="middle">
+    <text x="170" y="428">0</text>
+    <text x="262" y="428">40</text>
+    <text x="354" y="428">80</text>
+    <text x="446" y="428">120</text>
+    <text x="538" y="428">160</text>
+  </g>
+  <text x="615" y="92" font-family="JetBrainsMono Nerd Font, monospace" font-size="10" fill="#64748B" text-anchor="middle">HARD GATES</text>
+
+  <!-- 1. freehand: 123 => 282.9px -->
+  <text x="158" y="121" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" font-weight="700" fill="#56D4DD" text-anchor="end">freehand</text>
+  <rect x="170" y="106" width="283" height="22" rx="4" fill="url(#cyanBar)"/>
+  <text x="461" y="121" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" font-weight="700" fill="#E2E8F0">123</text>
+  <rect x="574" y="107" width="82" height="20" rx="10" fill="#0F291E" stroke="#86EFAC" stroke-opacity="0.55"/>
+  <text x="615" y="121" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" font-weight="700" fill="#86EFAC" text-anchor="middle">8/8 PASS</text>
+
+  <!-- 2. opencode: 121 => 278.3px -->
+  <text x="158" y="156" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" fill="#CBD5E1" text-anchor="end">opencode</text>
+  <rect x="170" y="141" width="278" height="22" rx="4" fill="url(#slateBar)"/>
+  <text x="456" y="156" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#CBD5E1">121</text>
+  <rect x="574" y="142" width="82" height="20" rx="10" fill="#111827" stroke="#475569"/>
+  <text x="615" y="156" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" fill="#94A3B8" text-anchor="middle">6/8 pass</text>
+
+  <!-- 3. phi c15: 119 => 273.7px (highlighted gold) -->
+  <rect x="24" y="171" width="654" height="32" rx="7" fill="#1C1912" stroke="#F3C567" stroke-opacity="0.45"/>
+  <text x="158" y="191" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" font-weight="700" fill="#F3C567" text-anchor="end">φ phi (c15)</text>
+  <rect x="170" y="176" width="274" height="22" rx="4" fill="url(#goldBar)"/>
+  <text x="452" y="191" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" font-weight="700" fill="#FDE9B2">119 (+14)</text>
+  <rect x="574" y="177" width="82" height="20" rx="10" fill="#0F291E" stroke="#86EFAC" stroke-opacity="0.75"/>
+  <text x="615" y="191" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" font-weight="700" fill="#86EFAC" text-anchor="middle">8/8 PASS</text>
+
+  <!-- 4. omp: 114 => 262.2px -->
+  <text x="158" y="226" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" fill="#CBD5E1" text-anchor="end">omp</text>
+  <rect x="170" y="211" width="262" height="22" rx="4" fill="url(#slateBar)"/>
+  <text x="440" y="226" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#CBD5E1">114</text>
+  <rect x="574" y="212" width="82" height="20" rx="10" fill="#111827" stroke="#475569"/>
+  <text x="615" y="226" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" fill="#94A3B8" text-anchor="middle">6/8 pass</text>
+
+  <!-- 5. dsh: 113 => 259.9px -->
+  <text x="158" y="261" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" fill="#CBD5E1" text-anchor="end">dsh</text>
+  <rect x="170" y="246" width="260" height="22" rx="4" fill="url(#slateBar)"/>
+  <text x="438" y="261" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#CBD5E1">113</text>
+  <rect x="574" y="247" width="82" height="20" rx="10" fill="#111827" stroke="#475569"/>
+  <text x="615" y="261" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" fill="#94A3B8" text-anchor="middle">6/8 pass</text>
+
+  <!-- 6. pi: 111 => 255.3px -->
+  <text x="158" y="296" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" fill="#CBD5E1" text-anchor="end">pi</text>
+  <rect x="170" y="281" width="255" height="22" rx="4" fill="url(#slateBar)"/>
+  <text x="433" y="296" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#CBD5E1">111</text>
+  <rect x="574" y="282" width="82" height="20" rx="10" fill="#111827" stroke="#475569"/>
+  <text x="615" y="296" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" fill="#CBD5E1" text-anchor="middle">7/8 pass</text>
+
+  <!-- 7. hermes: 106 => 243.8px -->
+  <text x="158" y="331" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" fill="#94A3B8" text-anchor="end">hermes</text>
+  <rect x="170" y="316" width="244" height="22" rx="4" fill="url(#dimBar)"/>
+  <text x="422" y="331" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#94A3B8">106</text>
+  <rect x="574" y="317" width="82" height="20" rx="10" fill="#111827" stroke="#475569"/>
+  <text x="615" y="331" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" fill="#CBD5E1" text-anchor="middle">7/8 pass</text>
+
+  <!-- 8. phi R54 baseline: 105 => 241.5px -->
+  <text x="158" y="366" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#C9A45C" text-anchor="end">phi (R54 base)</text>
+  <rect x="170" y="351" width="242" height="22" rx="4" fill="#2A2417" stroke="#C9A45C" stroke-dasharray="4,3"/>
+  <text x="420" y="366" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#C9A45C">105</text>
+  <rect x="574" y="352" width="82" height="20" rx="10" fill="#2A161A" stroke="#F87171" stroke-opacity="0.45"/>
+  <text x="615" y="366" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" fill="#FCA5A5" text-anchor="middle">4/8 pass</text>
+
+  <!-- 9. jaz: 55 => 126.5px -->
+  <text x="158" y="401" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" fill="#64748B" text-anchor="end">jaz</text>
+  <rect x="170" y="386" width="127" height="22" rx="4" fill="url(#dimBar)"/>
+  <text x="305" y="401" font-family="JetBrainsMono Nerd Font, monospace" font-size="12" fill="#64748B">55 (4 crashes)</text>
+  <rect x="574" y="387" width="82" height="20" rx="10" fill="#2A161A" stroke="#F87171" stroke-opacity="0.35"/>
+  <text x="615" y="401" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" fill="#FCA5A5" text-anchor="middle">3/8 pass</text>
+
+  <!-- Footnote left -->
+  <text x="34" y="452" font-family="Inter, Adwaita Sans, sans-serif" font-size="10.5" fill="#64748B">Only 1-tool harnesses (freehand &amp; phi c15) cleared 8/8 verification hard gates. Full matrix: wiki/benchmarks/r8-j-results.md</text>
+
+  <!-- Right Panel: The Triangle Bet & Autoresearch Climb -->
+  <text x="724" y="42" font-family="JetBrainsMono Nerd Font, monospace" font-size="15" font-weight="700" fill="#F3C567">The Three-Vertex Bet</text>
+  <text x="724" y="64" font-family="Inter, Adwaita Sans, sans-serif" font-size="12" fill="#8B9BB4">No magic numbers · non-parametric autoresearch</text>
+
+  <!-- Triangle diagram -->
+  <polygon points="928,96 764,218 1092,218" fill="#101624" stroke="#334155" stroke-width="1.5"/>
+  <circle cx="928" cy="96" r="5" fill="#F3C567"/>
+  <circle cx="764" cy="218" r="5" fill="#56D4DD"/>
+  <circle cx="1092" cy="218" r="5" fill="#C084FC"/>
+
+  <text x="928" y="84" font-family="JetBrainsMono Nerd Font, monospace" font-size="11.5" font-weight="700" fill="#F3C567" text-anchor="middle">Statistical Learning · LLM</text>
+  <text x="734" y="238" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" font-weight="700" fill="#56D4DD" text-anchor="start">Symbolic Thinking</text>
+  <text x="734" y="253" font-family="Inter, Adwaita Sans, sans-serif" font-size="10.5" fill="#8B9BB4" text-anchor="start">code · types · ontologies · gates</text>
+  <text x="1126" y="238" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" font-weight="700" fill="#C084FC" text-anchor="end">Metacognition</text>
+  <text x="1126" y="253" font-family="Inter, Adwaita Sans, sans-serif" font-size="10.5" fill="#8B9BB4" text-anchor="end">recursion · graph · REPL · malleable</text>
+
+  <text x="928" y="174" font-family="JetBrainsMono Nerd Font, monospace" font-size="18" font-weight="700" fill="#FDE9B2" text-anchor="middle">φ</text>
+  <text x="928" y="193" font-family="Inter, Adwaita Sans, sans-serif" font-size="10.5" fill="#94A3B8" text-anchor="middle">lean harness kernel</text>
+
+  <!-- Autoresearch Climb Cards -->
+  <text x="724" y="286" font-family="JetBrainsMono Nerd Font, monospace" font-size="12.5" font-weight="700" fill="#E2E8F0">Verified Autoresearch Climb</text>
+
+  <rect x="724" y="298" width="408" height="34" rx="7" fill="#101624" stroke="#243044"/>
+  <rect x="724" y="298" width="4" height="34" rx="2" fill="#86EFAC"/>
+  <text x="738" y="319" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" font-weight="700" fill="#86EFAC">c11</text>
+  <text x="774" y="319" font-family="Inter, Adwaita Sans, sans-serif" font-size="11" fill="#CBD5E1">Native python(code) + CoT: -71% out, vf2 9,046x PASS</text>
+
+  <rect x="724" y="340" width="408" height="34" rx="7" fill="#101624" stroke="#243044"/>
+  <rect x="724" y="340" width="4" height="34" rx="2" fill="#56D4DD"/>
+  <text x="738" y="361" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" font-weight="700" fill="#56D4DD">c13</text>
+  <text x="774" y="361" font-family="Inter, Adwaita Sans, sans-serif" font-size="11" fill="#CBD5E1">ExecutionGraph + provenance: R6-J 63/80 vs pi 54/80</text>
+
+  <rect x="724" y="382" width="408" height="34" rx="7" fill="#1C1912" stroke="#F3C567" stroke-opacity="0.5"/>
+  <rect x="724" y="382" width="4" height="34" rx="2" fill="#F3C567"/>
+  <text x="738" y="403" font-family="JetBrainsMono Nerd Font, monospace" font-size="11" font-weight="700" fill="#F3C567">c15</text>
+  <text x="774" y="403" font-family="Inter, Adwaita Sans, sans-serif" font-size="11" fill="#FDE9B2">Native finish + meter: 105→119, 8/8 gates, -31% turns</text>
+
+  <rect x="724" y="424" width="408" height="28" rx="7" fill="#161116" stroke="#F87171" stroke-opacity="0.35"/>
+  <rect x="724" y="424" width="4" height="28" rx="2" fill="#F87171"/>
+  <text x="738" y="442" font-family="JetBrainsMono Nerd Font, monospace" font-size="10.5" font-weight="700" fill="#FCA5A5">c16</text>
+  <text x="774" y="442" font-family="Inter, Adwaita Sans, sans-serif" font-size="10.5" fill="#94A3B8">Dropped in-Python check → gate regressed · ROLLED BACK</text>
+</svg>

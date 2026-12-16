@@ -4,43 +4,22 @@ What is true today; rewritten every round.
 
 ## state
 
-- 2026-12-15 (round 53, phase: compress): **Ingested mat's Spark principle (avoid intermediate
-  LLM checkpoints), elevated the entire Rounds 45–52 eval climb onto the human-readable surface,
-  verified `13/13` gates + `--prove`, refreshed global `phi`, and committed & pushed a clean
-  checkpoint to `origin/main` while `phi-tb-slice2.service` continues running.**
-  - **Spark principle ingested across tiers:**
-    - `foundation.md` (`## phi`): added **Avoid intermediate LLM checkpoints (fuse inside the
-      REPL)** — every LLM turn boundary is a Spark action barrier that blocks cross-step fusion and
-      pays quadratic prefix replay + extra CoT turns.
-    - `src/phi/runtime/engine.py`: sharpened `SYSTEM_PROMPT` and `TOOL_SYSTEM_PROMPT` to express
-      avoiding intermediate turn checkpoints directly (zero prompt bloat).
-    - `wiki/harness-decay.md`: added `## the Spark principle: avoid intermediate checkpoints`.
-    - `wiki/cost-anatomy.md`: updated `4K/2K` → `32K` (`24K/6K`) and added `## 6. update` covering
-      long-horizon CoT amnesia (`c11`) + quadratic cached-prefix replay from premature checkpoints.
-    - `wiki/learnings.md`: folded Spark checkpoint principle into line 65 (`160/160` lines).
-  - **Human-readable surface updated (`README.md`):**
-    - Updated `## the code thesis` (single native `python(code)` tool, Spark stage fusion,
-      metacognitive `phi_task`/`phi_state`/`phi_host_python`, dynamic per-child `effort=`).
-    - Added `### the eval climb: Terminal-Bench, CoT amnesia, R6-J & the Spark principle` linking
-      the full Rounds 45–52 arc (`vf2` `60/60` at `9,046x`, R6-J 2-family `96.7%` agreement,
-      `8K → 32K` discovery, Slice 2 `c12` falsifier).
-  - **Conjectures (`wiki/conjectures.md`):** `c11` promoted; `c12` open with two-sided falsifier
-    across unseen 10-task TB Slice 2 (Axis A) and post-`32K` R6-J (Axis B).
-  - **Detached 10-task unseen TB Slice 2 running (`phi-tb-slice2.service`, outside agy/gemini):**
-    frozen in `wiki/benchmarks/terminal-bench-slice2-fold.md`; early unseen pass on
-    `telecom-entity-resolution` (`1.0`, `100.0%` cache, `$0.718`); 4 `curl`-less images hit
-    `setup_rc=127` on the pre-fix adapter (host-`uv` upload + loud `RuntimeError` now landed in
-    `skills/autoresearch/scripts/phi_harbor_agent.py` for clean re-run). Monitor:
-    `systemctl --user status phi-tb-slice2`, `tail -f /tmp/htask/tb-slice2.log`.
-  - **Checkpoint shipped:** Rounds 48–53 committed and pushed to `origin/main` (`.githooks/pre-push`
-    green), global `phi` refreshed (`uv tool install --reinstall -e .`), wheel rebuilt.
+- 2026-12-16 (round 56, phase: compress — public release prep): **Audited the entire working tree and git history (`0` secrets/keys/emails), refreshed the human-facing visual assets and `README.md`, codified bounded git-worktree isolation in `skills/autoresearch/SKILL.md` to protect lean foundations against multiplexing drift, and staged the repo ready to commit, push, and flip `adrianmatias/phi` public while `phi-tb-multi.service` continues uninterrupted.**
+  - **Human surface & assets refreshed and visually verified (`rsvg-convert` → PNG inspection):**
+    - [`README.md`](README.md): updated around the **Three-Vertex Thesis** (`statistical-learning: LLM` · `symbolic-thinking: harness-agent` · `metacognition: composition, recursion, graph, REPL, malleability`), native `python(code)` + parallel calls + direct completion/`done(value)`, `ExecutionGraph` (`phi_graph`), compressed Rounds 2–7 summary, full **8-competitor R8-J table** (`freehand` 123, `opencode` 121, **`phi c15` 119 [8/8 gates]**, `omp` 114, `dsh` 113, `pi` 111, `hermes` 106, R54 `phi` 105, `jaz` 55) + honest **`c16` rollback**, Terminal-Bench Slice 1/2/3 ledger, and worktree autoresearch workflow (`45/45` links verified valid).
+    - [`assets/phi-banner.svg`](assets/phi-banner.svg): nudged `1/φ²` inward cleanly off the spiral stroke.
+    - [`assets/phi-architecture.svg`](assets/phi-architecture.svg): updated to reflect native `python(code)` REPL, parallel calls + interleaved CoT, live AST `ExecutionGraph` (`phi_graph`), per-child `effort=`, and `φ fixed point → reply or done(value)`.
+    - [`assets/phi-r8j-benchmark.svg`](assets/phi-r8j-benchmark.svg): new visual matching the dark-slate/gold identity showing the 8-competitor R8-J leaderboard (`8/8` gate badges), the Three-Vertex Bet triangle, and the verified autoresearch climb (`c11`, `c13`, `c15`, honest `c16` rollback).
+    - [`pyproject.toml`](pyproject.toml): added PEP 621 open-source metadata (`authors`, `keywords`, `classifiers`, `[project.urls]`).
+  - **Anti-multiplexing & experiment isolation (`skills/autoresearch/SKILL.md`):**
+    - Codified `## isolation (branches & worktrees)`: one `git worktree add ../phi-exp-<id> -b exp/<id>` per bet, max 2 parallel experiment worktrees, delete immediately on rollback, merge one 13/13-green non-parametric winner to `main` at a time. `src/phi/` untouched in Round 56.
+  - **Public-share safety audit:**
+    - Full working-tree (`146` files) + entire `git log -p --all` scan: **`0` API keys/tokens, `0` emails, `0` non-loopback IPs**; stray `Pasted image *.png`, `.obsidian/`, `.idea/`, `.env` already gitignored. GitHub repo `adrianmatias/phi` is currently `PRIVATE` with empty description/topics, ready for metadata + public flip on director approval.
+  - **Live detached benchmark (`phi-tb-multi.service`, undisturbed):**
+    - ARM 1/4 (`phi_c15` on 8 CPU tasks) finished in `1h 15m` (`$2.08` total): **`2/7` valid passes + `1` `VerifierTimeoutError`** (`payments-pipeline-fix` **1.0** in `42t`/`$0.086` [`-37%` cost], `telecom-entity-resolution` **1.0** `$0.765`; `mvcc` `9t` & `session-window` `14t` stopped early via native direct reply; `distributed-dedup` `0.0`; `vf2` `VerifierTimeoutError` — early signal that `c15` helped open-ended R8-J `+14` pts / `8/8` gates while risking premature stop on long-horizon TB SWE tasks). **ARM 2/4 (`freehand`) is actively running**, followed by `opencode` and `terminus-2`.
+  - **Public release (`adrianmatias/phi`):** Rounds 54–56 committed, pushed to `origin/main` through `.githooks/pre-push` (`13/13` gates), GitHub description/topics set, and repository opened `PUBLIC` (`0` secrets in tree or history).
 
 ## next
 
-1. Score `phi-tb-slice2.service` (`phi` vs `pi` on unseen 10-task TB Slice 2), and re-run the
-   `setup_rc=127` `curl`-less tasks cleanly on the fixed host-`uv` + `32K` + Spark-prompt wheel
-   (`c12` Axis A).
-2. Re-run frozen **R6-J** on the `32K` + Spark-prompt wheel (`c12` Axis B) to test `4/4` completion
-   and turn parity vs `pi`.
-3. Clarify whether mat wants `pub` to also cut a GitHub release tag or change repo visibility
-   (`github.com/adrianmatias/phi` is currently `PRIVATE`).
+1. Score `phi-tb-multi.service` (`~/.cache/phi-tb/tb-multi/run.log`) once all 4 arms complete (`phi_c15` done at `2/7 + 1 timeout`; `freehand` running, then `opencode` and `terminus-2`) into `wiki/benchmarks/terminal-bench-slice3-results.md`.
+2. Run future autoresearch bets (`c17+`, e.g., preventing premature native-reply stops on long-horizon SWE tasks without losing R8-J `8/8` gates) strictly inside isolated `../phi-exp-<id>` git worktrees.

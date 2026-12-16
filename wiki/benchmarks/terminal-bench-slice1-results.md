@@ -109,3 +109,9 @@ All 8 `c11*` trials finished with **0 exceptions** and full untruncated `phi_tra
 - `phi run --json` now carries `{"result","error","usage","cost_usd","trace"}`; the `IncompleteRead`
   crash (`formal-crypto`) is retried in `_post_json` from this round on.
 - `hermes` could not install in these images — noted as an infra gap, not a score.
+
+## Dream links
+
+Conjectures, not record: each joins two sourced claims.
+- [[harness-decay]] — provider-required wire protocol (single native python tool + reasoning_content replay) is API transport parity, not a multi-tool scaffold, and must be exempted in the naked-harness definition ([[conjectures]] c8)
+- [[cost-anatomy]] — vllm's 234 turns split into 152 root turns plus 82 across 6 swarm child reviews (isolated prefixes), so turn-cost accounting must separate root replay from child fan-out ([[conjectures]] c13)

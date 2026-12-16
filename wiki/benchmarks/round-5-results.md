@@ -53,3 +53,8 @@ ground-truth-free work.
   agreement sample. This is the only path that covers the half that has no ground truth.
 - **R6 (multi-file deterministic)** — 3 tasks, ~400 LOC across 3 files, defect in a seam between
   modules, deterministic hidden check.
+
+## Dream links
+
+Conjectures, not record: each joins two sourced claims.
+- [[benchmarks/terminal-bench-slice2-fold]] — cost refutation clauses must be accuracy-conditioned (>1.5x USD at matched or lower pass rate) so verification spend that buys real pass rate is never mislabeled refuted ([[conjectures]] c12)

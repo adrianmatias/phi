@@ -40,6 +40,22 @@ Two consecutive rounds that do not move the metric on a **fresh unseen fold** me
 structural, not a tuning gap: stop the loop and change the model, the surface, or the tooling.
 Record the plateau with its numbers rather than running a third round on the same hypothesis.
 
+## isolation (branches & worktrees)
+
+Keep `main` clean, runnable, and lean at all times — never mix speculative code edits with live
+benchmark runs on `main`:
+
+1. **One worktree per candidate bet:** `git worktree add ../phi-exp-<id> -b exp/<id>` (e.g.,
+   `exp/c17`). Build wheels and run Harbor/R8-J arms from that worktree so rollback is `git worktree
+   remove ../phi-exp-<id> && git branch -D exp/<id>` with zero patch juggling on `main`.
+2. **Bounded parallelism against multiplexing drift:** run at most **2 independent candidate
+   worktrees** in parallel on the same frozen fold (and never share a mutable output directory).
+   One winner merges cleanly onto `main` at a time — delete every rejected worktree immediately and
+   record the kill reason in `wiki/conjectures.md` (`## destroyed`).
+3. **Protect the lean foundation:** before merging any winning branch, check kernel LOC, zero magic
+   numbers, and `uv run python -m ci gates` (`13/13` + `--prove`). If a gain depends on framework
+   ceremony or parametric tuning, reject it even when the score ticks up.
+
 ## budget
 
 Meter the fold, not the day: a 10-task × 3-arm fold on `deepseek:deepseek-flash` costs cents
