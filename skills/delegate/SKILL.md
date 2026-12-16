@@ -8,20 +8,26 @@ description: Use when work could fan out to other agents. Roles, patterns, effor
 Delegation is a trade: focus against fragmentation, speed against cost. **The default is one
 session, direct.** This skill names the roles, the few patterns worth their overhead, and how a
 lane's work comes back. Concrete models are machine-local facts: the project's `AGENTS.md` maps
-each role to a model; this file speaks in roles only.
+each tier (base, capable, wisdom, critic) to a model and a billing mode; this file speaks in
+roles only.
 
 ## the hierarchy
 
 | role | who | does | never |
 |---|---|---|---|
 | director | the human | sets the objective, decides, judges taste, approves pushes | is asked what the files already say |
-| integrator | the session, strong model (plan-backed or pay-per-token complement), high effort | plans, writes what the director reads, merges, judges | runs parallel lanes on a plan quota or burns paid tokens on bulk |
-| lane | cheap API model, maximum effort, fresh context | one bounded slice: ingest, extraction, a package, a draft | decides a design, edits a file outside its list |
-| critic | a different model family, high effort | reads the contract and the diff, returns failing cases | sees the author's reasoning |
+| integrator | the session on the **capable** tier, high effort: the plan ledger or a paid complement | plans, writes what the director reads, merges, judges | runs parallel lanes on a plan quota or burns paid tokens on bulk |
+| lane | the **base** tier, maximum effort, fresh context | one bounded slice: ingest, extraction, a package, a draft | decides a design, edits a file outside its list |
+| critic | the **critic** family, high effort | reads the contract and the diff, returns failing cases | sees the author's reasoning |
 
-Effort and billing follow the role: a cheap model is slow and weak below maximum effort, so lanes
-run at max; never run parallel lanes on a plan quota, never burn pay-per-token strong models on
-bulk, and never run two strong families on the same job. Steering flows down the tiers
+Four tiers, and none of them names a model here: base (bulk), capable (the work done well), wisdom
+(nothing cheaper can judge), critic (the family that did not write it). The **critic is a runtime
+pairing** — the author's family never reviews the author — so it is chosen per pass, never pinned.
+Effort and billing follow the tier: a cheap model is slow and weak below maximum effort, so lanes
+run at max; the two purses are separate, so never run parallel lanes on a plan quota, never burn a
+pay-per-token strong route on bulk, and never run two strong families on the same job. A route that
+dies is swapped, not argued with; when two routes serve one role, the integrator takes the plan
+route for judgement and the paid one for the work it carries. Steering flows down the tiers
 (`objective > foundation > domain > code-standard > gates > implementation`); evidence flows up as
 findings, never as summaries taken on trust.
 

@@ -415,3 +415,30 @@ the experimentation may need a git branching or better isolation. even some expe
 
 ## prompt
 commit, push, and open
+
+## note
+the recent release of gemini-decide could be great for the evals of llm-as-a-judge. numerical dimensions or a categorical grading scale are great for that.
+
+## prompt
+- harvest-down from ini
+- the eval is running for long hours, if it is stuck we should stop and fix it. 
+- if all good and expected to be worthy keep it runnning and go for a parallel experiment, addressing open conjectures based on the latest data.
+
+## prompt
+- crazy long experiments
+- check they is stable and alive
+- check the phi assets as at the bottom of /home/mat/pro/mat/log/agt.md consider they are in track and if there is something to understand and progress with phi
+- new advances with wit, it might be more useful now, even feedback is good enough to keep on evolving it.
+- if any progress in the experiments, try to iterate while they finish someday soon
+
+## note
+we need quick install for linux/mac/win
+
+## prompt
+- deepseek api shows residual calls for the last 1-2h
+- it might be close to completion of the running experiments.
+- impressive results. i am using phi heavily today and seems solid, crisp and powerful.
+- a tie on exhaustive set of hard tasks with freehand, cheaper. and many challengers
+- deserves an adversarial review
+- validate and commit push
+- show the value of this work in the repo surface

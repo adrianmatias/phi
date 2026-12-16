@@ -84,6 +84,15 @@ Open-source first, local-first, portable across harnesses and model vendors. The
 memory: anchors, domain, skills and logs are plain files. The director's attention is the
 bottleneck — what he reads is concise and complete, and his hours go to direction and judgement.
 
+- **A model is a route, not an identity.** What a session runs on is `vendor/model` at an `:effort`,
+  bought with a plan or a purse; prefer open, routable weights so the whole harness survives one
+  vendor's outage, price or policy. Only `AGENTS.md` §roles and models names a route — never a
+  skill, a gate or a test — so swapping a provider is a row edit, not a refactor.
+- **The critic is chosen at runtime, against the author.** The family that did not write what is
+  judged does the judging; a pinned critic is the author's blind spot with a second name.
+- **Effort and billing are two dials, and the cheap one does the volume.** Maximum effort on a cheap
+  route for bulk; the expensive purse only where judgement is what is bought.
+
 ## lenses
 
 Constraints distilled from people, kept only where they decide something the rules above do not.

@@ -17,6 +17,13 @@ duplicate it.
 Steering: `objective > foundation > domain > code-standard > gates and behaviour tests >
 implementation`. Lower tiers obey higher ones; a conflict escalates upward.
 
+## the round
+
+A round runs from a prompt to a green tree; `log/mat.md` (director, append-only) and `log/agt.md`
+(agent, append-only) never mix voices, and `now.md` compresses both. **Verify the prompt before
+working:** restate scope, out-of-scope, and binding constraints in a few lines against `log/mat.md`
+before the first edit; ask when the restatement and prompt disagree.
+
 ## rhythm
 
 Each round is one breath. **Expand**: generate paths toward the objective, build, make it work.
@@ -26,18 +33,19 @@ in; end every round compressed.
 
 ## roles and models
 
-Machine-local: edit the right columns when providers change; skills speak in roles only
-(`skills/delegate`).
+Machine-local config: roles are portable, routes live here alone (`skills/delegate`). Prefer open,
+routable models (`foundation.md` §sovereignty); a route that won on our own work keeps the row.
 
-| role | model (2026-12) | effort |
-|---|---|---|
-| director | mat | — |
-| integrator | `claude-opus` (plan, fixed cost) or `gemini-4` (plan / API) | high |
-| lane | `deepseek-v4.1-flash` (DeepSeek): top open model | high/max |
-| critic | distinct family from author (`claude-opus` ↔ `gemini-4` ↔ `deepseek-v4.1-flash`) | high |
+| tier | route (2026-12) | effort | billing | for |
+|---|---|---|---|---|
+| director | mat | — | — | direction, judgement, pushes |
+| base | `deepseek/deepseek-flash` | max | per-token, cheap, its own API | lanes, bulk, extraction, drafts |
+| capable | `gemini/gemini-4-hydrogen` | high | plan | the integrator's work: plans, merges, code |
+| wisdom | `gemini/gemini-4-neon` | high | plan | judgement nothing cheaper can make |
+| critic | the family that did not write it | high | per-token | review, adversarial passes |
 
-The default is one session, direct. Never run parallel lanes on a plan quota, and meter
-pay-per-token strong models for targeted review or synthesis, never bulk.
+The critic is a runtime pairing (never the author's family). Two separate purses: never run parallel
+lanes on a plan quota, never spend a paid strong route on bulk. Default pattern: one session, direct.
 
 ## log
 
@@ -78,6 +86,7 @@ red.
 ## don't
 
 - Don't put volatile state in an anchor: status and queue go to `now.md`.
+- Don't pin a vendor into a skill or a gate: models, routes, effort and billing live in `## roles and models` alone.
 - Don't install orchestration frameworks (LangGraph, SDK trees, routers) to feel agentic.
 - Don't scrape credentials, spoof vendor clients, or call undocumented private endpoints.
 - Don't commit or push unless the director says so.

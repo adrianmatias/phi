@@ -78,6 +78,8 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
 - **Pair conjecture registers with log replay and a falsifier, or they stall into lore.** Standalone
   conjecture boards went stale until coupled to `skills/dream` replay, machine-grounded quote
   checks, and explicit refutation conditions (2026-11-20).
+- **A falsifier the claim's own success satisfies is not a falsifier.** Fire on what shows the claim
+  wrong—arriving too early or silence after—never on the success it predicts (2026-12-15).
 
 ## 3. Generated artifacts are claims
 
@@ -122,9 +124,7 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   `__main__` guard.
 - **The reviewer is another family, and a finding is a failing case.** A cross-family read of the
   deleted tests found what sampled mutation did not (2026-11-06).
-- **Match model quota and billing to the role.** Parallel lanes on one plan exhausted its rate
-  limit in three minutes twice (2026-11-11); keep bulk on cheap APIs and meter pay-per-token
-  strong models for targeted review or synthesis (2026-11-19).
+- **Pin the tier, never the model.** Bulk lanes run max effort on a cheap per-token API (plan fan-outs died in 3m, 2026-11-11), targeted synthesis gets paid judgement (2026-11-19), critic is the non-author family (2026-12-09), and a route that loses on our own work leaves the table (2026-12-16).
 - **Package lanes compress packages; concepts that span packages need one lane per concept.** Eight
   package lanes took 5 % out; the cross-package concepts went in a second wave (2026-11-12).
 - **Expose each agent's active model and ready sibling backends at runtime.** Without runtime
@@ -132,7 +132,8 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   family and called `deepseek` as its own "cross-family critic" (2026-12-10).
 
 - **Size framed terminal spirals on the frame centerline inside the interior dot grid.** Plotting onto `(cols*2, rows*4)` clipped tangencies and stretched the frame to `1.79`; `cols = round(2·φ·(rows-1)) + 1` and `(cols-2)*2 × (rows-2)*4` hold within 0.5% of φ—visually inspect renders (2026-12-14).
-- **Accept native non-tool replies in tool mode and keep in-Python verification when dropping prompt prescriptions.** Forcing `done(value)` stalled Markdown plans (`r8j_02` 50t); `c15` native finish + `parallel_tool_calls` + inline `status_line` jumped `phi` `105→119/160` (`4/8→8/8` gates, `-31%` turns, `-24%` USD), whereas `c16` removing constraint verification regressed `r8j_08` gate `PASS→FAIL` at identical turns (`169`) and rolled back (2026-12-16).
+- **Accept native non-tool replies in tool mode, guard the full last REPL turn across repeated plain nudges, and keep in-Python verification.** Forcing `done(value)` stalled Markdown plans (`c15`: R8-J `105→119/160`, `8/8` gates); `c16` dropping verification broke `r8j_08` (rolled back); `c17` blocking silent exit after an unhandled error flipped TB Slice 3 `2/7→5/8` #1 tie (`$1.70`, `-16%` vs `freehand`) and cut R8-J `168→133` turns; cross-family review caught that checking only `transcript[-1]` at `turn_index - 1` let a second plain reply or parallel `[fail, ok]` bypass the guard (2026-12-16).
+- **Verify every comparator's internal cost sheet before setting USD caps.** `freehand`'s Harbor adapter hardcoded GPT-6-Astra rates (`66.7×` input/cached, `83.3×` output vs DeepSeek), silently aborting 7/8 tasks at `~$0.013–$0.023` under `--ak max_cost_usd=1.0`; explicit `pricing_per_token` recovered the true `5/8` (`$2.03`) baseline (2026-12-16).
 
 ## 6. Environment
 
@@ -142,8 +143,8 @@ another project goes up to ini (`skills/harvest`). Budget 160 lines (harness gat
   global `uv tool install -e .` env missing `rich` (`log/ext.md:490-506`, 2026-12-11) — reinstall
   with `uv tool install --reinstall -e .` whenever `pyproject.toml` dependencies grow.
 - **Run gates from a clean shell and Harbor jobs under a `0700` directory.** Foreign `PYTHONPATH` broke `pydantic_core` across five gates (2026-11-11), and world-writable `/tmp` `--jobs-dir` made strict Terminal-Bench 5.0 verifiers abort with `Invalid private path: Untrusted parent directory of /logs/verifier` on both `phi` and `pi`; use `0700` `~/.cache/phi-tb/` (2026-12-16).
-- **Ignore editor state wholesale.** A sweeping `git add` in a restructure commit carried an editor's
-  hotkeys file into the repository (2026-11-10); `.obsidian/`, `.idea/` belong in `.gitignore`.
+- **Ignore editor state wholesale and name scratch `.tmp/`, never by date.** Sweeping `git add` carried hotkeys (2026-11-10) and dated snapshots beside green tests broke gates (2026-12-09); `.obsidian/`, `.idea/`, `.tmp/` stay gitignored.
+- **A copy's contract must name the files the copy has.** Templates pointing at `log/agt.md` when the copy uses `log/<owner>.md` leave dead pointers (2026-12-09).
 - **Rehearse the service the way the target host runs it.** `sudo` vs `systemd`, stop timeouts, browser waits and swap limits hide regressions that only real service-context rehearsal catches
   (2026-11-19).
 - **Bound the replay prefix for every backend, not just the HTTP ones.** A TUI session that replays a raw multi-hundred-KB message prefix into a CLI stream-json bridge stalls with no `result` frame and fails only at timeout; auto-compact past a char cap (2026-12-14).

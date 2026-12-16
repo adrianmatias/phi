@@ -25,6 +25,9 @@ From a local clone of ini (`git clone`, or `git -C <ini> pull` to refresh), on d
      says it, its line wins;
    - a `[tool.ini]` that fits the layout: `src` (`"."` when flat), `package`, `tests` (it may sit
      inside the package), `scripts` (every directory of hand-run `.py` files; not notebooks);
+   - its `## roles and models` table: a route, effort and a purse per tier (base, capable, wisdom,
+     critic), and which routes are open; ini's table in `AGENTS.md` is the fallback when it names
+     none. Offer what ini now runs on, but let the project keep its own providers;
    - the gate tools from ini's dev group into the project's (`uv add --dev`), and the skill rows in
      its `AGENTS.md`;
    - `uv run python -m ci gates --adopt` records today's debt in `ci/ceilings.json`; `--prove` is
