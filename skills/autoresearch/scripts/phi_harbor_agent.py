@@ -51,6 +51,13 @@ class PhiAgentOptions(AgentOptions):
     max_usd: Annotated[float, Field(ge=0.0, le=100.0)] = Field(
         default=0.0, description="USD cap (0 = unlimited)."
     )
+    wheel_path: str = Field(
+        default="",
+        description=(
+            "Explicit local phi wheel path to upload "
+            "(fails fast if missing; empty uses default fallback)."
+        ),
+    )
 
 
 class PhiAgent(BaseAgent):
@@ -70,8 +77,13 @@ class PhiAgent(BaseAgent):
     @override
     async def setup(self, environment: BaseEnvironment) -> None:
         """Install uv and phi inside the container (uploading host uv for curl-less images)."""
-        if WHEEL_PATH.is_file():
-            await environment.upload_file(WHEEL_PATH, REMOTE_WHEEL)
+        options = self.options if isinstance(self.options, PhiAgentOptions) else PhiAgentOptions()
+        explicit_wheel = bool(options.wheel_path.strip())
+        wheel = Path(options.wheel_path) if explicit_wheel else WHEEL_PATH
+        if explicit_wheel and not wheel.is_file():
+            raise FileNotFoundError(f"explicit wheel_path not found: {wheel}")
+        if wheel.is_file():
+            await environment.upload_file(wheel, REMOTE_WHEEL)
             install = f"uv tool install --force {REMOTE_WHEEL}"
         else:
             install = "uv tool install --force git+https://github.com/adrianmatias/phi"

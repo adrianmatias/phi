@@ -163,7 +163,7 @@ Recursive execution engine: dynamic scope, code extraction, and the invoke REPL 
 | `CodeExtractor` | component |  |  | Extracts executable Python source from a model completion. |
 | `PromptBuilder` | component |  |  | Constructs initial prompts and formatted REPL turn observations. |
 | `Runtime` | component |  |  | Executes an Invocation inside an isolated SubprocessRepl with composable Hooks. |
-| `TurnNode` | value |  |  | One executed REPL turn projected from its Python AST and outcome. |
+| `TurnNode` | value |  |  | One executed REPL stage projected from its Python AST and outcome. |
 | `ChildEdge` | value |  |  | One recursive invoke, delegate, or swarm child call emitted from a parent turn. |
 | `ExecutionGraph` | component |  |  | Builds a live, non-parametric dataflow and recursion DAG from executed REPL turns. |
 | `ScopeFrame` | value |  | Backend, BackendRegistry, Hook | Immutable snapshot of active backend, registry, hooks, bindings, prefix, and depth. |

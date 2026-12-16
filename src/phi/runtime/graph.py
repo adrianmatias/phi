@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from pydantic import JsonValue
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class TurnNode:
-    """One executed REPL turn projected from its Python AST and outcome."""
+    """One executed REPL stage projected from its Python AST and outcome."""
 
     turn: int
+    step: int
     reads: tuple[str, ...]
     writes: tuple[str, ...]
     calls: tuple[str, ...]
@@ -36,10 +37,11 @@ class ExecutionGraph:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._nodes: list[TurnNode] = []
-        self._edges: list[tuple[int, int, str]] = []
+        self._edges: list[tuple[int, int, int, int, str]] = []
         self._children: list[ChildEdge] = []
-        self._defined_by: dict[str, int] = {}
+        self._defined_by: dict[str, tuple[int, int]] = {}
         self._consumed: set[str] = set()
+        self._stop_reason: str = ""
 
     @staticmethod
     def _bound_names(node: ast.AST) -> list[str]:
@@ -98,6 +100,7 @@ class ExecutionGraph:
     def _update_defs(
         self,
         turn: int,
+        step: int,
         writes: tuple[str, ...],
         *,
         ok: bool,
@@ -110,7 +113,7 @@ class ExecutionGraph:
         for sym in writes:
             if not ok and (live_vars is None or sym not in live_vars):
                 continue
-            self._defined_by[sym] = turn
+            self._defined_by[sym] = (turn, step)
             self._consumed.discard(sym)
 
     def record_turn(
@@ -121,19 +124,21 @@ class ExecutionGraph:
         ok: bool,
         live_vars: frozenset[str] | None = None,
     ) -> TurnNode:
-        """Analyze code via stdlib AST, append def-use edges, and record the turn node."""
+        """Analyze code via stdlib AST, append def-use edges, and record the stage node."""
         reads, writes, calls = self._extract_symbols(code)
         with self._lock:
+            step = len(self._nodes) + 1
             incoming = [
-                (self._defined_by[sym], turn, sym)
+                (self._defined_by[sym][0], self._defined_by[sym][1], turn, step, sym)
                 for sym in reads
-                if sym in self._defined_by and self._defined_by[sym] < turn
+                if sym in self._defined_by and self._defined_by[sym][1] < step
             ]
             self._edges.extend(incoming)
-            self._consumed.update(sym for _, _, sym in incoming)
-            self._update_defs(turn, writes, ok=ok, live_vars=live_vars)
+            self._consumed.update(sym for *_, sym in incoming)
+            self._update_defs(turn, step, writes, ok=ok, live_vars=live_vars)
             node = TurnNode(
                 turn=turn,
+                step=step,
                 reads=reads,
                 writes=writes,
                 calls=calls,
@@ -148,15 +153,27 @@ class ExecutionGraph:
         with self._lock:
             self._children.append(edge)
 
+    def record_stop(self, reason: str, *, if_unset: bool = False) -> None:
+        """Record the deterministic terminal stop mode for this run."""
+        with self._lock:
+            if not if_unset or not self._stop_reason:
+                self._stop_reason = reason
+
     def snapshot(self) -> dict[str, JsonValue]:
         """Return a deterministic JSON-serializable view of the live execution DAG."""
         with self._lock:
-            edges: list[JsonValue] = [[src, dst, sym] for src, dst, sym in self._edges]
-            disconnected: list[JsonValue] = [n.turn for n in self._nodes if n.disconnected]
+            edges: list[JsonValue] = [
+                [st, ss, dt, ds, sym] for st, ss, dt, ds, sym in self._edges
+            ]
+            disconnected: list[JsonValue] = [
+                turn for turn in sorted({n.turn for n in self._nodes if n.disconnected})
+            ]
             unconsumed: list[JsonValue] = [
                 sym for sym in sorted(self._defined_by) if sym not in self._consumed
             ]
-            errors: list[JsonValue] = [n.turn for n in self._nodes if not n.ok]
+            errors: list[JsonValue] = [
+                turn for turn in sorted({n.turn for n in self._nodes if not n.ok})
+            ]
             ordered_children = sorted(
                 self._children,
                 key=lambda c: (c.turn, c.kind, c.model, c.effort, c.ok),
@@ -172,10 +189,12 @@ class ExecutionGraph:
                 for c in ordered_children
             ]
             return {
-                "turns": len(self._nodes),
+                "turns": len({n.turn for n in self._nodes}),
+                "steps": len(self._nodes),
                 "edges": edges,
                 "disconnected_turns": disconnected,
                 "unconsumed_writes": unconsumed,
                 "error_turns": errors,
                 "children": children,
+                "stop_reason": self._stop_reason,
             }

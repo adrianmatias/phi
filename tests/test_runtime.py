@@ -919,7 +919,7 @@ def test_execution_graph_zero_loss_observation_and_honest_anchor_manifest(
     final_graph = runtime.last_graph
     assert final_graph["turns"] == 4
     edges = final_graph["edges"]
-    assert isinstance(edges, list) and [1, 4, "seed"] in edges
+    assert isinstance(edges, list) and [1, 1, 4, 4, "seed"] in edges
     assert final_graph["disconnected_turns"] == [3]
     assert final_graph["error_turns"] == [2]
     unconsumed = final_graph["unconsumed_writes"]
@@ -953,7 +953,69 @@ def test_execution_graph_zero_loss_observation_and_honest_anchor_manifest(
         plan_out = Runtime().run(Invocation(task="Write plan"))
     assert isinstance(plan_out, str) and "this_is_illustrative_not_executed" in plan_out
     tool_obs = native_backend.seen_messages[1][-1].content
-    assert "[turn 1/" in tool_obs and "graph:" in tool_obs
+    assert "[turn 1/" in tool_obs and "ctx 200" in tool_obs and "graph:" in tool_obs
+
+    # Symbolic error-tail guard: plain reply right after a failed python turn is rejected until resolved
+    guarded_backend = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=100, output_tokens=10),
+                tool_calls=(ToolCall(id="e1", name="python", arguments='{"code": "1 / 0"}'),),
+            ),
+            Completion(text="All tests pass!", model="v1", tool_calls=()),
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=150, output_tokens=10),
+                tool_calls=(ToolCall(id="e2", name="python", arguments='{"code": "print(\'verified\')"}'),),
+            ),
+            Completion(text="Actually verified now.", model="v1", tool_calls=()),
+        ]
+    )
+    with scope(backend=guarded_backend):
+        assert Runtime().run(Invocation(task="Fix and verify")) == "Actually verified now."
+    assert "unhandled error" in guarded_backend.seen_messages[2][-1].content
+
+    # Multi-call parallel turn tracks intra-turn def-use edges, unique turn lists, and stop_reason
+    par_backend = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=100, output_tokens=20),
+                tool_calls=(
+                    ToolCall(id="p1", name="python", arguments='{"code": "val = 21"}'),
+                    ToolCall(id="p2", name="python", arguments='{"code": "print(val * 2)"}'),
+                ),
+            ),
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=150, output_tokens=20),
+                tool_calls=(
+                    ToolCall(id="p3", name="python", arguments='{"code": "1 / 0"}'),
+                    ToolCall(id="p4", name="python", arguments='{"code": "1 / 0"}'),
+                ),
+            ),
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=180, output_tokens=15),
+                tool_calls=(ToolCall(id="p5", name="python", arguments='{"code": "done(val * 2)"}'),),
+            ),
+        ]
+    )
+    rt_par = Runtime()
+    with scope(backend=par_backend):
+        assert rt_par.run(Invocation(task="Parallel graph test")) == 42
+    assert rt_par.last_graph["turns"] == 3
+    assert rt_par.last_graph["steps"] == 5
+    par_edges = rt_par.last_graph["edges"]
+    assert isinstance(par_edges, list) and [1, 1, 1, 2, "val"] in par_edges
+    assert rt_par.last_graph["error_turns"] == [2]
+    assert rt_par.last_graph["stop_reason"] == "done"
 
     # ReturnType(int) rejects plain text reply and repairs cleanly via done(int)
     typed_backend = _ToolScriptedBackend(
@@ -968,3 +1030,114 @@ def test_execution_graph_zero_loss_observation_and_honest_anchor_manifest(
     )
     with scope(backend=typed_backend):
         assert Runtime().run(Invocation(task="Return int"), hooks=(ReturnType(int),)) == 42
+
+
+def test_error_guard_and_graph_invariants() -> None:
+    """Error guard persists across repeated plain replies and parallel partial failures; graph is acyclic."""
+    from phi.runtime.graph import TurnNode
+
+    # 1. P1-1: repeated plain replies after a failed python turn stay rejected until python succeeds
+    repeated_plain = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(ToolCall(id="r1", name="python", arguments='{"code": "1 / 0"}'),),
+            ),
+            Completion(text="First false claim", model="v1", tool_calls=()),
+            Completion(text="Second false claim", model="v1", tool_calls=()),
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(ToolCall(id="r2", name="python", arguments='{"code": "print(\'ok\')"}'),),
+            ),
+            Completion(text="Resolved after check", model="v1", tool_calls=()),
+        ]
+    )
+    rt_rep = Runtime()
+    with scope(backend=repeated_plain):
+        assert rt_rep.run(Invocation(task="Persist guard")) == "Resolved after check"
+    assert len(repeated_plain.seen_messages) == 5
+    assert "unhandled error" in repeated_plain.seen_messages[2][-1].content
+    assert "unhandled error" in repeated_plain.seen_messages[3][-1].content
+    assert rt_rep.last_graph["stop_reason"] == "native_reply"
+
+    # 2. P1-2: parallel [fail, success] tool turn still blocks a subsequent plain reply
+    par_partial_fail = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(id="pf1", name="python", arguments='{"code": "1 / 0"}'),
+                    ToolCall(id="pf2", name="python", arguments='{"code": "print(\'second ok\')"}'),
+                ),
+            ),
+            Completion(text="Premature finish", model="v1", tool_calls=()),
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(ToolCall(id="pf3", name="python", arguments='{"code": "print(\'fixed\')"}'),),
+            ),
+            Completion(text="Verified finish", model="v1", tool_calls=()),
+        ]
+    )
+    with scope(backend=par_partial_fail):
+        assert Runtime().run(Invocation(task="Parallel partial error")) == "Verified finish"
+    assert len(par_partial_fail.seen_messages) == 4
+    assert "unhandled error" in par_partial_fail.seen_messages[2][-1].content
+
+    # 3. P1-3: stage-qualified edges [src_turn, src_step, dst_turn, dst_step, sym] form a strict DAG
+    dag_backend = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(id="d1", name="python", arguments='{"code": "val = 7"}'),
+                    ToolCall(id="d2", name="python", arguments='{"code": "print(val * 3)"}'),
+                ),
+            ),
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(ToolCall(id="d3", name="python", arguments='{"code": "done(val)"}'),),
+            ),
+        ]
+    )
+    rt_dag = Runtime()
+    with scope(backend=dag_backend):
+        assert rt_dag.run(Invocation(task="Acyclic stage edges")) == 7
+    dag_edges = rt_dag.last_graph["edges"]
+    assert isinstance(dag_edges, list)
+    assert [1, 1, 1, 2, "val"] in dag_edges
+    assert [1, 1, 2, 3, "val"] in dag_edges
+    assert all(
+        isinstance(e, list)
+        and len(e) == 5
+        and isinstance(e[0], int)
+        and isinstance(e[1], int)
+        and isinstance(e[2], int)
+        and isinstance(e[3], int)
+        and (e[0], e[1]) < (e[2], e[3])
+        for e in dag_edges
+    )
+
+    # 4. P1-4: exceptional terminal paths record a deterministic non-empty stop_reason
+    empty_backend = _ToolScriptedBackend(
+        [
+            Completion(text="", model="v1", tool_calls=()),
+            Completion(text="", model="v1", tool_calls=()),
+            Completion(text="", model="v1", tool_calls=()),
+        ]
+    )
+    rt_empty = Runtime()
+    with pytest.raises(ReturnValidationError), scope(backend=empty_backend):
+        rt_empty.run(Invocation(task="Empty replies"))
+    assert rt_empty.last_graph["stop_reason"] == "ReturnValidationError"
+
+    # 5. P1-7: TurnNode requires keyword arguments so positional misbinding is impossible
+    node = TurnNode(turn=1, step=1, reads=(), writes=("x",), calls=(), ok=True, disconnected=False)
+    assert node.turn == 1 and node.step == 1
+    with pytest.raises(TypeError):
+        type.__call__(TurnNode, 1, ("x",), ("y",), (), True, False)

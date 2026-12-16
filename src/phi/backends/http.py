@@ -23,7 +23,8 @@ PYTHON_TOOL_SPEC: dict[str, JsonValue] = {
         "name": PYTHON_TOOL_NAME,
         "description": (
             "Execute Python code inside the persistent isolated REPL. "
-            "Namespace variables persist across calls; use done(value) to finish."
+            "Namespace variables persist across calls; you may issue parallel `python` calls "
+            "for independent reads. Reply directly when finished (or call done(value) for typed returns)."
         ),
         "parameters": {
             "type": "object",

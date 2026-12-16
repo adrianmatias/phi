@@ -8,6 +8,7 @@ import secrets
 import shutil
 import sys
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
@@ -442,6 +443,8 @@ class _RunState:
     prices: Prices = field(default_factory=Prices)
     usage: Usage = field(default_factory=Usage)
     usd: float = 0.0
+    last_context_tokens: int = 0
+    started_at: float = field(default_factory=time.monotonic)
     repl_failures: int = 0
     empty_turns: int = 0
     repl_synced: bool = False
@@ -458,11 +461,13 @@ class _RunState:
             "max_turns": self.turn_limit,
             "depth": self.depth,
             "effort": str(self.invocation.effort),
+            "context_tokens": self.last_context_tokens,
             "input_tokens": self.usage.input_tokens,
             "cached_tokens": self.usage.cached_tokens,
             "output_tokens": self.usage.output_tokens,
             "reasoning_tokens": self.usage.reasoning_tokens,
             "usd": round(self.usd, 6),
+            "elapsed_s": round(max(0.0, time.monotonic() - self.started_at), 1),
         }
 
     def status_line(self, turn: int) -> str:
@@ -472,14 +477,15 @@ class _RunState:
             if self.usage.input_tokens
             else 0
         )
+        elapsed = max(0.0, time.monotonic() - self.started_at)
         snap = self.graph.snapshot()
         edges = len(snap["edges"]) if isinstance(snap["edges"], list) else 0
         disc = len(snap["disconnected_turns"]) if isinstance(snap["disconnected_turns"], list) else 0
         errs = len(snap["error_turns"]) if isinstance(snap["error_turns"], list) else 0
         return (
-            f"[turn {turn}/{self.turn_limit} | in {self.usage.input_tokens:,} ({hit}% cache) "
-            f"| out {self.usage.output_tokens:,} | ${self.usd:.4f} "
-            f"| graph: {edges} edges, {disc} disc, {errs} err]"
+            f"[turn {turn}/{self.turn_limit} | ctx {self.last_context_tokens:,} "
+            f"| in {self.usage.input_tokens:,} ({hit}% cache) | out {self.usage.output_tokens:,} "
+            f"| ${self.usd:.4f} | {elapsed:.0f}s | graph: {edges} edges, {disc} disc, {errs} err]"
         )
 
     def event(self, kind: EventKind, turn: int) -> StepEvent:
@@ -829,6 +835,8 @@ class Runtime:
         )
         if response.done:
             finished, value, repair = self._finalize_result(state, turn_index, response, obs)
+            if finished:
+                state.graph.record_stop("done")
             body = obs if finished else f"{obs}\n\n{repair}"
             return finished, value, Message(role=Role.TOOL, content=body, tool_call_id=call.id)
         body = self._format_turn_obs(state, source, response, obs, exec_feedback)
@@ -879,12 +887,25 @@ class Runtime:
         if response.done:
             finished, value, repair = self._finalize_result(state, turn_index, response, obs)
             if finished:
+                state.graph.record_stop("done")
                 return True, value
             state.messages.append(Message(role=Role.USER, content=repair))
             return False, None
         body = self._format_turn_obs(state, source, response, obs, exec_feedback)
         state.messages.append(Message(role=Role.USER, content=body))
         return False, None
+
+    @staticmethod
+    def _unresolved_error_tail(state: _RunState) -> str:
+        if not state.transcript:
+            return ""
+        last_turn = state.transcript[-1].index
+        for entry in reversed(state.transcript):
+            if entry.index != last_turn:
+                break
+            if text := entry.error.strip():
+                return text.splitlines()[-1][:200]
+        return ""
 
     def _step_native_reply(
         self,
@@ -903,10 +924,22 @@ class Runtime:
                 reasoning_content=completion.reasoning_content,
             )
         )
+        if err_tail := self._unresolved_error_tail(state):
+            state.messages.append(
+                Message(
+                    role=Role.USER,
+                    content=(
+                        f"Your previous `python` turn failed with an unhandled error ({err_tail}). "
+                        "Inspect and resolve/verify in `python` before finishing, or call done(value) explicitly."
+                    ),
+                )
+            )
+            return False, None
         finished, value, repair = self._finalize_result(
             state, turn_index, EvalResponse(done=True, value=completion.text), completion.text
         )
         if finished:
+            state.graph.record_stop("native_reply")
             return True, value
         state.messages.append(Message(role=Role.USER, content=repair))
         return False, None
@@ -921,6 +954,7 @@ class Runtime:
             model=state.model,
             effort=state.invocation.effort,
         )
+        state.last_context_tokens = completion.usage.input_tokens
         state.usage = Usage.sum((state.usage, completion.usage))
         state.usd += state.prices.usd(completion.usage)
         self._dispatch_hooks(
@@ -947,10 +981,22 @@ class Runtime:
                 turn_index += 1
             extra = on_turn_limit(state.turn_limit) if on_turn_limit else 0
             if extra <= 0:
+                state.graph.record_stop("turn_limit")
                 raise ReturnValidationError(
                     f"invocation exceeded max_turns={state.turn_limit} without calling done(value)"
                 )
             state.turn_limit += extra
+
+    def _execute_turns(
+        self,
+        state: _RunState,
+        on_turn_limit: Callable[[int], int] | None,
+    ) -> object:
+        try:
+            return self._drive_turns(state, on_turn_limit)
+        except BaseException as exc:
+            state.graph.record_stop(type(exc).__name__, if_unset=True)
+            raise
 
     def run(
         self,
@@ -1022,7 +1068,7 @@ class Runtime:
                 prices=registry.prices_for(model_spec),
             )
             try:
-                return self._drive_turns(state, on_turn_limit)
+                return self._execute_turns(state, on_turn_limit)
             finally:
                 if frame.depth == 0:
                     self.last_messages = tuple(state.messages)
