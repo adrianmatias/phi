@@ -31,6 +31,8 @@ REMOTE_PROGRESS = "/logs/agent/phi_progress.jsonl"
 PROGRESS_POLL_SECONDS = 15.0
 REMOTE_WHEEL = "/tmp/phi-0.1.0-py3-none-any.whl"
 REMOTE_UV = "/tmp/phi-uv"
+HOST_CACERT = Path("/etc/ssl/certs/ca-certificates.crt")
+REMOTE_CACERT = "/tmp/phi-cacert.pem"
 UV_INSTALL = (
     "(command -v curl >/dev/null 2>&1 && curl -LsSf https://astral.sh/uv/install.sh | sh) || "
     "(command -v wget >/dev/null 2>&1 && wget -qO- https://astral.sh/uv/install.sh | sh)"
@@ -80,10 +82,12 @@ class PhiAgent(BaseAgent):
             if resolved_uv.is_file():
                 await environment.upload_file(resolved_uv, REMOTE_UV)
                 uv_prep = (
-                    f"mkdir -p \"$HOME/.local/bin\" && chmod +x {REMOTE_UV} && "
+                    f'mkdir -p "$HOME/.local/bin" && chmod +x {REMOTE_UV} && '
                     f"if {REMOTE_UV} --version >/dev/null 2>&1; then "
-                    f"cp {REMOTE_UV} \"$HOME/.local/bin/uv\"; fi; "
+                    f'cp {REMOTE_UV} "$HOME/.local/bin/uv"; fi; '
                 )
+        if HOST_CACERT.is_file():
+            await environment.upload_file(HOST_CACERT, REMOTE_CACERT)
         command = (
             "set -e; "
             'export PATH="$HOME/.local/bin:$PATH"; '
@@ -121,6 +125,8 @@ class PhiAgent(BaseAgent):
         quoted = shlex.quote(instruction)
         command = (
             'export PATH="$HOME/.local/bin:$PATH"; '
+            f'if [ ! -f /etc/ssl/certs/ca-certificates.crt ] && [ -f {REMOTE_CACERT} ]; '
+            f'then export SSL_CERT_FILE={REMOTE_CACERT}; fi; '
             "mkdir -p /logs/agent; "
             f"phi run --json --backend {shlex.quote(backend)} "
             f"--effort {shlex.quote(options.effort)} "
@@ -188,17 +194,32 @@ class PhiAgent(BaseAgent):
 
     @staticmethod
     def _record_usage(stdout: str, context: AgentContext, *, effort: str = "") -> None:
-        """Copy phi's `--json` payload (usage, cost, turns, error) into Harbor's AgentContext."""
+        """Copy phi's `--json` payload (usage, cost, turns, graph, validity) into AgentContext."""
         text = stdout.strip()
         start = text.find("{")
         if start < 0:
+            context.metadata = {
+                "valid": False,
+                "invalid_reason": "no JSON payload in phi stdout",
+                "effort": effort,
+            }
             return
         try:
             data: dict[str, Any] = json.loads(text[start:])
-        except Exception:
+        except Exception as exc:
+            context.metadata = {
+                "valid": False,
+                "invalid_reason": f"malformed JSON payload: {exc}",
+                "effort": effort,
+            }
             return
         usage = data.get("usage")
         if not isinstance(usage, dict):
+            context.metadata = {
+                "valid": False,
+                "invalid_reason": "missing usage object in phi payload",
+                "effort": effort,
+            }
             return
         trace = data.get("trace")
         turns = (
@@ -210,9 +231,16 @@ class PhiAgent(BaseAgent):
         context.n_cache_tokens = int(usage.get("cached_tokens", 0) or 0)
         context.n_output_tokens = int(usage.get("output_tokens", 0) or 0)
         context.cost_usd = float(data.get("cost_usd", 0.0) or 0.0)
+        graph = data.get("graph") if isinstance(data.get("graph"), dict) else {}
+        err_text = str(data.get("error", "") or "")
+        is_valid = turns > 0
         context.metadata = {
-            "error": data.get("error", ""),
+            "valid": is_valid,
+            "invalid_reason": "" if is_valid else (err_text or "zero model turns completed"),
+            "error": err_text,
             "effort": effort,
             "turns": turns,
             "reasoning_tokens": int(usage.get("reasoning_tokens", 0) or 0),
+            "disconnected_turns": len(graph.get("disconnected_turns", [])),
+            "child_edges": len(graph.get("children", [])),
         }

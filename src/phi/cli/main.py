@@ -5,11 +5,13 @@ import getpass
 import json
 import sys
 
+from pydantic import JsonValue
+
 from phi.backends.auth import RotationResult
 from phi.backends.cli import CliBackend
 from phi.backends.registry import BackendRegistry
 from phi.core.errors import PhiError
-from phi.core.models import EFFORT_LEVELS, Effort, Invocation
+from phi.core.models import EFFORT_LEVELS, Effort, Invocation, Prices
 from phi.hooks.base import BudgetPool, ProgressHook, RecursionLimit, TraceHook
 from phi.runtime.engine import Runtime, scope
 from phi.tui.app import TuiApp, TuiConfig
@@ -255,16 +257,17 @@ def _run_payload(
     result: object,
     error: str,
     trace: TraceHook,
-    registry: BackendRegistry,
-    canonical: str,
+    prices: Prices,
+    graph: dict[str, JsonValue] | None = None,
 ) -> dict[str, object]:
-    """Build the `phi run --json` payload: result, error, usage, USD cost, and trace."""
+    """Build the `phi run --json` payload: result, error, usage, USD cost, graph, and trace."""
     usage = trace.usage()
     return {
         "result": result,
         "error": error,
         "usage": usage.model_dump(mode="json"),
-        "cost_usd": round(registry.prices_for(canonical).usd(usage), 6),
+        "cost_usd": round(prices.usd(usage), 6),
+        "graph": graph or {},
         "trace": trace.summary(),
     }
 
@@ -296,15 +299,16 @@ def _cmd_run(registry: BackendRegistry, args: argparse.Namespace) -> int:
     )
     error = ""
     result: object = None
+    runtime = Runtime(registry=registry)
     try:
         with scope(registry=registry, hooks=hooks):
-            result = Runtime(registry=registry).run(invocation)
+            result = runtime.run(invocation)
     except PhiError as exc:
         if not args.as_json:
             raise
         error = str(exc)
     if args.as_json:
-        payload = _run_payload(result, error, trace, registry, canonical)
+        payload = _run_payload(result, error, trace, prices, runtime.last_graph)
         print(json.dumps(payload, indent=2))
     else:
         print(result)

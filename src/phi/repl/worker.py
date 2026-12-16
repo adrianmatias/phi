@@ -3,11 +3,13 @@
 import code
 import contextlib
 import io
+import warnings
 from typing import TextIO
 
 from pydantic import JsonValue, TypeAdapter
 
 from phi.repl.protocol import (
+    CallbackKind,
     CallbackRequest,
     CallbackResponse,
     EvalRequest,
@@ -47,8 +49,8 @@ class WorkerSession:
         self._transcript: list[dict[str, JsonValue]] = []
         self._namespace: dict[str, object] = {
             "done": self._finish,
-            "invoke": self._callback,
-            "delegate": self._callback,
+            "invoke": self._invoke_callback,
+            "delegate": self._delegate_callback,
             "swarm": self._swarm_callback,
         }
 
@@ -71,6 +73,7 @@ class WorkerSession:
 
     def _callback(
         self,
+        kind: CallbackKind,
         task: str,
         *,
         model: str = "",
@@ -81,8 +84,28 @@ class WorkerSession:
             key: JSON_VALUE.validate_python(val) for key, val in inputs.items()
         }
         return self._send_callback(
-            CallbackRequest(task=task, inputs=clean_inputs, model=model, effort=effort)
+            CallbackRequest(kind=kind, task=task, inputs=clean_inputs, model=model, effort=effort)
         )
+
+    def _invoke_callback(
+        self,
+        task: str,
+        *,
+        model: str = "",
+        effort: str = "",
+        **inputs: object,
+    ) -> JsonValue:
+        return self._callback(CallbackKind.INVOKE, task, model=model, effort=effort, **inputs)
+
+    def _delegate_callback(
+        self,
+        task: str,
+        *,
+        model: str = "",
+        effort: str = "",
+        **inputs: object,
+    ) -> JsonValue:
+        return self._callback(CallbackKind.DELEGATE, task, model=model, effort=effort, **inputs)
 
     def _swarm_callback(
         self,
@@ -97,6 +120,7 @@ class WorkerSession:
             key: JSON_VALUE.validate_python(val) for key, val in inputs.items()
         }
         req = CallbackRequest(
+            kind=CallbackKind.SWARM,
             tasks=[str(item) for item in tasks],
             max_workers=max(1, max_workers),
             inputs=clean_inputs,
@@ -123,7 +147,12 @@ class WorkerSession:
         stderr_buf = io.StringIO()
         error_buf = io.StringIO()
         interpreter = _BufferedInterpreter(self._namespace, error_buf)
-        with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+        with (
+            contextlib.redirect_stdout(stdout_buf),
+            contextlib.redirect_stderr(stderr_buf),
+            warnings.catch_warnings(),
+        ):
+            warnings.filterwarnings("ignore", category=SyntaxWarning)
             try:
                 incomplete = interpreter.runsource(request.code, filename="<phi>", symbol="exec")
                 if incomplete:

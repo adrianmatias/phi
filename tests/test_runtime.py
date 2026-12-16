@@ -824,3 +824,147 @@ def test_metacognitive_repl_state_child_effort_routing_and_done_tool_alias() -> 
 
     assert result == "verified-ok"
     assert seen_efforts == [Effort.HIGH, Effort.LOW, Effort.HIGH]
+
+
+def test_execution_graph_zero_loss_observation_and_honest_anchor_manifest(
+    tmp_path: object,
+) -> None:
+    """phi_graph tracks AST def-use + typed child edges; clipping points to transcript[-1]; anchors show omitted."""
+    from pathlib import Path
+
+    from phi.repl.protocol import EvalResponse
+    from phi.runtime.context import WorkspaceContext
+    from phi.runtime.engine import PromptBuilder
+
+    assert isinstance(tmp_path, Path)
+    # 1. Honest WorkspaceContext manifest surfaces both loaded and budget-omitted anchors
+    (tmp_path / "AGENTS.md").write_text("short rules", encoding="utf-8")
+    (tmp_path / "objective.md").write_text("x" * 500, encoding="utf-8")
+    prefix = WorkspaceContext(root=tmp_path, max_chars=80).render_prefix()
+    assert "loaded: AGENTS.md" in prefix
+    assert "omitted (exceeded budget): objective.md" in prefix
+    all_omitted = WorkspaceContext(root=tmp_path, max_chars=5).render_prefix()
+    assert "loaded: (none)" in all_omitted and "AGENTS.md" in all_omitted
+
+    # 2. Zero-loss observation clipping includes structural outline and exact transcript[idx] provenance
+    head = "line\n" * 5_500
+    middle = "\ndef hidden_target():\n    pass\n" + ("mid\n" * 2_500) + "\nclass DeepNode:\n    pass\n"
+    tail = "end\n" * 2_000
+    obs = PromptBuilder.observation(EvalResponse(stdout=head + middle + tail), 1, 10, 0)
+    assert "transcript[0]['stdout']" in obs
+    assert "def hidden_target():" in obs
+    assert "class DeepNode:" in obs
+
+    # 3. Live phi_graph records AST def-use edges, disconnected turns, errors, and typed child edges
+    graph_backend = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(
+                        id="g1",
+                        name="python",
+                        arguments='{"code": "seed = 21\\nunused = 99\\nprint(seed)"}',
+                    ),
+                ),
+            ),
+            # Turn 2: runtime error (recorded in error_turns, NOT disconnected_turns or _defined_by)
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(id="g2", name="python", arguments='{"code": "1 / 0\\nghost = 7"}'),
+                ),
+            ),
+            # Turn 3: successful disconnected turn (no incoming def-use edge)
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(id="g3", name="python", arguments='{"code": "print(\'solo\')"}'),
+                ),
+            ),
+            # Turn 4: AugAssign on `seed`, delegates child, and inspects live phi_graph
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(
+                        id="g4",
+                        name="python",
+                        arguments=(
+                            '{"code": "seed += 21; sub = delegate(\'check\'); '
+                            'done({\'doubled\': seed, \'sub\': sub, \'graph\': phi_graph})"}'
+                        ),
+                    ),
+                ),
+            ),
+            # Child turn
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(
+                    ToolCall(id="gc1", name="python", arguments='{"code": "done(\'child-ok\')"}'),
+                ),
+            ),
+        ]
+    )
+    runtime = Runtime()
+    with scope(backend=graph_backend):
+        out = runtime.run(Invocation(task="Inspect graph"))
+    assert isinstance(out, dict)
+    assert out["doubled"] == 42
+    assert out["sub"] == "child-ok"
+    final_graph = runtime.last_graph
+    assert final_graph["turns"] == 4
+    edges = final_graph["edges"]
+    assert isinstance(edges, list) and [1, 4, "seed"] in edges
+    assert final_graph["disconnected_turns"] == [3]
+    assert final_graph["error_turns"] == [2]
+    unconsumed = final_graph["unconsumed_writes"]
+    assert isinstance(unconsumed, list) and "unused" in unconsumed and "ghost" not in unconsumed
+    children = final_graph["children"]
+    assert isinstance(children, list) and len(children) == 1
+    first_child = children[0]
+    assert isinstance(first_child, dict)
+    assert first_child["kind"] == "delegate" and first_child["ok"] is True
+
+    # 4. Native tool mode accepts plain non-tool reply directly (validating ReturnType if attached)
+    #    and renders inline live telemetry + graph meter on tool observations.
+    native_backend = _ToolScriptedBackend(
+        [
+            Completion(
+                text="",
+                model="v1",
+                usage=Usage(input_tokens=200, cached_tokens=150, output_tokens=30),
+                tool_calls=(ToolCall(id="n1", name="python", arguments='{"code": "x = 7\\nprint(x)"}'),),
+            ),
+            # Plain text with illustrative python fence — must finish directly, NOT execute fence!
+            Completion(
+                text="Final plan:\n```python\nthis_is_illustrative_not_executed()\n```",
+                model="v1",
+                usage=Usage(input_tokens=250, cached_tokens=200, output_tokens=20),
+                tool_calls=(),
+            ),
+        ]
+    )
+    with scope(backend=native_backend):
+        plan_out = Runtime().run(Invocation(task="Write plan"))
+    assert isinstance(plan_out, str) and "this_is_illustrative_not_executed" in plan_out
+    tool_obs = native_backend.seen_messages[1][-1].content
+    assert "[turn 1/" in tool_obs and "graph:" in tool_obs
+
+    # ReturnType(int) rejects plain text reply and repairs cleanly via done(int)
+    typed_backend = _ToolScriptedBackend(
+        [
+            Completion(text="forty-two", model="v1", tool_calls=()),
+            Completion(
+                text="",
+                model="v1",
+                tool_calls=(ToolCall(id="t1", name="python", arguments='{"code": "done(42)"}'),),
+            ),
+        ]
+    )
+    with scope(backend=typed_backend):
+        assert Runtime().run(Invocation(task="Return int"), hooks=(ReturnType(int),)) == 42

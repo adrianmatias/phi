@@ -36,6 +36,7 @@ from phi.core.models import (
 from phi.hooks.base import CompositeHook, Hook, InterruptController, InterruptHook, ReturnType
 from phi.repl.protocol import CallbackRequest, EvalRequest, EvalResponse
 from phi.repl.subprocess import SubprocessRepl
+from phi.runtime.graph import ChildEdge, ExecutionGraph
 from phi.runtime.scope import Scope, ScopeFrame
 
 FENCE_OPEN_RE = re.compile(r"^\s*(`{3,})([a-zA-Z0-9_-]*)\s*$")
@@ -74,7 +75,7 @@ _SHARED_CORE_PROMPT = (
     "- transcript: list of prior turns (code, stdout, stderr, error) for self-inspection.\n"
     "For invoke/delegate/swarm, leave model/effort empty to inherit, pass `provider:model` (with `:`, not `/`), or route effort dynamically (e.g. effort='low' for bulk fan-out, effort='high' or a different family from `phi_backends` to audit).\n"
     "When a task splits into 3+ independent web lookups, searches, or analyses, fan them out in parallel with swarm(tasks, max_workers=4) (or concurrent.futures.ThreadPoolExecutor for pure HTTP/file I/O) instead of slow serial loops.\n"
-    "Bound metacognitive variables: `phi_task` (exact original prompt contract — verify final symbol names and deliverables against it), `phi_state` (live turn/tokens/usd/effort/depth), `phi_model`, `phi_backends`, `phi_host_python`.\n"
+    "Bound metacognitive variables: `phi_task` (exact original prompt contract — verify final symbol names and deliverables against it), `phi_state` (live turn/tokens/usd/effort/depth), `phi_graph` (live AST def-use & recursion DAG), `phi_model`, `phi_backends`, `phi_host_python`.\n"
     "Never call your own model family as a cross-family critic — pick a different family from `phi_backends`, or state explicitly when no alternate family is ready.\n"
     "When `host python` appears under Runtime:, this REPL runs inside phi's isolated Python; use `phi_host_python` for project imports, running test suites, and compiling C/C++ extensions.\n"
     "All provided inputs are already bound as top-level Python variables.\n"
@@ -89,9 +90,18 @@ SYSTEM_PROMPT = (
 )
 
 TOOL_SYSTEM_PROMPT = (
-    "You are phi, a minimal Python code-mode agent running inside a persistent isolated REPL.\n"
-    "Call the `python` tool to run Python code (`done(value)` is a Python function called inside `python`, never a separate tool). Avoid intermediate turn checkpoints—chain related reads, transforms, edits, and verification assertions into one Python stage (or parallel `python` calls) instead of tiny single-command turns.\n"
-    + _SHARED_CORE_PROMPT
+    "You are phi, a minimal Python code-mode agent inside a persistent isolated REPL.\n"
+    "Call the `python` tool to inspect files, compute, verify, or edit. You may issue multiple "
+    "`python` calls in parallel for independent reads/checks, or chain dependent steps into one "
+    "Python stage to avoid unnecessary turn checkpoints.\n"
+    "When finished, reply directly with your final answer without calling a tool (or call "
+    "`done(value)` inside `python` when returning a typed Python value). Before finishing, verify "
+    "every requested constraint (symbol names, line numbers, word limits, computed totals) in Python.\n"
+    "Namespace builtins: `done(value)`, `invoke`/`delegate`/`swarm` (optional `model='provider:model'`, "
+    "`effort=`), `transcript` (unclipped prior turn outputs), `phi_task`, `phi_state`, `phi_graph`, "
+    "`phi_host_python`, `phi_model`, `phi_backends`.\n"
+    "If `host python` appears under Runtime:, use `phi_host_python` for project imports, tests, "
+    "and native C/C++ builds."
 )
 
 
@@ -342,14 +352,37 @@ class PromptBuilder:
         ]
 
     @staticmethod
-    def _clip(text: str) -> str:
+    def _omitted_outline(middle: str, start_line: int) -> str:
+        markers = ("def ", "async def ", "class ", "## ", "### ", "=== ")
+        anchors = [
+            f"L{idx}: {line.strip()[:80]}"
+            for idx, line in enumerate(middle.splitlines(), start=start_line)
+            if line.lstrip().startswith(markers)
+        ]
+        if not anchors:
+            return ""
+        shown = ", ".join(anchors[:10])
+        more = f" (+{len(anchors) - 10} more)" if len(anchors) > 10 else ""
+        return f"\n...[omitted outline: {shown}{more}]..."
+
+    @classmethod
+    def _clip(cls, text: str, label: str = "stdout", transcript_idx: int = -1) -> str:
         if len(text) <= MAX_OBSERVATION_CHARS:
             return text
-        omitted = len(text) - OBSERVATION_HEAD_CHARS - OBSERVATION_TAIL_CHARS
+        head = text[:OBSERVATION_HEAD_CHARS]
+        middle = text[OBSERVATION_HEAD_CHARS:-OBSERVATION_TAIL_CHARS]
+        tail = text[-OBSERVATION_TAIL_CHARS:]
+        total_lines = text.count("\n") + 1
+        start_line = head.count("\n") + 1
+        omitted_lines = middle.count("\n")
+        outline = cls._omitted_outline(middle, start_line)
         return (
-            f"{text[:OBSERVATION_HEAD_CHARS]}\n"
-            f"...[truncated {omitted} chars; slice or keep large data in variables]...\n"
-            f"{text[-OBSERVATION_TAIL_CHARS:]}"
+            f"{head}\n"
+            f"...[truncated {len(middle)} chars ({omitted_lines} lines) of "
+            f"{len(text)} chars ({total_lines} lines); full unclipped {label} is in "
+            f"transcript[{transcript_idx}][{label!r}] — slice in Python instead of re-reading]..."
+            f"{outline}\n"
+            f"{tail}"
         )
 
     @staticmethod
@@ -366,24 +399,29 @@ class PromptBuilder:
         response: EvalResponse,
         turn_index: int = 0,
         max_turns: int = 0,
+        transcript_idx: int = -1,
+        status_line: str = "",
     ) -> str:
-        """Render captured stdout, stderr, error, live variables, and turn progress."""
+        """Render captured stdout, stderr, error, live variables, and telemetry/graph meter."""
         labeled = (
-            ("stdout", PromptBuilder._clip(response.stdout.rstrip())),
-            ("stderr", PromptBuilder._clip(response.stderr.rstrip())),
-            ("error", PromptBuilder._clip(response.error.rstrip())),
+            ("stdout", PromptBuilder._clip(response.stdout.rstrip(), "stdout", transcript_idx)),
+            ("stderr", PromptBuilder._clip(response.stderr.rstrip(), "stderr", transcript_idx)),
+            ("error", PromptBuilder._clip(response.error.rstrip(), "error", transcript_idx)),
         )
         parts = [f"{name}:\n{text}" for name, text in labeled if text] or ["(no output)"]
         vars_line = PromptBuilder._format_vars(response.variables)
         progress = f" (turn {turn_index}/{max_turns})" if max_turns > 0 else ""
         warning = (
-            "\nLast turn before pause: finish up and call done(value) with your results."
+            "\nLast turn before pause: finish up and return your final answer."
             if max_turns > 1 and turn_index == max_turns - 1
             else ""
         )
-        parts.append(
-            f"variables: {vars_line}{progress}\nContinue in Python or call done(value).{warning}"
+        footer = (
+            f"variables: {vars_line}\n{status_line}{warning}"
+            if status_line
+            else f"variables: {vars_line}{progress}\nContinue in Python or call done(value).{warning}"
         )
+        parts.append(footer)
         return "\n\n".join(parts)
 
 
@@ -411,6 +449,7 @@ class _RunState:
     repeat_code_count: int = 0
     last_error_sig: str = ""
     repeat_error_count: int = 0
+    graph: ExecutionGraph = field(default_factory=ExecutionGraph)
 
     def live_state(self, turn: int) -> dict[str, JsonValue]:
         """Snapshot of live execution telemetry bound into the REPL as `phi_state`."""
@@ -425,6 +464,23 @@ class _RunState:
             "reasoning_tokens": self.usage.reasoning_tokens,
             "usd": round(self.usd, 6),
         }
+
+    def status_line(self, turn: int) -> str:
+        """Single-line live telemetry + execution-graph meter appended to tool observations."""
+        hit = (
+            round(100 * self.usage.cached_tokens / self.usage.input_tokens)
+            if self.usage.input_tokens
+            else 0
+        )
+        snap = self.graph.snapshot()
+        edges = len(snap["edges"]) if isinstance(snap["edges"], list) else 0
+        disc = len(snap["disconnected_turns"]) if isinstance(snap["disconnected_turns"], list) else 0
+        errs = len(snap["error_turns"]) if isinstance(snap["error_turns"], list) else 0
+        return (
+            f"[turn {turn}/{self.turn_limit} | in {self.usage.input_tokens:,} ({hit}% cache) "
+            f"| out {self.usage.output_tokens:,} | ${self.usd:.4f} "
+            f"| graph: {edges} edges, {disc} disc, {errs} err]"
+        )
 
     def event(self, kind: EventKind, turn: int) -> StepEvent:
         return StepEvent(
@@ -443,6 +499,7 @@ class Runtime:
     def __init__(self, registry: BackendRegistry | None = None) -> None:
         self._registry = registry or BackendRegistry()
         self.last_messages: tuple[Message, ...] = ()
+        self.last_graph: dict[str, JsonValue] = {}
 
     def _resolve_backend(self, invocation: Invocation, frame: ScopeFrame) -> tuple[Backend, str]:
         registry = frame.registry or self._registry
@@ -501,6 +558,7 @@ class Runtime:
         task: str,
         request: CallbackRequest,
         state: _RunState,
+        turn_index: int,
     ) -> JsonValue:
         parent = state.invocation
         child_model = request.model or parent.model
@@ -515,9 +573,22 @@ class Runtime:
             timeout_seconds=parent.timeout_seconds,
             system_prefix=parent.system_prefix,
         )
-        with Scope.merged(ScopeFrame(), depth=state.depth + 1):
-            result = self.run(child)
-        return JSON_VALUE.validate_python(result)
+        ok = False
+        try:
+            with Scope.merged(ScopeFrame(), depth=state.depth + 1):
+                result = self.run(child)
+            ok = True
+            return JSON_VALUE.validate_python(result)
+        finally:
+            state.graph.record_child(
+                ChildEdge(
+                    turn=turn_index,
+                    kind=str(request.kind),
+                    model=target_spec,
+                    effort=str(child_effort),
+                    ok=ok,
+                )
+            )
 
     @staticmethod
     def _run_parallel[T](
@@ -533,14 +604,19 @@ class Runtime:
             futures = [pool.submit(_call, contextvars.copy_context(), item) for item in tasks]
             return [fut.result() for fut in futures]
 
-    def _run_child(self, request: CallbackRequest, state: _RunState) -> JsonValue:
+    def _run_child(
+        self,
+        request: CallbackRequest,
+        state: _RunState,
+        turn_index: int,
+    ) -> JsonValue:
         if request.tasks:
             return self._run_parallel(
                 request.tasks,
-                lambda sub: self._run_one_child(sub, request, state),
+                lambda sub: self._run_one_child(sub, request, state, turn_index),
                 request.max_workers,
             )
-        return self._run_one_child(request.task, request, state)
+        return self._run_one_child(request.task, request, state, turn_index)
 
     def _finalize_result(
         self,
@@ -596,7 +672,7 @@ class Runtime:
             )
         return None
 
-    def _eval_turn(self, state: _RunState, request: EvalRequest) -> EvalResponse:
+    def _eval_turn(self, state: _RunState, request: EvalRequest, turn_index: int) -> EvalResponse:
         if rejected := self._check_source(state, request.code):
             state.repl_synced = False
             return rejected
@@ -604,7 +680,7 @@ class Runtime:
         try:
             response = state.repl.evaluate(
                 request,
-                on_callback=lambda cb: self._run_child(cb, state),
+                on_callback=lambda cb: self._run_child(cb, state, turn_index),
             )
             state.repl_failures = 0
             state.repl_synced = True
@@ -617,6 +693,7 @@ class Runtime:
                 raise
             state.repl.restart()
             state.repl_synced = False
+            state.graph.reset_namespace()
             secs = state.invocation.timeout_seconds
             return EvalResponse(
                 error=(
@@ -682,17 +759,28 @@ class Runtime:
             state.repl_synced = False
             response = EvalResponse(protocol_error=True, error=pre_error)
         else:
-            live = state.live_state(turn_index)
+            meta: dict[str, JsonValue] = {
+                "phi_state": state.live_state(turn_index),
+                "phi_graph": state.graph.snapshot(),
+            }
             request = (
-                EvalRequest(code=source, inputs={"phi_state": live})
+                EvalRequest(code=source, inputs=meta)
                 if state.repl_synced
                 else EvalRequest(
                     code=source,
-                    inputs={**state.inputs, "phi_state": live},
+                    inputs={**state.inputs, **meta},
                     transcript=[t.model_dump(mode="json") for t in state.transcript],
                 )
             )
-            response = self._eval_turn(state, request)
+            response = self._eval_turn(state, request, turn_index)
+            if not response.protocol_error:
+                state.graph.record_turn(
+                    turn_index,
+                    source,
+                    ok=not bool(response.error),
+                    live_vars=frozenset(response.variables) if state.repl_synced else None,
+                )
+        entry_idx = len(state.transcript)
         state.transcript.append(
             Turn(
                 index=turn_index,
@@ -703,7 +791,8 @@ class Runtime:
                 done=response.done,
             )
         )
-        obs = PromptBuilder.observation(response, turn_index, state.turn_limit)
+        meter = state.status_line(turn_index) if state.backend.supports_python_tool else ""
+        obs = PromptBuilder.observation(response, turn_index, state.turn_limit, entry_idx, meter)
         exec_feedback = self._dispatch_hooks(
             state.hooks,
             replace(
@@ -797,6 +886,31 @@ class Runtime:
         state.messages.append(Message(role=Role.USER, content=body))
         return False, None
 
+    def _step_native_reply(
+        self,
+        state: _RunState,
+        turn_index: int,
+        completion: Completion,
+    ) -> tuple[bool, object]:
+        text = completion.text.strip()
+        if not text or CodeExtractor.is_rejected_markup(completion.text):
+            return self._step_text(state, turn_index, completion)
+        state.empty_turns = 0
+        state.messages.append(
+            Message(
+                role=Role.ASSISTANT,
+                content=completion.text,
+                reasoning_content=completion.reasoning_content,
+            )
+        )
+        finished, value, repair = self._finalize_result(
+            state, turn_index, EvalResponse(done=True, value=completion.text), completion.text
+        )
+        if finished:
+            return True, value
+        state.messages.append(Message(role=Role.USER, content=repair))
+        return False, None
+
     def _step(self, state: _RunState, turn_index: int) -> tuple[bool, object]:
         model_feedback = self._dispatch_hooks(
             state.hooks, state.event(EventKind.MODEL_ENTER, turn_index)
@@ -815,6 +929,8 @@ class Runtime:
         )
         if completion.tool_calls:
             return self._step_tool_calls(state, turn_index, completion)
+        if state.backend.supports_python_tool:
+            return self._step_native_reply(state, turn_index, completion)
         return self._step_text(state, turn_index, completion)
 
     def _drive_turns(
@@ -910,6 +1026,7 @@ class Runtime:
             finally:
                 if frame.depth == 0:
                     self.last_messages = tuple(state.messages)
+                    self.last_graph = state.graph.snapshot()
                 if controller is not None:
                     if repl_token:
                         controller.unregister_killer(repl_token)

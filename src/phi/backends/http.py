@@ -416,6 +416,7 @@ class OpenAICompatibleBackend(Backend):
         }
         if self.supports_python_tool:
             payload["tools"] = [PYTHON_TOOL_SPEC]
+            payload["parallel_tool_calls"] = True
         self._apply_effort(payload, resolved, effort)
         url = f"{self.spec.base_url.rstrip('/')}/chat/completions"
         raw = _post_json(url, self._headers(), payload, self.spec.timeout)

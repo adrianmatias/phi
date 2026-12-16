@@ -15,6 +15,14 @@ class FrameKind(StrEnum):
     SHUTDOWN = "shutdown"
 
 
+class CallbackKind(StrEnum):
+    """Discriminator for recursive callbacks emitted from the REPL worker."""
+
+    INVOKE = "invoke"
+    DELEGATE = "delegate"
+    SWARM = "swarm"
+
+
 class WireFrame(BaseModel):
     """Single newline-delimited JSON envelope sent across the host-worker pipe."""
 
@@ -71,6 +79,10 @@ class CallbackRequest(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    kind: CallbackKind = Field(
+        default=CallbackKind.INVOKE,
+        description="Recursive callback kind distinguishing invoke, delegate, and swarm edges.",
+    )
     task: str = Field(
         default="",
         description="Sub-task instruction passed to recursive invoke() or delegate().",

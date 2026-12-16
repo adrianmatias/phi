@@ -144,10 +144,11 @@ Subprocess-isolated Python REPL speaking typed Pydantic JSON lines.
 | entity | kind | is | has | what it is |
 |---|---|---|---|---|
 | `FrameKind` | vocabulary |  |  | Discriminator for every JSON-line frame exchanged over the REPL pipe. |
+| `CallbackKind` | vocabulary |  |  | Discriminator for recursive callbacks emitted from the REPL worker. |
 | `WireFrame` | wire |  | FrameKind | Single newline-delimited JSON envelope sent across the host-worker pipe. |
 | `EvalRequest` | wire |  |  | Code block and transparent state sent by the host to execute in the REPL worker. |
 | `EvalResponse` | wire |  |  | Observed outcome of running one Python block inside the isolated REPL worker. |
-| `CallbackRequest` | wire |  |  | Recursive invoke, delegate, or parallel swarm request emitted by the REPL worker. |
+| `CallbackRequest` | wire |  | CallbackKind | Recursive invoke, delegate, or parallel swarm request emitted by the REPL worker. |
 | `CallbackResponse` | wire |  |  | Result of a host-executed recursive invoke sent back into the waiting REPL worker. |
 | `SubprocessRepl` | component |  |  | Context manager running one isolated `phi.cli.worker` child process per invocation. |
 | `WorkerSession` | component |  |  | Stateful REPL worker serving EvalRequest frames and emitting recursive CallbackRequests. |
@@ -162,6 +163,9 @@ Recursive execution engine: dynamic scope, code extraction, and the invoke REPL 
 | `CodeExtractor` | component |  |  | Extracts executable Python source from a model completion. |
 | `PromptBuilder` | component |  |  | Constructs initial prompts and formatted REPL turn observations. |
 | `Runtime` | component |  |  | Executes an Invocation inside an isolated SubprocessRepl with composable Hooks. |
+| `TurnNode` | value |  |  | One executed REPL turn projected from its Python AST and outcome. |
+| `ChildEdge` | value |  |  | One recursive invoke, delegate, or swarm child call emitted from a parent turn. |
+| `ExecutionGraph` | component |  |  | Builds a live, non-parametric dataflow and recursion DAG from executed REPL turns. |
 | `ScopeFrame` | value |  | Backend, BackendRegistry, Hook | Immutable snapshot of active backend, registry, hooks, bindings, prefix, and depth. |
 | `Scope` | component |  |  | Context manager merging dynamic bindings, hooks, and backend into ACTIVE_SCOPE. |
 
