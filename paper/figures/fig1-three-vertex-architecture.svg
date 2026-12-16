@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" width="1000" height="410">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#9a7212"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="410" fill="#ffffff"/>
+  <rect x="8" y="8" width="984" height="394" rx="10" fill="#fafaf8" stroke="#e2e4e8" stroke-width="1.2"/>
+
+  <!-- Left panel: Three-Vertex Triangle -->
+  <text x="32" y="38" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1.2">A. THREE-VERTEX HARNESS BET</text>
+  <polygon points="195,92 66,315 324,315" fill="#fdfaf0" stroke="#9a7212" stroke-width="1.8" stroke-dasharray="5,4"/>
+  <!-- Center label -->
+  <circle cx="195" cy="238" r="34" fill="#ffffff" stroke="#9a7212" stroke-width="2"/>
+  <text x="195" y="236" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="700" fill="#9a7212">phi</text>
+  <text x="195" y="253" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#475569">2,738 LOC</text>
+
+  <!-- Vertex 1 Top -->
+  <rect x="92" y="54" width="206" height="58" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <text x="195" y="75" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#1e293b">1. STATISTICAL LEARNING</text>
+  <text x="195" y="92" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" fill="#475569">LLM: synthesis, ambiguity, judgment</text>
+  <text x="195" y="105" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">native python(code) + reasoning replay</text>
+
+  <!-- Vertex 2 Bottom Left -->
+  <rect x="24" y="302" width="166" height="72" rx="8" fill="#f0fdfa" stroke="#1d7874" stroke-width="1.5"/>
+  <text x="107" y="322" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10" font-weight="700" fill="#1d7874">2. SYMBOLIC THINKING</text>
+  <text x="107" y="339" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Code, Pydantic wire types,</text>
+  <text x="107" y="353" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#334155">AST domain.md (105 ents),</text>
+  <text x="107" y="367" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#1d7874">13 witness-proven gates</text>
+
+  <!-- Vertex 3 Bottom Right -->
+  <rect x="202" y="302" width="174" height="72" rx="8" fill="#fffbeb" stroke="#9a7212" stroke-width="1.5"/>
+  <text x="289" y="322" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10" font-weight="700" fill="#9a7212">3. METACOGNITION</text>
+  <text x="289" y="339" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Recursion, Hook algebra,</text>
+  <text x="289" y="353" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#334155">ExecutionGraph (phi_graph),</text>
+  <text x="289" y="367" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#9a7212">phi_state + effort= routing</text>
+
+  <!-- Divider -->
+  <line x1="396" y1="26" x2="396" y2="384" stroke="#e2e4e8" stroke-width="1.2"/>
+
+  <!-- Right panel: Operational Architecture -->
+  <text x="418" y="38" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1.2">B. RECURSIVE EXECUTION KERNEL &amp; PROCESS BOUNDARY</text>
+
+  <!-- Scope & Hooks bar -->
+  <rect x="418" y="56" width="548" height="52" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="432" y="76" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#1e293b">Dynamic Scope (ContextVar) &amp; Algebraic Hook Chain (a | b)</text>
+  <text x="432" y="95" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#475569">RecursionLimit | BudgetPool(turns, tok, USD) | ReturnType(T) | TraceHook | InterruptHook</text>
+
+  <!-- Host Runtime Box -->
+  <rect x="418" y="128" width="262" height="150" rx="8" fill="#ffffff" stroke="#9a7212" stroke-width="1.8"/>
+  <text x="432" y="150" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#9a7212">Host Runtime.run (invoke)</text>
+  <text x="432" y="170" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Native python(code) + parallel calls</text>
+  <text x="432" y="187" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Markdown fallback (CLI backends)</text>
+  <text x="432" y="204" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- ExecutionGraph (stdlib ast def-use)</text>
+  <text x="432" y="221" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Inline 1-line status_line telemetry</text>
+  <text x="432" y="238" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Direct reply or done(value) -&gt; T</text>
+  <text x="432" y="262" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#1d7874">zero eval()/exec() in host process</text>
+
+  <!-- Subprocess Worker Box -->
+  <rect x="734" y="128" width="232" height="150" rx="8" fill="#f0fdfa" stroke="#1d7874" stroke-width="1.8"/>
+  <text x="748" y="150" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#1d7874">SubprocessRepl Worker</text>
+  <text x="748" y="170" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">code.InteractiveInterpreter</text>
+  <text x="748" y="187" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#475569">fd 0/1 -&gt; /dev/null (PEP 446)</text>
+  <text x="748" y="206" font-family="ui-monospace,Menlo,monospace" font-size="9.8" fill="#1e293b">Bound metacognitive state:</text>
+  <text x="748" y="222" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#475569">transcript, phi_task, phi_state,</text>
+  <text x="748" y="236" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#475569">phi_graph, phi_host_python</text>
+  <text x="748" y="258" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#9a7212">invoke() · delegate() · swarm()</text>
+
+  <!-- IPC Arrows -->
+  <line x1="680" y1="175" x2="732" y2="175" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+  <text x="706" y="168" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#475569">EVAL</text>
+  <line x1="734" y1="212" x2="682" y2="212" stroke="#9a7212" stroke-width="1.6" marker-end="url(#arr-gold)"/>
+  <text x="708" y="205" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#9a7212">CALLBACK</text>
+  <text x="708" y="224" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8" fill="#64748b">JSON-lines</text>
+
+  <!-- Arrow from Scope to Runtime -->
+  <line x1="550" y1="108" x2="550" y2="126" stroke="#475569" stroke-width="1.4" marker-end="url(#arr)"/>
+
+  <!-- Unified Backend Protocol Bar -->
+  <rect x="418" y="302" width="548" height="72" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.4"/>
+  <text x="432" y="322" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#1e293b">Unified Backend.complete() Protocol (Open-Weight First)</text>
+  <text x="432" y="342" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#1d7874">HTTP (native tool + reasoning_content): deepseek · openrouter · local (Ollama/vLLM) · gemini-api · openai</text>
+  <text x="432" y="360" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#475569">Sanctioned Official CLIs (stream-json): agy-cli · gemini-cli · claude-cli · codex-cli</text>
+
+  <!-- Arrow Runtime <-> Backend -->
+  <line x1="550" y1="278" x2="550" y2="300" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr)"/>
+</svg>

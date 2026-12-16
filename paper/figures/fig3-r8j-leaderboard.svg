@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" width="1000" height="410">
+  <rect width="1000" height="410" fill="#ffffff"/>
+  <rect x="8" y="8" width="984" height="394" rx="10" fill="#fafaf8" stroke="#e2e4e8" stroke-width="1.2"/>
+
+  <text x="30" y="36" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1">A. R8-J BLIND LEADERBOARD (8 TASKS x 8 HARNESSES · DEEPSEEK-FLASH HIGH · CLAUDE-5.5 BLIND JUDGE)</text>
+
+  <!-- Bars: max 160 -> 380px (2.375 px/pt) -->
+  <g transform="translate(30,58)">
+    <!-- Grid lines at 40, 80, 120, 160 -->
+    <line x1="130" y1="0" x2="130" y2="296" stroke="#cbd5e1" stroke-width="1"/>
+    <line x1="225" y1="0" x2="225" y2="296" stroke="#e2e4e8" stroke-dasharray="3,3"/>
+    <line x1="320" y1="0" x2="320" y2="296" stroke="#e2e4e8" stroke-dasharray="3,3"/>
+    <line x1="415" y1="0" x2="415" y2="296" stroke="#e2e4e8" stroke-dasharray="3,3"/>
+    <line x1="510" y1="0" x2="510" y2="296" stroke="#e2e4e8" stroke-dasharray="3,3"/>
+    <text x="130" y="312" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">0</text>
+    <text x="225" y="312" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">40</text>
+    <text x="320" y="312" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">80</text>
+    <text x="415" y="312" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">120</text>
+    <text x="510" y="312" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">160</text>
+
+    <!-- Rows -->
+    <!-- 1 freehand 123 (8/8) -->
+    <text x="122" y="20" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#1d7874">1. freehand</text>
+    <rect x="130" y="6" width="292.1" height="20" rx="3" fill="#1d7874"/>
+    <text x="428" y="20" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#1d7874">123  [8/8 gates]</text>
+
+    <!-- 2 opencode 121 (6/8) -->
+    <text x="122" y="52" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#334155">2. opencode</text>
+    <rect x="130" y="38" width="287.4" height="20" rx="3" fill="#64748b"/>
+    <text x="424" y="52" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#475569">121  [6/8]</text>
+
+    <!-- 3 phi c15 119 (8/8) -->
+    <text x="122" y="84" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#9a7212">3. phi (c15)</text>
+    <rect x="130" y="70" width="282.6" height="20" rx="3" fill="#9a7212"/>
+    <text x="419" y="84" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#9a7212">119  [8/8 gates]</text>
+
+    <!-- 4 omp 114 (6/8) -->
+    <text x="122" y="116" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#334155">4. omp</text>
+    <rect x="130" y="102" width="270.8" height="20" rx="3" fill="#94a3b8"/>
+    <text x="407" y="116" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#475569">114  [6/8]</text>
+
+    <!-- 5 dsh 113 (6/8) -->
+    <text x="122" y="148" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#334155">5. dsh</text>
+    <rect x="130" y="134" width="268.4" height="20" rx="3" fill="#94a3b8"/>
+    <text x="405" y="148" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#475569">113  [6/8]</text>
+
+    <!-- 6 pi 111 (7/8) -->
+    <text x="122" y="180" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#334155">6. pi</text>
+    <rect x="130" y="166" width="263.6" height="20" rx="3" fill="#94a3b8"/>
+    <text x="400" y="180" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#475569">111  [7/8]</text>
+
+    <!-- 7 hermes 106 (7/8) -->
+    <text x="122" y="212" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#334155">7. hermes</text>
+    <rect x="130" y="198" width="251.8" height="20" rx="3" fill="#94a3b8"/>
+    <text x="388" y="212" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#475569">106  [7/8]</text>
+
+    <!-- 8 phi R54 105 (4/8) -->
+    <text x="122" y="244" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#b84a32">8. phi (R54)</text>
+    <rect x="130" y="230" width="249.4" height="20" rx="3" fill="#d99b8c"/>
+    <text x="386" y="244" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#b84a32">105  [4/8]</text>
+
+    <!-- 9 jaz 55 (3/8) -->
+    <text x="122" y="276" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#64748b">9. jaz</text>
+    <rect x="130" y="262" width="130.6" height="20" rx="3" fill="#cbd5e1"/>
+    <text x="267" y="276" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#64748b">55  [3/8]</text>
+  </g>
+
+  <line x1="585" y1="26" x2="585" y2="384" stroke="#e2e4e8" stroke-width="1.2"/>
+
+  <!-- Right Panel: Autoresearch Climb & Honest Refutation -->
+  <text x="606" y="36" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1">B. NON-PARAMETRIC AUTORESEARCH</text>
+
+  <!-- Step 1: R54 baseline -->
+  <rect x="606" y="56" width="360" height="80" rx="8" fill="#ffffff" stroke="#d99b8c" stroke-width="1.4"/>
+  <text x="620" y="76" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#b84a32">BASELINE: phi R54 (forced done())</text>
+  <text x="620" y="95" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#1e293b">105/160 · 4/8 gates · 243t · $0.4357</text>
+  <text x="620" y="114" font-family="system-ui,sans-serif" font-size="11" fill="#475569">Markdown fences in plans ran as code (r8j_02 50t stall);</text>
+  <text x="620" y="128" font-family="system-ui,sans-serif" font-size="11" fill="#475569">no parallel_tool_calls; phi_state hidden in REPL vars.</text>
+
+  <!-- Arrow down -->
+  <line x1="786" y1="136" x2="786" y2="156" stroke="#9a7212" stroke-width="1.8"/>
+  <polygon points="781,152 791,152 786,160" fill="#9a7212"/>
+
+  <!-- Step 2: c15 KEPT -->
+  <rect x="606" y="162" width="360" height="96" rx="8" fill="#fffbeb" stroke="#9a7212" stroke-width="1.8"/>
+  <text x="620" y="182" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#9a7212">ITER 1 (c15): KEPT (#8 -&gt; #3 OVERALL)</text>
+  <text x="620" y="201" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#1e293b">119/160 (+14) · 8/8 gates · 168t (-31%) · $0.330</text>
+  <text x="620" y="220" font-family="system-ui,sans-serif" font-size="11" fill="#334155">+ Native direct reply + parallel_tool_calls + inline status_line</text>
+  <text x="620" y="235" font-family="system-ui,sans-serif" font-size="11" fill="#334155">+ #1 overall on security audit (16/20); tied #1 on 8/8 gates</text>
+  <text x="620" y="250" font-family="system-ui,sans-serif" font-size="10.5" fill="#1d7874">Beats omp, dsh, pi, hermes, jaz on paired head-to-head.</text>
+
+  <!-- Arrow down -->
+  <line x1="786" y1="258" x2="786" y2="278" stroke="#b84a32" stroke-width="1.8"/>
+  <polygon points="781,274 791,274 786,282" fill="#b84a32"/>
+
+  <!-- Step 3: c16 REFUTED -->
+  <rect x="606" y="284" width="360" height="96" rx="8" fill="#fef2f2" stroke="#b84a32" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="620" y="304" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#b84a32">ITER 2 (c16): REFUTED &amp; ROLLED BACK</text>
+  <text x="620" y="323" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#1e293b">169t (flat vs 168) · r8j_08 PASS -&gt; FAIL (~1,200w &gt; 900)</text>
+  <text x="620" y="342" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Removing Python constraint check broke word-limit gate</text>
+  <text x="620" y="357" font-family="system-ui,sans-serif" font-size="11" fill="#334155">without cutting turns -&gt; bit-for-bit revert to c15.</text>
+  <text x="620" y="372" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">Proves stateful-REPL step prior != prompt wording.</text>
+</svg>

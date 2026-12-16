@@ -56,3 +56,13 @@ guard is a frozen rubric plus a sampled human-scored subset to report the judge'
 - **R5-J (LLM-judge):** 6 open-ended prompts drawn from mat's real work (memo, plan, refactor,
   benchmark analysis), scored by a frozen rubric with a model outside the arms, reported with a
   hand-scored agreement on 2 prompts.
+
+## calibrated decision judges (`gemini-decide`, 2026-12-16)
+
+For open-ended rubric folds (`R6-J`, `R8-J`, and future `R*-J` suites), Google's Decisions API
+models (`gemini-decision-1`, `gemini-decision-2` — *gemini-decide*) directly score categorical
+rubric scales and numerical dimensions with calibrated probabilities and low latency instead of
+long-form generative judge prose. Currently unavailable via OpenRouter or `agy` CLI (and
+`GEMINI_API_KEY` is unset locally); worth wiring into the blind judge harness once API access is
+configured so every rubric dimension gets a calibrated probability distribution alongside hard-gate
+checks.

@@ -19,16 +19,38 @@ spiral. `pydantic` and `rich` are its only runtime dependencies; built with and 
 
 ## start in 10 seconds
 
+If you already have [`uv`](https://docs.astral.sh/uv/) (Linux, macOS, or Windows):
+
 ```bash
-uv tool install git+https://github.com/adrianmatias/phi   # installs `phi` globally (uv fetches Python 3.14 automatically)
+uv tool install git+https://github.com/adrianmatias/phi   # installs `phi` + Python 3.14 automatically
 phi                                                        # launches the TUI right away
 ```
 
-Want to try it without installing?
+Or try it once without installing:
 
 ```bash
 uvx --from git+https://github.com/adrianmatias/phi phi
 ```
+
+### quick install by OS (includes `uv` bootstrap)
+
+**Linux & macOS**
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv tool install git+https://github.com/adrianmatias/phi
+```
+*(macOS Homebrew alternative: `brew install uv && uv tool install git+https://github.com/adrianmatias/phi`)*
+
+**Windows (PowerShell)**
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+$env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
+uv tool install git+https://github.com/adrianmatias/phi
+```
+> **Windows note:** headless CLI (`phi run`, `phi backends`, `phi auth`) and the Python SDK work natively in PowerShell. The full interactive raw-mode TUI (`phi`) uses POSIX `termios` — run it inside **WSL2** on Windows (Linux and macOS run natively).
+
+### authentication (open-weight models first)
 
 `phi` auto-detects any existing API key (`DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
 `OPENAI_API_KEY`), installed official CLI (`agy`, `gemini`, `claude`, `codex`), or local
@@ -40,12 +62,11 @@ phi auth set deepseek          # or: phi auth set openrouter / phi auth login ag
 ```
 
 <details>
-<summary>Don't have <code>uv</code> yet, or hacking on a local clone?</summary>
+<summary>Hacking on a local clone</summary>
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh            # install uv once
 git clone https://github.com/adrianmatias/phi && cd phi
-uv tool install -e .                                       # editable global `phi`
+uv tool install -e .           # editable global `phi`
 ```
 
 </details>
@@ -66,19 +87,21 @@ driving an isolated Python REPL**, anchored on a three-vertex triangle:
   into fragile prose verification.
 - **Metacognition (`composition · recursion · graph · REPL · malleability`)** — expose live
   execution state (`phi_state`), a deterministic AST def-use & recursion DAG (`ExecutionGraph` →
-  `phi_graph`), zero-loss output provenance (`transcript[idx]`), and per-child `effort=` routing so
-  the model can inspect, compose, and steer its own computation without hidden magic numbers.
+  `phi_graph`, tracking both cross-turn and intra-turn `(turn, step)` edges plus explicit
+  `stop_reason`), zero-loss output provenance (`transcript[idx]`), and per-child `effort=` routing
+  so the model can inspect, compose, and steer its own computation without hidden magic numbers.
 
-How that lands in ~2,600 LOC of kernel code:
+How that lands in ~1,800 LOC of core/runtime kernel (~3,800 LOC including all 9 HTTP/CLI backends; measured across `src/phi/{core,runtime,backends}/`):
 
 - **Code is the action space — avoid intermediate checkpoints.** The model runs plain Python inside
   a subprocess worker (`code.InteractiveInterpreter` on private `O_CLOEXEC` JSON-line pipes — zero
   `eval`/`exec` in the host process), exposed over HTTP APIs as a single native `python(code)` tool
   supporting `parallel_tool_calls` and interleaved thinking (with markdown fallback on CLI
-  backends). When finished, it replies directly without calling a tool — or calls `done(value)` for
-  typed Python returns. Like Apache Spark avoiding eager checkpoints so the optimizer sees a wider
-  plan, fusing reads, calculations, edits, and assertions into one Python stage avoids unnecessary
-  LLM turn barriers.
+  backends). When finished, it replies directly without calling a tool — guarded by a symbolic
+  error-tail check that blocks silent claim-done exits after an unresolved REPL error — or calls
+  `done(value)` for typed Python returns. Like Apache Spark avoiding eager checkpoints so the
+  optimizer sees a wider plan, fusing reads, calculations, edits, and assertions into one Python
+  stage avoids unnecessary LLM turn barriers.
 - **Recursion replaces orchestration.** `delegate(..., effort=...)` and parallel
   `swarm(..., effort=...)` are just recursive `invoke` calls inside the same REPL, inheriting
   dynamic `scope` bindings, hooks, and metacognitive state (`phi_task`, `phi_state`, `phi_graph`,
@@ -92,8 +115,17 @@ How that lands in ~2,600 LOC of kernel code:
 ![phi golden-spiral self-referential architecture](assets/phi-architecture.svg)
 
 ```python
-from phi import BudgetPool, RecursionLimit, ReturnType, TraceHook, delegate, invoke, scope, swarm
-from phi.backends import BackendRegistry
+from phi import (
+    BackendRegistry,
+    BudgetPool,
+    RecursionLimit,
+    ReturnType,
+    TraceHook,
+    delegate,
+    invoke,
+    scope,
+    swarm,
+)
 
 backend, model = BackendRegistry().resolve("deepseek:deepseek-flash")
 guards = RecursionLimit(3) | BudgetPool(max_turns=12) | TraceHook()
@@ -189,16 +221,58 @@ complete workspace paths and attach them to the turn.
 
 ---
 
-## evidence: 8 competitors, Terminal-Bench & non-parametric autoresearch
+## evidence: Terminal-Bench 5.0 (#1 tie), 8-competitor R8-J & non-parametric autoresearch
 
 A harness is a temporary scaffold: whatever the current model cannot do alone, the harness must do
 for it, and each model upgrade deletes part of that job. Our core bet (`c8`) is that a **lean**
-harness absorbs model gains better than a feature-rich one. We test that claim on frozen folds,
-publish failures alongside wins, and roll back any change that trips its pre-registered falsifier.
+harness absorbs model gains better than a feature-rich one. We test that claim on frozen folds
+against strong open and mainstream competitors on the **exact same model**, publish failures
+alongside wins, and roll back any change that trips its pre-registered falsifier.
+
+### 1. Terminal-Bench 5.0: #1 tie at `-16%` lower cost (5 competitors, public SWE & systems)
+
+Public leaderboards rank models, not harnesses — no model appears twice under different agents. We
+connected `phi` to **Harbor** under rootless Docker
+([`skills/autoresearch/scripts/phi_harbor_agent.py`](skills/autoresearch/scripts/phi_harbor_agent.py))
+and ran head-to-head trials across **8 verifier-clean CPU tasks** from `terminal-bench@5` on the
+identical model (`deepseek/deepseek-flash` @ `high`, standardized at `$0.15` uncached in /
+`$0.015` cached in / `$0.60` out per 1M tokens —
+[`terminal-bench-slice3-results.md`](wiki/benchmarks/terminal-bench-slice3-results.md),
+[`56` raw rows](wiki/benchmarks/terminal-bench-slice3.jsonl)):
+
+![phi Terminal-Bench 5.0 5-competitor public benchmark](assets/phi-tb-benchmark.svg)
+
+| rank | harness | category | pass `/8` | valid pass (Wilson 95% CI) | exc | out tok | **total std USD** | sum wall |
+|---:|---|---|---:|---|---:|---:|---:|---:|
+| **1** | **`phi` (`c17`)** | **ours (1-tool `python` + error guard + `ExecutionGraph`)** | **5/8 (62.5%)** | **5/8 (62.5%, 30.6–86.3%)** | **0** | **976,044** | **$1.7019** | 147.6m |
+| **1 tie** | **`freehand`** (fair\*) | Microsoft 1-tool `bash` | **5/8 (62.5%)** | **5/8 (62.5%, 30.6–86.3%)** | **0** | 1,044,561 | **$2.0259** (`+19%`) | 132.5m |
+| 3 | `pi` (Slice 1+2 ref) | open strong CLI harness | 4/8 (50.0%) | 4/8 (50.0%, 21.5–78.5%) | 0 | 914,606 | $1.6805 | 116.8m |
+| 4 | `terminus-2` | Stanford / TB open reference | 3/8 (37.5%) | 3/7 (42.9%, 15.8–75.0%) | 1 | 6,511,010 (`6.7×`) | $5.5764 (`3.3×`) | 637.3m |
+| 5 | `opencode` | mainstream coding harness | 2/8 (25.0%) | 2/7 (28.6%, 8.2–64.1%) | 1 | 270,294 | $1.8271 | 133.6m |
+| — | `phi` (`c15` base) | ours before `c17` symbolic error-tail guard | 2/8 (25.0%) | 2/7 (28.6%, 8.2–64.1%) | 1 | 961,318 | $2.0802 | 142.4m |
+
+*\*Fairness & scoring notes: (1) `freehand`'s Harbor adapter hardcoded GPT-6-Astra rates (`$10/$1/$50` = `66.7×` DeepSeek input/cached, `83.3×` output), causing an initial run (`freehand_cap_bug`) to abort 7/8 tasks at `~$0.013–$0.023` real cost under `--ak max_cost_usd=1.0`; re-running with explicit DeepSeek token pricing produced the fair `freehand` baseline (`5/8`, `$2.0259`) shown above. (2) The `exc` column counts invalid/unscored trials (`reward: null`); `opencode` also exited non-zero (`NonZeroAgentExitCodeError`) on 5 completed trials whose workspace artifacts were still scored by the verifier (2 PASS, 3 FAIL).*
+
+**What the 5-competitor public benchmark proved:**
+- **Minimal 1-tool harnesses win on public SWE:** **`phi` (`python`)** and Microsoft **`freehand` (`bash`)** tied for **#1 at `5/8` (`62.5%`, Wilson 95% CI `30.6–86.3%`)** with `0` exceptions. Two tasks (`gsea-proteomics`, `vllm-deepseek-streaming`) scored `0/5` across all harnesses on `deepseek-flash`; on the remaining 6 tasks (post-hoc exploratory view), both 1-tool harnesses cleared `5/6` (Wilson 95% CI `43.6–97.0%`), splitting only `vf2-speedup-networkx` (`phi` won) vs `session-window-debug` (`freehand` won).
+- **`-16%` lower spend than `freehand` at the same top score:** `$1.7019` (`976k` out) vs `$2.0259` (`1,045k` out) across all 8 tasks. On the four shared passing tasks, `phi` was cheaper on three — **`-50%` on `telecom-entity-resolution`** (`$0.489` vs `$0.977`), **`-65%` on `payments-pipeline-fix`** (`$0.070` / `32t` vs `$0.200` / `73t`), and **`-19%` on `mvcc-lsm-compaction`** (`$0.014` / `7t` vs `$0.018` / `11t`) — and **`+22%` higher on `distributed-dedup`** (`$0.212` vs `$0.174`).
+- **`c17` non-parametric jump (`2/7 → 5/8`, `-18%` USD, `0` exceptions):** adding the symbolic error-tail completion guard in `_step_native_reply`, aligning `PYTHON_TOOL_SPEC`, and surfacing live `ctx` + `elapsed_s` telemetry flipped `mvcc-lsm-compaction`, `distributed-dedup`, and `vf2-speedup-networkx` to `PASS` with zero magic numbers.
+- **Cross-competitor proof of `c11` (CoT amnesia):** LiteLLM's missing `reasoning_content` replay forced `terminus-2` to burn **`6.51M` output tokens (`6.7×` `phi`)**, **`$5.58` (`3.3×`)**, and **`10.6h`** for only `3/7` passes (`payments-pipeline-fix` alone burned `2.01M` out / `$1.44` and failed, vs `phi` `72k` / `$0.070` PASS).
+
+<details>
+<summary>Earlier Terminal-Bench milestones (Slice 1 wire-protocol diagnosis &amp; Slice 2 unseen 10-task fold)</summary>
+
+| milestone | fold / task | comparator (`pi` high) | `phi` | what changed & why |
+|---|---|---:|---:|---|
+| 1. Wire-protocol diagnosis (`c11`) | TB Slice 1 (`n=3`) | 1/3 (`vf2` `7,620x`, `$0.282`) | **-71% out (`3.46×`), -63% wall (`2.67×`)** | `role="user"` cleared DeepSeek `reasoning_content` every turn; native `python(code)` restored interleaved CoT |
+| 2. Host Python ABI (`phi_host_python`) | TB `vf2-speedup-networkx` | `60/60`, `7,620x`, `199.5k` out, `$0.282` | **`60/60`, `9,046x` (+19%), `198.3k` out, `$0.304`** | Surfaced host Python 3.12 beneath `uv tool`'s isolated Python 3.14; fewer output & reasoning tokens than `pi` |
+| 3. Unseen Slice 2 (`n=6` valid) | [`terminal-bench-slice2-results.md`](wiki/benchmarks/terminal-bench-slice2-results.md) | 4/6 (66.7%), `$1.511`, `780k` out | **3/6 (50.0%, Fisher `p=1.0`), `$1.744` (`1.15×`), `820k` out (`1.05×`)** | Pre-`c15` wheel reached cost/output parity (`2.57× → 1.15×`) and won `distributed-dedup`; 4 tasks failed identically for both arms due to world-writable `/tmp` verifier path checks (fixed in Slice 3 via `0700` `~/.cache/phi-tb/`) |
+
+</details>
+
+### 2. R8-J: 8 competitors × 8 open-ended tasks (blind third-family judge)
 
 ![phi 8-competitor R8-J benchmark & three-vertex bet](assets/phi-r8j-benchmark.svg)
-
-### 1. R8-J: 8 competitors × 8 open-ended tasks (blind third-family judge)
 
 After seven deterministic code folds saturated at 100% across every arm (measuring cost rather than
 capability — [`2026-12-14-oof-benchmark.md`](wiki/benchmarks/2026-12-14-oof-benchmark.md) through
@@ -228,31 +302,23 @@ non-parametric graph design, and cross-doc synthesis. All 8 harnesses ran on the
 **What the 8-competitor experiment proved:**
 - **1-tool harnesses lead on hard-gate reliability:** only `freehand` (`bash`) and `phi c15`
   (`python`) cleared **8/8 (100%)** verification gates, ahead of heavier multi-tool frameworks.
-- **`c15` (kept) lifted `phi` from #8 to #3 in one non-parametric iteration:** accepting native
-  non-tool replies (eliminating forced-`done()` Markdown plan stalls), enabling
-  `parallel_tool_calls`, and appending a 1-line inline live telemetry + `ExecutionGraph` meter moved
-  `phi` from `105 → 119/160` (`+14` pts), `4/8 → 8/8` hard gates, `243 → 168` turns (`-31%`), and
-  `$0.4357 → $0.3302` (`-24%`), taking **#1 overall** on the adversarial security audit (`16/20`).
+- **`c15` lifted `phi` from #8 to #3 in one non-parametric iteration:** accepting native non-tool
+  replies, enabling `parallel_tool_calls`, and appending a 1-line inline live telemetry +
+  `ExecutionGraph` meter moved `phi` from `105 → 119/160` (`+14` pts), `4/8 → 8/8` hard gates,
+  `243 → 168` turns (`-31%`), and `$0.4357 → $0.3302` (`-24%`), taking **#1 overall** on the
+  adversarial security audit (`16/20`).
+- **`c17` cut R8-J turns another `-21%` with zero regressions:** on the frozen R8-J non-regression
+  check (`8/8` completed, `0` errors), total turns dropped **`243` (R54) → `168` (`c15`) → `133`
+  (`c17`, `-45%` vs R54; `r8j_07` `32 → 11` turns `-66%`)** at `$0.3199` std USD, passing both
+  strict word-limit caps (`583 ≤ 700`, `888 ≤ 900`) and exact numeric ground truth (`4.1834`,
+  `62`/`59`, `0.4909`).
 - **`c16` (refuted & rolled back):** dropping `c15`'s in-Python constraint-verification clause in
   favor of a bare autonomy prompt kept turns flat (`169` vs `168`) and regressed `r8j_08` from
   `PASS` to `FAIL` (~1,200 words > 900 limit). Reverted bit-for-bit to `c15` and recorded in
   [`wiki/conjectures.md`](wiki/conjectures.md).
 
-### 2. Terminal-Bench 5.0 via Harbor (public, non-saturated SWE & systems)
-
-Public boards rank models, not harnesses — no model appears twice under different agents. We
-connected `phi` to **Harbor** under rootless Docker
-([`skills/autoresearch/scripts/phi_harbor_agent.py`](skills/autoresearch/scripts/phi_harbor_agent.py))
-and ran head-to-head trials on `deepseek/deepseek-flash` @ `high`:
-
-| milestone | fold / task | comparator (`pi` high) | `phi` | what changed & why |
-|---|---|---:|---:|---|
-| 1. Wire-protocol diagnosis (`c11`) | TB Slice 1 (`n=3`) | 1/3 (`vf2` `7,620x`, `$0.282`) | **-71% out (`3.46×`), -63% wall (`2.67×`)** | `role="user"` cleared DeepSeek `reasoning_content` every turn; native `python(code)` restored interleaved CoT |
-| 2. Host Python ABI (`phi_host_python`) | TB `vf2-speedup-networkx` | `60/60`, `7,620x`, `199.5k` out, `$0.282` | **`60/60`, `9,046x` (+19%), `198.3k` out, `$0.304`** | Surfaced host Python 3.12 beneath `uv tool`'s isolated Python 3.14; fewer output & reasoning tokens than `pi` |
-| 3. Unseen 10-task Slice 2 (`n=6` valid) | [`terminal-bench-slice2-results.md`](wiki/benchmarks/terminal-bench-slice2-results.md) | 4/6 (66.7%), `$1.511`, `780k` out | **3/6 (50.0%, Fisher `p=1.0`), `$1.744` (`1.15×`), `820k` out (`1.05×`)** | Pre-`c15` wheel reached cost/output parity (`2.57× → 1.15×`), won `distributed-dedup` (`1.0` vs `0.0`), and cost `-22%` less on `telecom-entity-resolution`; 4 remaining tasks failed identically for both arms due to world-writable `/tmp` verifier path checks |
-| 4. 5-competitor Slice 3 *(in progress)* | [`terminal-bench-slice3-fold.md`](wiki/benchmarks/terminal-bench-slice3-fold.md) | `pi` (`4/8`, `$1.680`) | `phi_c15` vs `freehand` vs `opencode` vs `terminus-2` | Detached `phi-tb-multi.service` running 32 fresh trials across 8 verifier-clean CPU tasks under `0700` `~/.cache/phi-tb/` |
-
 Full evidence ledger:
+[`terminal-bench-slice3-results.md`](wiki/benchmarks/terminal-bench-slice3-results.md) ·
 [`r8-j-results.md`](wiki/benchmarks/r8-j-results.md) ·
 [`r6-j-results.md`](wiki/benchmarks/r6-j-results.md) ·
 [`terminal-bench-slice1-results.md`](wiki/benchmarks/terminal-bench-slice1-results.md) ·
@@ -260,6 +326,20 @@ Full evidence ledger:
 [`wiki/harness-decay.md`](wiki/harness-decay.md) ·
 [`wiki/cost-anatomy.md`](wiki/cost-anatomy.md) ·
 [`wiki/conjectures.md`](wiki/conjectures.md).
+
+---
+
+## research preprint & citation
+
+The empirical anatomy of `phi` — architecture, three-vertex framework, KV-cache & CoT-amnesia cost
+anatomy (`c11`), 8-competitor R8-J evaluation (`c15`–`c16`), and falsifiable conjectures — is
+packaged in-repo as an open-research preprint bundle:
+
+- **Read:** [`paper/phi-paper.pdf`](paper/phi-paper.pdf) (print-ready PDF) · [`paper/index.html`](paper/index.html) (self-contained HTML with inline vector figures)
+- **Source & BibTeX:** [`paper/paper.tex`](paper/paper.tex) · [`paper/references.bib`](paper/references.bib) · [`paper/README.md`](paper/README.md) (open peer-review & Zenodo/arXiv notes)
+- **Cite:** [`CITATION.cff`](CITATION.cff) (CFF v1.2.0 — GitHub's *Cite this repository* button reads this directly)
+
+*Version note: Preprint `v0.1` is anchored at commit `f4b4a49` (OOF, R6-J, R8-J, TB Slices 1–2, `c11`–`c16` measured, `c17`–`c20` proposed as next iterations); the subsequent measured 5-competitor Terminal-Bench Slice 3 `5/8` #1 tie (`c17`) and intra-turn graph implementation (`c19`) are live in [`wiki/benchmarks/terminal-bench-slice3-results.md`](wiki/benchmarks/terminal-bench-slice3-results.md) ahead of `v0.2`.*
 
 ---
 
@@ -303,7 +383,8 @@ phi run "Compute the 12th Fibonacci number" --json --max-usd 0.25 --progress-fil
 ```
 
 `phi run --json` returns the result, token usage, cost, trace events, and the deterministic
-`ExecutionGraph` (`graph`).
+`ExecutionGraph` (`graph`, including intra-turn `(turn, step)` def-use edges and explicit
+`stop_reason`).
 
 ### deterministic gates & worktree autoresearch
 
@@ -332,4 +413,4 @@ the cascade ([`src/phi/tui/spiral.py`](src/phi/tui/spiral.py) in the TUI, SVG/PN
 | [`assets/phi-mark.svg`](assets/phi-mark.svg) · [`phi-icon.png`](assets/phi-icon.png) · [`phi-icon-64.png`](assets/phi-icon-64.png) | App icon, repo avatar, Omarchy/desktop launcher, favicon |
 | [`assets/phi-icon-mono.svg`](assets/phi-icon-mono.svg) | Transparent golden-spiral vector mark for bars, badges, and docs |
 | [`assets/phi-banner.svg`](assets/phi-banner.svg) · [`phi-architecture.svg`](assets/phi-architecture.svg) | Hero header and self-referential fractal architecture diagram |
-| [`assets/phi-r8j-benchmark.svg`](assets/phi-r8j-benchmark.svg) | 8-competitor R8-J benchmark leaderboard, three-vertex bet & autoresearch climb |
+| [`assets/phi-tb-benchmark.svg`](assets/phi-tb-benchmark.svg) · [`phi-r8j-benchmark.svg`](assets/phi-r8j-benchmark.svg) | Terminal-Bench 5.0 5-competitor leaderboard & 8-competitor R8-J benchmark charts |
