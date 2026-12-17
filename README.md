@@ -344,6 +344,28 @@ packaged in-repo as an open-research preprint bundle:
 
 ---
 
+## the triad (ini · phi · wit)
+
+`phi` is the execution vertex of a three-repository sovereign AI engineering triad pointed
+**outward** at real production ML systems, evaluation pipelines, research builds, architecture
+reviews, and hard decisions. The three repositories never import or link to each other
+(`distill-dont-link`): each stays green on its own, while an agent distils lessons across them.
+
+![the sovereign triad working outward](assets/phi-triad.svg)
+
+| vertex | motif | repository | role |
+|---|---|---|---|
+| **ini** | crystal · lattice | [github.com/adrianmatias/ini](https://github.com/adrianmatias/ini) | goals and structure: entropy-reducing steering ladder, AST ontology, 13 witness-proven gates |
+| **phi** | golden spiral | [github.com/adrianmatias/phi](https://github.com/adrianmatias/phi) | runtime execution: one recursive `invoke` over an isolated Python REPL, hooks, `ExecutionGraph` |
+| **wit** | Orion constellation | [github.com/adrianmatias/wit](https://github.com/adrianmatias/wit) | systems and judgement: traversable claim graph (122 nodes, 356 edges, 62 tensions, pure-stdlib BM25) |
+
+Read the dedicated interactive map & essay on the Triad as a single entity:
+[The Sovereign Triad (`ini · phi · wit`)](https://taoaieng.io/pub/infog/triad/) ·
+[ini: Constraining the Generative](https://taoaieng.io/pub/infog/ini/) ·
+[phi: One Recursive Primitive Over a Framework](https://taoaieng.io/pub/essays/phi/).
+
+---
+
 ## lineage: minimization, malleable tools & sovereign decoupling
 
 `phi` stands on an explicit lineage of **minimization**, **malleable software**, and **sovereign
@@ -415,3 +437,4 @@ the cascade ([`src/phi/tui/spiral.py`](src/phi/tui/spiral.py) in the TUI, SVG/PN
 | [`assets/phi-icon-mono.svg`](assets/phi-icon-mono.svg) | Transparent golden-spiral vector mark for bars, badges, and docs |
 | [`assets/phi-banner.svg`](assets/phi-banner.svg) · [`phi-architecture.svg`](assets/phi-architecture.svg) | Hero header and self-referential fractal architecture diagram |
 | [`assets/phi-tb-benchmark.svg`](assets/phi-tb-benchmark.svg) · [`phi-r8j-benchmark.svg`](assets/phi-r8j-benchmark.svg) | Terminal-Bench 5.0 5-competitor leaderboard & 8-competitor R8-J benchmark charts |
+| [`assets/phi-triad.svg`](assets/phi-triad.svg) | Unified Triad diagram (`ini` crystal · `phi` spiral · `wit` Orion) working outward |

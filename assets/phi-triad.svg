@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
+  <title>The Sovereign Triad (ini, phi, wit) working outward for AI engineering</title>
+  <desc>Unified diagram of ini (crystal seed lattice), phi (golden spiral recursive REPL), and wit (Orion claim graph), pointing outward at real AI engineering tasks.</desc>
+  <defs>
+    <radialGradient id="triadSky" cx="0.50" cy="0.30" r="0.78">
+      <stop offset="0%" stop-color="#131E34"/>
+      <stop offset="60%" stop-color="#0B111E"/>
+      <stop offset="100%" stop-color="#060911"/>
+    </radialGradient>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#E8BA54"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#4AD6CE"/>
+    </marker>
+    <marker id="arrowMint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#6EE7B7"/>
+    </marker>
+    <marker id="arrowOut" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#F2C864"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="1196" height="556" rx="16" fill="url(#triadSky)" stroke="#23324D" stroke-width="1.5"/>
+  <rect x="10" y="10" width="1180" height="540" rx="12" fill="none" stroke="#E8BA54" stroke-opacity="0.10" stroke-width="1"/>
+
+  <!-- Subtle sacred triangle & compass watermark -->
+  <polygon points="600,196 384,368 816,368" fill="#E8BA54" fill-opacity="0.025" stroke="#E8BA54" stroke-opacity="0.09" stroke-width="1"/>
+  <circle cx="600" cy="290" r="56" fill="none" stroke="#E8BA54" stroke-opacity="0.09" stroke-width="1" stroke-dasharray="3 6"/>
+
+  <!-- Title -->
+  <text x="48" y="46" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="22" font-weight="700" fill="#F1F5F9">the sovereign triad (ini · phi · wit)</text>
+  <text x="48" y="70" font-family="Inter, system-ui, sans-serif" font-size="13.5" fill="#94A3B8">Three independent repositories forming one system pointed outward at AI engineering. Dogfooding sharpens it; outward work justifies it.</text>
+
+  <!-- Triangle edges -->
+  <line x1="296" y1="322" x2="466" y2="202" stroke="#E8BA54" stroke-width="2" stroke-dasharray="6 4" marker-start="url(#arrowGold)" marker-end="url(#arrowGold)"/>
+  <line x1="904" y1="322" x2="734" y2="202" stroke="#4AD6CE" stroke-width="2" marker-start="url(#arrowTeal)" marker-end="url(#arrowTeal)"/>
+  <line x1="398" y1="374" x2="802" y2="374" stroke="#6EE7B7" stroke-width="2" marker-end="url(#arrowMint)"/>
+
+  <!-- Top vertex: wit (Orion mark) -->
+  <rect x="424" y="96" width="352" height="102" rx="12" fill="#111A2C" stroke="#E8BA54" stroke-opacity="0.78" stroke-width="1.6"/>
+  <line x1="445.5" y1="117.4" x2="466.5" y2="119.5" stroke="#E8BA54" stroke-opacity="0.45" stroke-width="1.1"/>
+  <line x1="445.5" y1="117.4" x2="451.3" y2="131.1" stroke="#E8BA54" stroke-opacity="0.7" stroke-width="1.2"/>
+  <line x1="466.5" y1="119.5" x2="460.7" y2="128.9" stroke="#E8BA54" stroke-opacity="0.55" stroke-width="1.1"/>
+  <line x1="451.3" y1="131.1" x2="460.7" y2="128.9" stroke="#F2C864" stroke-width="1.4"/>
+  <line x1="451.3" y1="131.1" x2="446.6" y2="142.6" stroke="#E8BA54" stroke-opacity="0.55" stroke-width="1.1"/>
+  <line x1="460.7" y1="128.9" x2="466.5" y2="141.6" stroke="#4AD6CE" stroke-opacity="0.8" stroke-width="1.2"/>
+  <line x1="446.6" y1="142.6" x2="466.5" y2="141.6" stroke="#E8BA54" stroke-opacity="0.45" stroke-width="1.1" stroke-dasharray="2.5 2.5"/>
+  <circle cx="445.5" cy="117.4" r="2.3" fill="#F2C864"/>
+  <circle cx="466.5" cy="119.5" r="2.0" fill="#93C5FD"/>
+  <circle cx="451.3" cy="131.1" r="1.9" fill="#F7DC94"/>
+  <circle cx="456.0" cy="130.0" r="2.4" fill="#F2C864"/>
+  <circle cx="460.7" cy="128.9" r="1.9" fill="#4AD6CE"/>
+  <circle cx="446.6" cy="142.6" r="2.0" fill="#93C5FD"/>
+  <circle cx="466.5" cy="141.6" r="2.4" fill="#67E8F9"/>
+  <text x="486" y="136" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="21" font-weight="700" fill="#F7DC94">wit</text>
+  <text x="758" y="134" text-anchor="end" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="10.5" fill="#C9A45C">orion | systems</text>
+  <text x="444" y="164" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#CBD5E1">122 nodes, 356 edges, 62 tensions, BM25</text>
+  <text x="444" y="185" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="11" fill="#E8BA54">github.com/adrianmatias/wit</text>
+
+  <!-- Bottom-left vertex: ini (Crystal Seed mark) -->
+  <rect x="52" y="324" width="342" height="102" rx="12" fill="#101B2B" stroke="#4C8BF5" stroke-opacity="0.78" stroke-width="1.6"/>
+  <polygon points="84.0,356.0 70.1,348.0 84.0,340.0 97.9,348.0" fill="#60A5FA" fill-opacity="0.22"/>
+  <polygon points="84.0,356.0 97.9,348.0 97.9,364.0 84.0,372.0" fill="#4C8BF5" fill-opacity="0.14"/>
+  <polygon points="84.0,356.0 84.0,372.0 70.1,364.0 70.1,348.0" fill="#1E3A8A" fill-opacity="0.28"/>
+  <polygon points="84.0,340.0 97.9,348.0 97.9,364.0 84.0,372.0 70.1,364.0 70.1,348.0" fill="none" stroke="#60A5FA" stroke-width="1.40" stroke-linejoin="round"/>
+  <polygon points="84.0,348.6 90.4,352.3 90.4,359.7 84.0,363.4 77.6,359.7 77.6,352.3" fill="#0B162C" fill-opacity="0.65" stroke="#93C5FD" stroke-width="1.01" stroke-linejoin="round"/>
+  <line x1="84.0" y1="356.0" x2="84.0" y2="340.0" stroke="#93C5FD" stroke-opacity="0.78" stroke-width="0.95"/>
+  <line x1="84.0" y1="356.0" x2="97.9" y2="348.0" stroke="#4C8BF5" stroke-opacity="0.38" stroke-width="0.95"/>
+  <line x1="84.0" y1="356.0" x2="97.9" y2="364.0" stroke="#93C5FD" stroke-opacity="0.78" stroke-width="0.95"/>
+  <line x1="84.0" y1="356.0" x2="84.0" y2="372.0" stroke="#4C8BF5" stroke-opacity="0.38" stroke-width="0.95"/>
+  <line x1="84.0" y1="356.0" x2="70.1" y2="364.0" stroke="#93C5FD" stroke-opacity="0.78" stroke-width="0.95"/>
+  <line x1="84.0" y1="356.0" x2="70.1" y2="348.0" stroke="#4C8BF5" stroke-opacity="0.38" stroke-width="0.95"/>
+  <circle cx="84.0" cy="356.0" r="2.5" fill="#F2C864" fill-opacity="0.22"/>
+  <circle cx="84.0" cy="356.0" r="2.0" fill="#F7DC94" stroke="#F2C864" stroke-width="1"/>
+  <text x="112" y="363" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="21" font-weight="700" fill="#93C5FD">ini</text>
+  <text x="376" y="361" text-anchor="end" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="10.5" fill="#60A5FA">crystal | goals</text>
+  <text x="72" y="391" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#CBD5E1">Structure: lattice, domain, 13 gates</text>
+  <text x="72" y="412" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="11" fill="#93C5FD">github.com/adrianmatias/ini</text>
+
+  <!-- Bottom-right vertex: phi (Golden Spiral mark) -->
+  <rect x="806" y="324" width="342" height="102" rx="12" fill="#0E1F24" stroke="#4AD6CE" stroke-opacity="0.78" stroke-width="1.6"/>
+  <rect x="824.0" y="344.0" width="34.0" height="21.0" rx="2" fill="none" stroke="#4AD6CE" stroke-opacity="0.32" stroke-width="1"/><path d="M 824.0 365.0 A 21.0 21.0 0 0 1 845.0 344.0 A 13.0 13.0 0 0 1 858.0 357.0 A 8.0 8.0 0 0 1 850.0 365.0 A 5.0 5.0 0 0 1 845.0 360.1 A 3.1 3.1 0 0 1 848.1 357.0" fill="none" stroke="#4AD6CE" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="870" y="363" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="21" font-weight="700" fill="#67E8F9">phi</text>
+  <text x="1130" y="361" text-anchor="end" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="10.5" fill="#4AD6CE">spiral | runtime</text>
+  <text x="826" y="391" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#CBD5E1">Harness: recursive REPL, DAG, hooks</text>
+  <text x="826" y="412" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="11" fill="#67E8F9">github.com/adrianmatias/phi</text>
+
+  <!-- Outside edge annotations -->
+  <text x="348" y="238" text-anchor="end" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="12" font-weight="600" fill="#F2C864">goals vs systems</text>
+  <text x="348" y="257" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#94A3B8">a target closes; wisdom compounds</text>
+  <text x="348" y="275" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#64748B">13 code gates distilled down to wit</text>
+
+  <text x="852" y="238" text-anchor="start" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="12" font-weight="600" fill="#67E8F9">queries &amp; harvests</text>
+  <text x="852" y="257" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="12" fill="#94A3B8">brief &amp; walk in; hard decisions back</text>
+  <text x="852" y="275" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#64748B">scope &amp; falsifier priors live in runs</text>
+
+  <text x="600" y="361" text-anchor="middle" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="11.5" fill="#86EFAC">distils foundation, code standard &amp; 13 gates</text>
+  <text x="600" y="398" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="11.5" fill="#7C8BA1">deliberate redundancy: copy and adapt locally</text>
+
+  <!-- Serene center mark: Orion's Belt (three triad stars) -->
+  <line x1="572" y1="292" x2="628" y2="278" stroke="#E8BA54" stroke-opacity="0.55" stroke-width="1.3"/>
+  <circle cx="572" cy="292" r="4.5" fill="#4C8BF5"/>
+  <circle cx="600" cy="285" r="6" fill="#F2C864"/>
+  <circle cx="628" cy="278" r="4.5" fill="#4AD6CE"/>
+  <text x="600" y="314" text-anchor="middle" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="11" fill="#CBD5E1">distill-dont-link</text>
+
+  <!-- Three outward connectors -->
+  <line x1="223" y1="426" x2="223" y2="464" stroke="#4C8BF5" stroke-width="1.8" marker-end="url(#arrowOut)"/>
+  <line x1="600" y1="416" x2="600" y2="464" stroke="#E8BA54" stroke-width="1.8" marker-end="url(#arrowOut)"/>
+  <line x1="977" y1="426" x2="977" y2="464" stroke="#4AD6CE" stroke-width="1.8" marker-end="url(#arrowOut)"/>
+
+  <!-- Outward work band -->
+  <rect x="52" y="470" width="1096" height="64" rx="10" fill="#0D1628" stroke="#E8BA54" stroke-opacity="0.52" stroke-width="1.2"/>
+  <text x="76" y="495" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="12" font-weight="700" fill="#F7DC94">OUTWARD WORK: AI ENGINEERING &amp; AGENTIC TASKS</text>
+  <text x="1124" y="495" text-anchor="end" font-family="JetBrainsMono Nerd Font, ui-monospace, monospace" font-size="11" fill="#C9A45C">structure (ini) + runtime (phi) + judgement (wit)</text>
+  <text x="76" y="518" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="#CBD5E1">Production ML systems, evaluation pipelines, research builds, architecture reviews and hard decisions beyond the triad itself.</text>
+</svg>
