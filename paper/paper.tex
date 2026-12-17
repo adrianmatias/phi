@@ -44,15 +44,15 @@
   \texttt{https://taoaieng.io} \quad $\cdot$ \quad \texttt{https://github.com/adrianmatias/phi}
 }
 
-\date{December 16, 2026 \quad (Preprint v0.1, commit \texttt{f4b4a49}, open for peer review)}
+\date{December 17, 2026 \quad (Preprint v0.2, commit \texttt{c235e2c}, open for peer review)}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Most AI agent harnesses expand rapidly into frameworks of specialized tools, prompt chains, workflow DSLs, and opaque memory layers. Under the harness-decay hypothesis (\texttt{c8}), each model upgrade turns part of that scaffolding from a crutch into overhead. This paper presents \texttt{phi}, a minimal Python agent harness anchored on a three-vertex architecture: (1) statistical learning left unencumbered to the language model over a native wire envelope, (2) symbolic thinking offloaded to typed code, an AST-rendered ontology, and thirteen witness-proven deterministic gates, and (3) metacognition exposed through one recursive primitive (\texttt{invoke}, specialized into \texttt{delegate} and parallel \texttt{swarm}), algebraic hooks (\texttt{a | b}), a subprocess-isolated Python REPL, and a non-parametric AST \texttt{ExecutionGraph}. The execution kernel spans 2,738 lines of Python (9,911 total including CLI, nine unified HTTP and official-CLI backends, and terminal UI) with two runtime dependencies (\texttt{pydantic} and \texttt{rich}) and zero host \texttt{eval}/\texttt{exec}.
+Most AI agent harnesses expand rapidly into frameworks of specialized tools, prompt chains, workflow DSLs, and opaque memory layers. Under the harness-decay hypothesis (\texttt{c8}), each model upgrade turns part of that scaffolding from a crutch into overhead. This paper presents \texttt{phi}, a minimal Python agent harness anchored on a three-vertex architecture: (1) statistical learning left unencumbered to the language model over a native wire envelope, (2) symbolic thinking offloaded to typed code, an AST-rendered ontology, and thirteen witness-proven deterministic gates, and (3) metacognition exposed through one recursive primitive (\texttt{invoke}, specialized into \texttt{delegate} and parallel \texttt{swarm}), algebraic hooks (\texttt{a | b}), a subprocess-isolated Python REPL, a symbolic error-tail completion guard, and a non-parametric stage-qualified AST \texttt{ExecutionGraph}. At commit \texttt{c235e2c}, the execution kernel spans 2,803 lines of Python (9,977 total including CLI, nine unified HTTP and official-CLI backends, and terminal UI) with two runtime dependencies (\texttt{pydantic} and \texttt{rich}) and zero host \texttt{eval}/\texttt{exec}.
 
-We evaluate \texttt{phi} across 531 completed pre-Slice-3 live trials plus 8 \texttt{c16} ablation trials (4 halted by OpenRouter balance reserve after double refutation) and 29+ live forensic trials in an ongoing multi-competitor sweep) spanning nine harnesses (\texttt{phi}, \texttt{freehand}, \texttt{opencode}, \texttt{omp}, \texttt{dsh}, \texttt{pi}, \texttt{hermes}, \texttt{jaz}, and \texttt{terminus-2}) and two open-weight model families (\texttt{DeepSeek-V4.1-Flash-1214} and \texttt{MiniMax-M4}). Four empirical results stand out. First, seven consecutive deterministic coding folds saturated at 100\% across working harnesses while exposing a 40:1 output-to-cached-input price spread under which output tokens per turn dominate total cost even at 71--89\% (coding folds) and 98--99\% (long-horizon) KV-cache reuse. Second, forensic trace analysis on Terminal-Bench 4.1 revealed that appending REPL observations as \texttt{role="user"} cleared DeepSeek's \texttt{reasoning\_content} on every step; exposing the REPL as one native \texttt{python(code)} tool with preserved reasoning (\texttt{c11}) cut output tokens by 3.46x (-71\%) and wall time by 2.67x (-63\%), and surfacing host Python ABI (\texttt{phi\_host\_python}) cleared \texttt{vf2-speedup-networkx} 60/60 at 9,045.7x speedup (+19\% faster than \texttt{pi}). Third, on a frozen 8-task, 8-competitor open-ended benchmark graded blind by a third-family model (\texttt{claude-sonnet-5.5}), non-parametric iteration \texttt{c15} moved \texttt{phi} from rank \#8 (105/160, 4/8 hard gates) to rank \#3 (119/160, 8/8 hard gates, tied \#1 with 1-tool \texttt{freehand}), whereas iteration \texttt{c16} was refuted and reverted bit-for-bit after dropping in-Python self-verification broke a word-limit gate without lowering turns. Fourth, preliminary Terminal-Bench 5.0 Slice 3 forensics uncover a cross-regime tension (native prose exit causing premature SWE termination after a turn-8 traceback) alongside two benchmark confounders, yielding four concrete, strictly non-parametric conjectures (\texttt{c17}--\texttt{c20}) to guide next iterations. All code, raw JSONL logs, conjecture ledgers, and reproduction recipes are public under MIT and CC BY 4.0 for open peer review.
+We evaluate \texttt{phi} across 587 completed live runs plus 8 rolled-back \texttt{c16} ablation trials (595 total) spanning nine harnesses (\texttt{phi}, \texttt{freehand}, \texttt{opencode}, \texttt{omp}, \texttt{dsh}, \texttt{pi}, \texttt{hermes}, \texttt{jaz}, and \texttt{terminus-2}) and two open-weight model families (\texttt{DeepSeek-V4.1-Flash-1214} and \texttt{MiniMax-M4}). Four empirical findings stand out. First, seven consecutive deterministic coding folds saturated at 100\% across working harnesses while exposing a 40:1 output-to-cached-input price spread under which output tokens per turn dominate total cost even at 71--89\% (coding folds) and 98--99\% (long-horizon) KV-cache reuse. Second, forensic trace analysis on Terminal-Bench 4.1 revealed that appending REPL observations as \texttt{role="user"} cleared DeepSeek's \texttt{reasoning\_content} on every step; exposing the REPL as one native \texttt{python(code)} tool with preserved reasoning (\texttt{c11}) cut output tokens by 3.46x (-71\%) and wall time by 2.67x (-63\%), and surfacing host Python ABI (\texttt{phi\_host\_python}) cleared \texttt{vf2-speedup-networkx} 60/60 at 9,045.7x speedup (+19\% faster than \texttt{pi}). Third, on a frozen 8-task, 8-competitor open-ended read-only repo benchmark (\texttt{R8-J}) graded blind by a third-family model (\texttt{claude-sonnet-5.5}), non-parametric iteration \texttt{c15} moved \texttt{phi} from rank \#8 (105/160, 4/8 hard gates) to rank \#3 (119/160, 8/8 hard gates, tied \#1 with 1-tool \texttt{freehand}), whereas \texttt{c16} was refuted and reverted bit-for-bit after dropping in-Python self-verification broke a word-limit gate without lowering turns. Fourth, on a completed 5-competitor Terminal-Bench 5.0 public SWE sweep (Slice 3, $n=8$ verifier-clean CPU tasks on identical \texttt{deepseek-flash} at \texttt{high}), closing a cross-regime prose-exit defect via the non-parametric symbolic error-tail completion guard (\texttt{c17}, promoted) lifted \texttt{phi} from 2/7 (\$2.08) to a \#1 tie at 5/8 (62.5\%, Wilson 95\% CI 30.6--86.3\%, 0 exceptions) alongside Microsoft's 1-tool \texttt{freehand} (5/8, fair DeepSeek pricing) at -16.0\% lower standardized cost (\$1.7019 vs \$2.0259), ahead of \texttt{pi} (4/8), \texttt{terminus-2} (3/7, burning 6.51M output tokens / 6.7x from LiteLLM reasoning loss), and \texttt{opencode} (2/7), while also cutting R8-J non-regression turns another -21\% (168 to 133). A subsequent two-pass cross-family adversarial review (\texttt{deepseek-v4-pro}, 16 findings: 14 accepted and fixed, 2 rejected) hardened the guard and landed stage-qualified acyclic graph edges (\texttt{c19}, promoted), leaving \texttt{c18} (CLI auth probes) and \texttt{c20} (calibrated judges and next-gen \texttt{c8}) open for replication. All code, raw JSONL logs (357 rows plus the 234-run OOF study), conjecture ledgers, and reproduction recipes are public under MIT and CC BY 4.0.
 \end{abstract}
 
 \section{Introduction}
@@ -64,18 +64,20 @@ Yet minimalism alone is incomplete. Stripping a harness down to a raw shell loop
 \texttt{phi} \citep{matias2026phi} investigates a concrete architectural bet, which we call the \textbf{Three-Vertex Harness Thesis}:
 \begin{enumerate}
   \item \textbf{Statistical learning (LLM):} preserve the model's native reasoning, synthesis, and judgment over a minimal wire envelope (one native \texttt{python(code)} tool with preserved \texttt{reasoning\_content} and parallel tool calls, plus Markdown fallback on CLI routes).
-  \item \textbf{Symbolic thinking (harness-agent):} delegate deterministic invariants to typed Python code, Pydantic wire contracts, an AST-rendered package ontology (\texttt{domain.md}), and thirteen witness-proven CI gates inherited from \texttt{ini} \citep{matias2026ini}.
-  \item \textbf{Metacognition (composition, recursion, graph, REPL, malleability):} collapse orchestration into one recursive primitive (\texttt{invoke}) driving a persistent subprocess Python REPL, compose constraints algebraically (\texttt{hook\_a | hook\_b}), and expose deterministic runtime state (\texttt{phi\_task}, \texttt{phi\_state}, and an AST def-use plus recursion DAG \texttt{phi\_graph}) directly inside the REPL namespace.
+  \item \textbf{Symbolic thinking (harness-agent):} delegate deterministic invariants to typed Python code, Pydantic wire contracts, a symbolic error-tail completion guard, an AST-rendered package ontology (\texttt{domain.md}), and thirteen witness-proven CI gates inherited from \texttt{ini} \citep{matias2026ini}.
+  \item \textbf{Metacognition (composition, recursion, graph, REPL, malleability):} collapse orchestration into one recursive primitive (\texttt{invoke}) driving a persistent subprocess Python REPL, compose constraints algebraically (\texttt{hook\_a | hook\_b}), and expose deterministic runtime state (\texttt{phi\_task}, \texttt{phi\_state}, and a stage-qualified acyclic AST def-use plus recursion DAG \texttt{phi\_graph}) directly inside the REPL namespace.
 \end{enumerate}
+
+This second vertex aligns closely with Fran\c{c}ois Chollet's analysis of ARC-AGI reasoning systems \citep{chollet2024o3}: natural-language reasoning chains alone cannot ``make contact with reality via execution and direct evaluation on the task'' the way executable symbolic programs do, leaving self-evaluation ungrounded out of distribution. ARC Prize's 2026 synthesis (``Year of Symbolic Modeling'', \citealp{knoop2026arc}) documents the same shift outside model weights, including top-scoring ARC-AGI-3 agents driven through lightweight, generic Python REPL harnesses.
 
 The thesis is grounded in a practical systems analogy to Apache Spark's Catalyst optimizer \citep{armbrust2015sparksql}: eager intermediate checkpoints prevent whole-stage optimization. In an agent loop, every LLM turn boundary is a materialization barrier that pays extra chain-of-thought (CoT) tokens and quadratic $O(T^2)$ prefix replay. A persistent Python REPL lets the model fuse inspection, transformation, edits, and exact assertions into wider stages, while retaining the ability to recurse into clean child contexts via \texttt{delegate()} and parallel \texttt{swarm()}.
 
-\paragraph{Contributions.} Rather than presenting a polished benchmark victory, this open-research report documents the full empirical arc of building, measuring, and refuting \texttt{phi} across nine days (December 8--16, 2026, 21 commits, 531+ completed trials):
+\paragraph{Contributions.} Rather than presenting a polished benchmark victory, this open-research report documents the complete closed-loop empirical arc of building, measuring, refuting, and hardening \texttt{phi} across nine days (December 8--17, 2026, 24 commits, 587 completed live runs plus 8 rolled-back \texttt{c16} ablation trials):
 \begin{itemize}
-  \item \textbf{Architecture and operational semantics (Section~\ref{sec:arch}):} a readable 2,738-LOC kernel unifying recursive \texttt{invoke}, dynamic \texttt{Scope}, algebraic \texttt{Hook} composition, PEP 446 isolated subprocess REPL IPC, deterministic AST \texttt{ExecutionGraph}, and a single \texttt{Backend} protocol spanning five HTTP APIs and four official subscription CLIs for vendor-independent antifragility \citep{taleb2012antifragile}.
-  \item \textbf{Cost anatomy and wire-level CoT amnesia (Sections~\ref{sec:tier1} and~\ref{sec:tier3}):} empirical decomposition showing why 98--99\% KV-cache hit rates coexist with 4x--9.3x higher bills under a 40:1 output-to-cached-input price spread, and how switching REPL observations from \texttt{role="user"} to a native \texttt{python(code)} tool envelope (\texttt{c11}) cut output tokens 3.46x (-71\%) and wall time 2.67x (-63\%).
-  \item \textbf{Blind 8-competitor open-ended evaluation and honest refutation (Section~\ref{sec:tier2}):} head-to-head results on a frozen 8-task real-work fold (\texttt{R8-J}) across eight harnesses on identical \texttt{deepseek-flash} (\texttt{high}), where \texttt{c15} lifted \texttt{phi} from \#8 to \#3 and tied \#1 on hard-gate reliability (8/8 alongside 1-tool \texttt{freehand}), paired with the full refutation and rollback of \texttt{c16}.
-  \item \textbf{Cross-regime forensics and next-iteration roadmap (Sections~\ref{sec:slice3} and~\ref{sec:next}):} transparent diagnosis of preliminary Terminal-Bench 5.0 Slice 3 runs, exposing both a genuine \texttt{phi} defect (premature native-reply exit after a turn-8 traceback) and two competitor confounders (\texttt{freehand} price-sheet miscalibration and \texttt{terminus-2} LiteLLM reasoning drops), formalized into four strictly non-parametric candidate conjectures (\texttt{c17}--\texttt{c20}).
+  \item \textbf{Architecture and operational semantics (Section~\ref{sec:arch}):} a readable 2,803-LOC kernel unifying recursive \texttt{invoke}, dynamic \texttt{Scope}, algebraic \texttt{Hook} composition, PEP 446 isolated subprocess REPL IPC, symbolic error-tail completion guarding (\texttt{c17}), stage-qualified acyclic AST \texttt{ExecutionGraph} (\texttt{c19}), and a single \texttt{Backend} protocol spanning five HTTP APIs and four official subscription CLIs for vendor-independent antifragility \citep{taleb2012antifragile}.
+  \item \textbf{Cost anatomy and wire-level CoT amnesia (Sections~\ref{sec:tier1} and~\ref{sec:tier3}):} empirical decomposition showing why 98--99\% KV-cache hit rates coexist with 4x--9.3x higher bills under a 40:1 output-to-cached-input price spread, and how switching REPL observations from \texttt{role="user"} to a native \texttt{python(code)} tool envelope (\texttt{c11}) cut output tokens 3.46x (-71\%) and wall time 2.67x (-63\%), later independently replicated live by \texttt{terminus-2} burning 6.51M output tokens (6.7x \texttt{phi}) in Slice 3.
+  \item \textbf{Blind 8-competitor open-ended evaluation and honest refutation (Section~\ref{sec:tier2}):} head-to-head results on a frozen 8-task real-work repo fold (\texttt{R8-J}) across eight harnesses on identical \texttt{deepseek-flash} (\texttt{high}), where \texttt{c15} lifted \texttt{phi} from \#8 to \#3 and tied \#1 on hard-gate reliability (8/8 alongside 1-tool \texttt{freehand}), paired with the full refutation and bit-for-bit rollback of \texttt{c16} and \texttt{c17}'s subsequent -21\% non-regression turn drop (168 to 133).
+  \item \textbf{Completed 5-competitor Terminal-Bench 5.0 sweep and closed-loop conjecture promotion (Sections~\ref{sec:slice3} and~\ref{sec:next}):} full 56-row public SWE benchmark results where the two 1-tool harnesses (\texttt{phi\_c17} and \texttt{freehand\_fair}) tied \#1 at 5/8 (62.5\%, 0 exceptions) with \texttt{phi\_c17} at -16.0\% lower cost (\$1.7019 vs \$2.0259), alongside full disclosure of competitor confounders (\texttt{freehand} 66.7--83.3x price-sheet cap bug, \texttt{opencode} non-zero exit codes), Round 60 cross-family adversarial hardening (\texttt{deepseek-v4-pro}, 14/16 findings fixed), and remaining open conjectures (\texttt{c18}, \texttt{c20}).
 \end{itemize}
 
 \section{Formal Model and System Architecture}
@@ -84,7 +86,7 @@ The thesis is grounded in a practical systems analogy to Apache Spark's Catalyst
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig1-three-vertex-architecture.png}
-  \caption{The Three-Vertex Harness Bet (A) and \texttt{phi}'s recursive execution kernel (B). Generated Python executes exclusively inside a subprocess \texttt{code.InteractiveInterpreter} over newline-delimited JSON frames validated by Pydantic wire models; host \texttt{Runtime.run} coordinates backends, dynamic \texttt{Scope}, algebraic \texttt{Hook}s, and live AST \texttt{ExecutionGraph} construction.}
+  \caption{The Three-Vertex Harness Bet (A) and \texttt{phi}'s recursive execution kernel at commit \texttt{c235e2c} (B). Generated Python executes exclusively inside a subprocess \texttt{code.InteractiveInterpreter} over newline-delimited JSON frames validated by Pydantic wire models; host \texttt{Runtime.run} coordinates backends, dynamic \texttt{Scope}, algebraic \texttt{Hook}s, symbolic error-tail completion guarding, and stage-qualified acyclic AST \texttt{ExecutionGraph} construction.}
   \label{fig:arch}
 \end{figure}
 
@@ -96,13 +98,14 @@ Let a scope frame be the immutable tuple
 \[
 \sigma = \langle B, m, R, H, \Gamma, P, d \rangle \in \texttt{ScopeFrame},
 \]
-consisting of an active backend $B$, model identifier $m$, backend registry $R$, ordered hook tuple $H$, JSON-serializable input bindings $\Gamma$, static workspace-anchor prefix $P$, and recursion depth $d \in \mathbb{N}$ (\texttt{src/phi/runtime/scope.py:14-28}). Dynamic scoping is stored in a thread- and async-safe \texttt{ContextVar} (\texttt{ACTIVE\_SCOPE}, \texttt{scope.py:31}). Entering a child scope merges bindings $\Gamma' = \Gamma \cup \Delta\Gamma$, concatenates hooks $H' = H \mathbin{\|} \Delta H$, and optionally increments depth $d' = d + 1$ (\texttt{Scope.merged}, \texttt{scope.py:46-60}).
+consisting of an active backend $B$, model identifier $m$, backend registry $R$, ordered hook tuple $H$, JSON-serializable input bindings $\Gamma$, static workspace-anchor prefix $P$, and recursion depth $d \in \mathbb{N}$ (\texttt{src/phi/runtime/scope.py:15-28}). Dynamic scoping is stored in a thread- and async-safe \texttt{ContextVar} (\texttt{ACTIVE\_SCOPE}, \texttt{scope.py:31}). Entering a child scope merges bindings $\Gamma' = \Gamma \cup \Delta\Gamma$, concatenates hooks $H' = H \mathbin{\|} \Delta H$, and optionally increments depth $d' = d + 1$ (\texttt{Scope.merged}, \texttt{scope.py:47-60}).
 
-Execution has exactly one primitive (\texttt{src/phi/runtime/engine.py:1076-1111}):
+Execution has exactly one primitive (\texttt{src/phi/runtime/engine.py:1122-1157}):
 \begin{itemize}
-  \item $\texttt{invoke}(\tau, \sigma)$ spawns a persistent isolated Python REPL bound with $\Gamma$ plus metacognitive variables, and drives turns $t = 1, 2, \dots$ until either the code calls \texttt{done(v)} (for typed Python returns validated by a \texttt{ReturnType} hook) or, in native tool mode, the model emits a direct non-tool reply accepted by \texttt{\_step\_native\_reply} (\texttt{engine.py:889-912}).
-  \item $\texttt{delegate}(\tau, \text{model}, \text{effort}, \Delta\Gamma)$ is a scoped recursive \texttt{invoke} at depth $d + 1$ recorded as an inspectable child run with explicit edge kind \texttt{CallbackKind.DELEGATE} (\texttt{engine.py:1088-1098}).
-  \item $\texttt{swarm}([\tau_1, \dots, \tau_k], \text{model}, \text{effort}, w)$ executes $k$ independent recursive \texttt{invoke} calls across a \texttt{ThreadPoolExecutor} of width $w$, propagating the active \texttt{ContextVar} snapshot into each worker via \texttt{contextvars.copy\_context()} (\texttt{engine.py:593-605, 1036-1054}).
+  \item $\texttt{invoke}(\tau, \sigma)$ (\texttt{engine.py:1122-1131}) spawns a persistent isolated Python REPL bound with $\Gamma$ plus metacognitive variables, and drives turns $t = 1, 2, \dots$ until either the code calls \texttt{done(v)} (for typed Python returns validated by a \texttt{ReturnType} hook) or, in native tool mode, the model emits a direct non-tool reply accepted by \texttt{\_step\_native\_reply} (\texttt{engine.py:910-945}).
+  \item \textbf{Symbolic error-tail completion guard (\texttt{c17}):} before accepting any direct non-tool reply, \texttt{\_unresolved\_error\_tail} (\texttt{engine.py:899-908}) scans every execution entry of the latest executed REPL turn across parallel tool calls. If any call in that turn raised an unhandled error, \texttt{\_step\_native\_reply} refuses premature completion and injects a targeted repair observation until the model either resolves and verifies in Python or calls \texttt{done(value)} explicitly; the check persists across repeated consecutive plain replies rather than firing once.
+  \item $\texttt{delegate}(\tau, \text{model}, \text{effort}, \Delta\Gamma)$ is a scoped recursive \texttt{invoke} at depth $d + 1$ recorded as an inspectable child run whose \texttt{CallbackKind.DELEGATE} kind is emitted by the worker (\texttt{repl/worker.py:108}, \texttt{engine.py:1134-1144}).
+  \item $\texttt{swarm}([\tau_1, \dots, \tau_k], \text{model}, \text{effort}, w)$ executes $k$ independent recursive \texttt{invoke} calls across a \texttt{ThreadPoolExecutor} of width $w$, propagating the active \texttt{ContextVar} snapshot into each worker via \texttt{contextvars.copy\_context()} (\texttt{engine.py:600-611, 1082-1100, 1147-1157}).
 \end{itemize}
 
 \subsection{Algebraic Hook Composition}
@@ -111,7 +114,7 @@ All control policies (depth bounds, turn/token/USD budgets, Pydantic return vali
 \[
 h : \texttt{StepEvent} \longrightarrow \texttt{Effect}, \qquad \texttt{Effect} \in \{\texttt{Continue},\; \texttt{Abort}(r),\; \texttt{Inject}(s)\}.
 \]
-Events span six lifecycle points (\texttt{EventKind}: \texttt{invoke\_enter}, \texttt{model\_enter}, \texttt{model\_exit}, \texttt{exec\_enter}, \texttt{exec\_exit}, \texttt{invoke\_exit}; \texttt{core/models.py:230-238}). Hooks compose associatively via the binary operator \texttt{|} into a flattened \texttt{CompositeHook} (\texttt{hooks/base.py:23-51}):
+Events span six lifecycle points (\texttt{EventKind}: \texttt{invoke\_enter}, \texttt{model\_enter}, \texttt{model\_exit}, \texttt{exec\_enter}, \texttt{exec\_exit}, \texttt{invoke\_exit}; \texttt{core/models.py:230-238}). Hooks compose associatively via the binary operator \texttt{|} into a flattened \texttt{CompositeHook} (\texttt{hooks/base.py:30-51}):
 \[
 (h_1 \mid h_2)(e) =
 \begin{cases}
@@ -126,45 +129,45 @@ Thus \texttt{RecursionLimit(3) | BudgetPool(max\_turns=20, max\_usd=1.0) | Retur
 
 Generated code never executes inside the host process (zero host \texttt{eval}/\texttt{exec}). \texttt{SubprocessRepl} (\texttt{src/phi/repl/subprocess.py:63-190}) launches a child worker (\texttt{python -m phi.cli.worker}) executing Python's stdlib \texttt{code.InteractiveInterpreter}. On startup, \texttt{\_detach\_protocol\_streams} (\texttt{cli/worker.py:11-29}) duplicates the protocol stdin/stdout file descriptors via \texttt{os.dup} (non-inheritable per PEP 446, preventing child subprocesses spawned by user code from corrupting the protocol pipe) and redirects file descriptors 0 and 1 to \texttt{/dev/null}.
 
-Host and worker exchange Pydantic-validated newline-delimited JSON frames (\texttt{FrameKind}: \texttt{eval\_req}, \texttt{eval\_res}, \texttt{callback\_req}, \texttt{callback\_res}, \texttt{shutdown}; \texttt{repl/protocol.py:8-120}). When generated Python invokes \texttt{invoke()}, \texttt{delegate()}, or \texttt{swarm()}, the worker emits a typed \texttt{CallbackRequest(kind=CallbackKind)} and blocks while the host executes the child invocation(s) and returns a \texttt{CallbackResponse}; the deadline-aware \texttt{\_PipeReader} resets its timer per callback (\texttt{subprocess.py:167-190}). To eliminate quadratic IPC overhead, \texttt{EvalRequest.transcript} is sent only on initial sync or worker restart and omitted (\texttt{None}) on steady-state turns (\texttt{engine.py:766-774}), cutting 60-turn IPC volume by 99.9\% (from 7.1 MB to 6.1 KB, 0.04 ms median empty-turn overhead; \texttt{c1}, promoted).
+Host and worker exchange Pydantic-validated newline-delimited JSON frames (\texttt{FrameKind}: \texttt{eval\_req}, \texttt{eval\_res}, \texttt{callback\_req}, \texttt{callback\_res}, \texttt{shutdown}; \texttt{repl/protocol.py:8-120}). When generated Python invokes \texttt{invoke()}, \texttt{delegate()}, or \texttt{swarm()}, the worker emits a typed \texttt{CallbackRequest(kind=CallbackKind)} and blocks while the host executes the child invocation(s) and returns a \texttt{CallbackResponse}; the deadline-aware \texttt{\_PipeReader} (\texttt{subprocess.py:33-60}) resets its timer per callback inside \texttt{evaluate} (\texttt{subprocess.py:167-190}). To eliminate quadratic IPC overhead, \texttt{EvalRequest.transcript} is sent only on initial sync or worker restart and omitted (\texttt{None}) on steady-state turns (\texttt{engine.py:778}), cutting 60-turn IPC volume by 99.9\% (from 7.1 MB to 6.1 KB, 0.04 ms median empty-turn overhead; \texttt{c1}, promoted).
 
-\subsection{Metacognition: ExecutionGraph and Zero-Loss Provenance}
+\subsection{Metacognition: Stage-Qualified ExecutionGraph and Zero-Loss Provenance}
 
-In \texttt{src/phi/runtime/graph.py:33-181}, \texttt{ExecutionGraph} parses each executed Python block using Python's stdlib \texttt{ast} module to extract variable loads (excluding local function parameters, including augmented-assignment targets), symbol definitions (\texttt{Store} names, functions, classes, imports), and call names. For every turn $t$, it builds:
+In \texttt{src/phi/runtime/graph.py:11-200}, \texttt{ExecutionGraph} parses each executed Python block using Python's stdlib \texttt{ast} module to extract variable loads (excluding local function parameters, including augmented-assignment targets), symbol definitions (\texttt{Store} names, functions, classes, imports), and call names. Under \texttt{c19} (promoted at commit \texttt{d4e064f}), every executed REPL stage receives a keyword-only \texttt{TurnNode(turn, step, ...)} (\texttt{graph.py:11-20}) keyed by its model turn and monotonic sequential stage index $s \in \mathbb{N}^+$, tracking:
 \begin{itemize}
-  \item \textbf{Def-use edges} $(t', t, x)$ whenever turn $t$ loads variable $x$ most recently defined at $t' < t$;
-  \item \textbf{Disconnected-turn indicators} ($\texttt{disconnected} \iff t > 1 \land \texttt{ok} \land \text{no incoming def-use edge}$), exposing when the model uses a stateful REPL as a stateless shell scratchpad;
-  \item \textbf{Unconsumed writes}, tracking defined live symbols never read in subsequent turns;
-  \item \textbf{Typed recursion edges} (\texttt{ChildEdge}: turn, \texttt{CallbackKind}, model, effort, outcome).
+  \item \textbf{Stage-qualified acyclic def-use edges} $(t', s', t, s, x)$ whenever stage $(t, s)$ loads variable $x$ most recently defined at $(t', s')$ with $s' < s$, capturing both cross-turn and intra-turn dependencies under \texttt{parallel\_tool\_calls} without creating turn-level self-loops (\texttt{graph.py:119-149});
+  \item \textbf{Deduplicated turn sets}, reporting distinct \texttt{turns}, total \texttt{steps}, sorted unique \texttt{disconnected\_turns} (stage $s > 1 \land \texttt{ok} \land \text{no incoming edge}$; \texttt{graph.py:146}), and unique \texttt{error\_turns} (\texttt{graph.py:162-200});
+  \item \textbf{Unconsumed writes} and \textbf{typed recursion edges} (\texttt{ChildEdge}: turn, \texttt{kind: str} from \texttt{CallbackKind}, model, effort, outcome; \texttt{engine.py:589-591});
+  \item \textbf{Deterministic terminal stop mode} (\texttt{stop\_reason}: \texttt{done}, \texttt{native\_reply}, \texttt{turn\_limit}, or the exception class name recorded via \texttt{record\_stop(..., if\_unset=True)} inside \texttt{\_execute\_turns}, \texttt{graph.py:156-160}, \texttt{engine.py:990-999}).
 \end{itemize}
-This graph is zero-parameter (no tuned thresholds), bound live inside the REPL as \texttt{phi\_graph} alongside \texttt{phi\_task} (original prompt contract), \texttt{phi\_state} (live turns/tokens/USD/effort/depth), \texttt{phi\_host\_python}, \texttt{phi\_model}, and \texttt{phi\_backends}, summarized in a 1-line inline \texttt{status\_line} footer on every observation (\texttt{c15}), and serialized into \texttt{phi run -{}-json}. Whenever observation stdout exceeds the display window (32 KB: 24 KB head + 6 KB tail), the worker retains the full unclipped output in \texttt{transcript[idx]["stdout"]} and appends a structural outline of definitions and headings with exact line numbers, preventing silent data loss (\texttt{c13}).
+This graph is zero-parameter (no tuned thresholds), bound live inside the REPL as \texttt{phi\_graph} alongside \texttt{phi\_task} (original prompt contract), \texttt{phi\_state} (live turns, context tokens, total tokens, USD, elapsed seconds, effort, depth), \texttt{phi\_host\_python}, \texttt{phi\_model}, and \texttt{phi\_backends}, summarized in a 1-line inline \texttt{status\_line} footer on every observation (\texttt{engine.py:473-489}), and serialized into \texttt{phi run -{}-json}. Whenever observation stdout exceeds the display window (32 KB: 24 KB head + 6 KB tail), the worker retains the full unclipped output in \texttt{transcript[idx]["stdout"]} and appends a structural outline of definitions and headings with exact line numbers, preventing silent data loss (\texttt{c13}).
 
 \subsection{Unified Sovereign Backends, Ontology, and Witness-Proven Gates}
 
-One \texttt{Backend.complete()} abstraction (\texttt{src/phi/backends/base.py:36-68}) spans five direct HTTP APIs (\texttt{deepseek}, \texttt{openrouter}, \texttt{local} Ollama/vLLM, \texttt{gemini-api}, \texttt{openai}) and four official subscription-backed CLIs (\texttt{agy-cli}, \texttt{gemini-cli}, \texttt{claude-cli}, \texttt{codex-cli}) driven strictly via documented headless flags and \texttt{stream-json} sessions (zero credential scraping or undocumented endpoints). This decoupling ensures an outage or policy shift at one provider degrades rather than halts execution \citep{taleb2012antifragile}. On OpenAI-compatible HTTP endpoints supporting tools, \texttt{OpenAICompatibleBackend} (\texttt{backends/http.py:417-452}) attaches a single tool schema \texttt{PYTHON\_TOOL\_SPEC} with \texttt{parallel\_tool\_calls=True} and replays assistant \texttt{reasoning\_content} on every assistant turn following the last \texttt{role="user"} message (\texttt{backends/http.py:373-403}). On CLI backends, \texttt{phi} falls back transparently to fenced Markdown extraction with DSML recovery (\texttt{engine.py:208-219}). In any \texttt{ini}-structured workspace, \texttt{WorkspaceContext} preloads byte-invariant project anchors once into a static prompt prefix (explicitly listing loaded and omitted files) to maximize provider KV-cache reuse (97--99\% in steady state; \texttt{c4}).
+One \texttt{Backend.complete()} abstraction (\texttt{src/phi/backends/base.py:36-68}) spans five direct HTTP APIs (\texttt{deepseek}, \texttt{openrouter}, \texttt{local} Ollama/vLLM, \texttt{gemini-api}, \texttt{openai}) and four official subscription-backed CLIs (\texttt{agy-cli}, \texttt{gemini-cli}, \texttt{claude-cli}, \texttt{codex-cli}) driven strictly via documented headless flags and \texttt{stream-json} sessions (zero credential scraping or undocumented endpoints). This decoupling ensures an outage or policy shift at one provider degrades rather than halts execution \citep{taleb2012antifragile}. On OpenAI-compatible HTTP endpoints supporting tools, \texttt{OpenAICompatibleBackend.complete} (\texttt{backends/http.py:406-453}) attaches a single tool schema \texttt{PYTHON\_TOOL\_SPEC} with \texttt{parallel\_tool\_calls=True} and replays assistant \texttt{reasoning\_content} on every assistant turn following the last \texttt{role="user"} message (\texttt{backends/http.py:363-404}). On CLI backends, \texttt{phi} falls back transparently to fenced Markdown extraction with DSML recovery (\texttt{engine.py:209-234}). In any \texttt{ini}-structured workspace, \texttt{WorkspaceContext} preloads byte-invariant project anchors once into a static prompt prefix (explicitly listing loaded and omitted files) to maximize provider KV-cache reuse (97--99.4\% in steady state; \texttt{c4}).
 
 \begin{table}[t]
 \centering
-\caption{\texttt{phi} codebase footprint and AST ontology measured at commit \texttt{f4b4a49} (2026-12-16).}
+\caption{\texttt{phi} codebase footprint and AST ontology measured at commit \texttt{c235e2c} (2026-12-17; +65 kernel LOC over \texttt{f4b4a49} from promoted \texttt{c17} and \texttt{c19}).}
 \label{tab:footprint}
 \small
 \begin{tabular}{lrrr}
 \toprule
 Layer / Package & Files & Total LOC & Non-empty LOC \\
 \midrule
-Core execution kernel (\texttt{\_\_init\_\_}, \texttt{\_\_main\_\_}, \texttt{core}, \texttt{hooks}, \texttt{repl}, \texttt{runtime}) & 16 & 2,738 & 2,407 \\
-Backends \& CLI (\texttt{backends}, \texttt{cli}) & 9 & 2,397 & 2,139 \\
-\textbf{Headless total} & \textbf{25} & \textbf{5,135} & \textbf{4,546} \\
+Core execution kernel (\texttt{\_\_init\_\_}, \texttt{\_\_main\_\_}, \texttt{core}, \texttt{hooks}, \texttt{repl}, \texttt{runtime}) & 16 & 2,803 & 2,469 \\
+Backends \& CLI (\texttt{backends}, \texttt{cli}) & 9 & 2,398 & 2,140 \\
+\textbf{Headless total} & \textbf{25} & \textbf{5,201} & \textbf{4,609} \\
 Interactive TUI (\texttt{tui}: DECSTBM scroll lock, live tree, steering) & 13 & 4,776 & 4,303 \\
-\textbf{Total \texttt{src/phi/}} & \textbf{38} & \textbf{9,911} & \textbf{8,849} \\
+\textbf{Total \texttt{src/phi/}} & \textbf{38} & \textbf{9,977} & \textbf{8,912} \\
 \midrule
-Behaviour test suite (\texttt{tests/}, 65 tests across 6 modules) & 7 & 3,956 & -- \\
-Deterministic CI harness (\texttt{ci/}, 13 gates + 13/13 \texttt{-{}-prove} witnesses) & 24 & 1,764 & -- \\
+Behaviour test suite (\texttt{tests/}, 66 pytest tests across 6 modules) & 7 & 4,129 & 3,640 \\
+Deterministic CI harness (\texttt{ci/}, 13 gates + 13/13 \texttt{-{}-prove} witnesses) & 24 & 1,764 & 1,437 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:footprint} reports exact line counts at commit \texttt{f4b4a49}. The AST-rendered ontology (\texttt{domain.md}) comprises 8 packages, 23 directed dependency edges, 0 cycles (a strict DAG), and 105 typed entities (33 components, 29 values, 21 wire models, 14 vocabularies, 8 errors). All 13 deterministic CI gates (\texttt{lint}, \texttt{docs}, \texttt{annotations}, \texttt{types}, \texttt{surface}, \texttt{shape}, \texttt{complexity}, \texttt{duplication}, \texttt{deadcode}, \texttt{domain}, \texttt{harness}, \texttt{behaviour}, and \texttt{crap} $\le 8$ \citep{savoia2007crap}) pass 13/13 and verify themselves via \texttt{-{}-prove} by planting a defect for each gate and asserting the gate turns red.
+Table~\ref{tab:footprint} reports exact line counts at commit \texttt{c235e2c}. The AST-rendered ontology (\texttt{domain.md}) comprises 8 packages, 23 directed dependency edges, 0 cycles (a strict DAG), and 105 typed entities (33 components, 29 values, 21 wire models, 14 vocabularies, 8 errors). All 13 deterministic CI gates (\texttt{lint}, \texttt{docs}, \texttt{annotations}, \texttt{types}, \texttt{surface}, \texttt{shape}, \texttt{complexity}, \texttt{duplication}, \texttt{deadcode}, \texttt{domain}, \texttt{harness}, \texttt{behaviour}, and \texttt{crap} $\le 8$ \citep{savoia2007crap}) pass 13/13 and verify themselves via \texttt{-{}-prove} by planting a defect for each gate and asserting the gate turns red.
 
 \section{Experimental Methodology}
 \label{sec:method}
@@ -175,10 +178,10 @@ To avoid narrative-driven tuning and benchmark overfitting, every evaluation in 
   \item \textbf{Two-sided falsifiers and worktree isolation:} following Deutsch's conjecture-and-refutation lens \citep{deutsch2011infinity}, every hypothesis enters \texttt{wiki/conjectures.md} with an explicit kill criterion before testing. Speculative changes run in isolated git worktrees (\texttt{git worktree add ../phi-exp-<id>}); refuted bets are reverted bit-for-bit and retained publicly as destroyed rows.
   \item \textbf{Same-model, standardized-price accounting:} public leaderboards rarely evaluate two harnesses on the exact same underlying model. All head-to-head runs pin the identical model and reasoning effort across arms (\texttt{DeepSeek-V4.1-Flash-1214} at \texttt{high}, plus cross-model checks on \texttt{MiniMax-M4} at \texttt{low}). Because harnesses ship inconsistent internal price sheets, all USD figures are recomputed from raw token counts on one standardized sheet: \$0.15 uncached input, \$0.015 cached input, and \$0.60 output per 1M tokens for DeepSeek-V4.1-Flash (\$0.80 / \$0.05 / \$3.10 for MiniMax-M4).
   \item \textbf{Blind cross-family judging with executable ground truth:} on open-ended tasks (\texttt{R6-J}, \texttt{R8-J}), deliverables are anonymized and shuffled before grading by model families disjoint from the evaluated solver (\texttt{gemini-4-neon-high} with live Python verification and \texttt{anthropic/claude-sonnet-5.5} via raw HTTP with Python-computed ground truth bundled). Every task pairs a 20-point anchored rubric with one binary verification hard gate.
-  \item \textbf{Honest small-sample uncertainty and infra separation:} pass rates carry exact 95\% Wilson confidence intervals and two-sided Fisher exact $p$-values. Infrastructure and verifier errors (such as missing container shared libraries or world-writable \texttt{/tmp} verifier rejections) are reported separately rather than folded into agent failure rates.
+  \item \textbf{Honest small-sample uncertainty, scope coupling, and commit boundaries:} every benchmark figure travels with its scope, sample size $n$, rank, exact 95\% Wilson confidence interval, and two-sided Fisher exact $p$-value where arms are compared. Infrastructure and verifier errors (such as world-writable \texttt{/tmp} verifier rejections or setup timeouts) are reported separately. Exact git commits are preserved when minor post-review hardening lands after multi-hour sweeps so experimental provenance stays auditable without burning redundant compute.
 \end{enumerate}
 
-Across the repository, we logged 531 completed pre-Slice-3 runs (234 OOF R1--R2, 165 R3--R7, 17 distinct R6-J executions across 21 judged rows, 72 judged R8-J rows, 19 Terminal-Bench Slice 1 rows, and 24 Terminal-Bench Slice 2 rows), plus 8 rolled-back \texttt{c16} ablation trials (4 scored before OpenRouter balance reserve halted the remaining 4 after double refutation), followed by 29+ live forensic runs in Terminal-Bench Slice 3.
+Across the repository, we logged 587 completed live runs without double-counting reused reference rows: 234 OOF R1--R2 runs, 165 R3--R7 runs, 17 distinct R6-J executions across 21 judged rows, 72 judged R8-J rows plus 8 \texttt{phi\_c17} R8-J mechanical non-regression runs, 19 Terminal-Bench Slice 1 rows, 24 Terminal-Bench Slice 2 rows, and 48 newly executed Terminal-Bench Slice 3 trials (paired with 8 \texttt{pi\_ref} trials from Slices 1+2 for 56 rows in \texttt{terminal-bench-slice3.jsonl}), plus 8 rolled-back \texttt{c16} ablation trials (4 scored before OpenRouter balance reserve halted the remaining 4 after double refutation), totaling 595 live runs (357 JSONL rows under \texttt{wiki/benchmarks/*.jsonl} plus the 234-run OOF study).
 
 \section{Empirical Findings}
 \label{sec:results}
@@ -215,23 +218,23 @@ Table~\ref{tab:oof} shows two clear signals. First, on unseen R2-B, \texttt{phi}
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig2-cost-anatomy.png}
-  \caption{The 40:1 output-to-cached-input cost anatomy across saturated folds R4--R7 (A) and the wire-level CoT amnesia fix (\texttt{c11}) on Terminal-Bench Slice 1 (B). Because output tokens cost 40x cached input tokens, reducing per-turn re-thinking dominates further KV-cache tuning.}
+  \caption{The 40:1 output-to-cached-input cost anatomy across saturated folds R4--R7 (A) and the wire-level CoT amnesia fix (\texttt{c11}) on Terminal-Bench Slice 1 (B). Because output tokens cost 40x cached input tokens, reducing per-turn re-thinking dominates total USD even at 71--89\% (coding folds) and 98--99\% (long-horizon) KV-cache hit.}
   \label{fig:cost}
 \end{figure}
 
-More surprisingly, on R4--R7 \texttt{phi} paid more USD than \texttt{pi} or \texttt{freehand} on every fold despite winning the total-token column on R6 (199,663 total tokens for \$0.0363 vs \texttt{pi}'s 221,815 tokens for \$0.0219; \texttt{freehand} was leaner on R4, R5, and R7). Figure~\ref{fig:cost}A explains this paradox: on DeepSeek-V4.1-Flash, output tokens (\$0.60/M) cost \textbf{40x cached input tokens} (\$0.015/M). Across R4--R7, output accounted for 55\% to 80\% of \texttt{phi}'s bill at measured KV-cache hit rates of 71--89\% (and persisted on long-horizon runs at 98.5--99.2\% cache hit). \texttt{phi}'s turns span 400 to 2,207 output tokens/turn (989--2,207 on R5--R6) because its code-mode blocks bundle explicit post-edit assertions and self-checks. On a saturated fold where every arm already passes, self-verification appears as pure cost; \emph{comparing cost before accuracy splits measures the invoice of verification, rather than the price of correctness.}
+More surprisingly, on R4--R7 \texttt{phi} paid more USD than \texttt{pi} or \texttt{freehand} on every fold despite winning the total-token column on R6 (199,663 total tokens for \$0.0363 vs \texttt{pi}'s 221,815 tokens for \$0.0219; \texttt{freehand} was leaner on R4, R5, and R7). Figure~\ref{fig:cost}A explains this paradox: on DeepSeek-V4.1-Flash, output tokens (\$0.60/M) cost \textbf{40x cached input tokens} (\$0.015/M). Across R4--R7, output accounted for 55\% to 80\% of \texttt{phi}'s bill at measured KV-cache hit rates of 71--89\% (and persisted on long-horizon runs at 98.5--99.4\% cache hit). \texttt{phi}'s turns span 400 to 2,207 output tokens/turn (989--2,207 on R5--R6) because its code-mode blocks bundle explicit post-edit assertions and self-checks. On a saturated fold where every arm already passes, self-verification appears as pure cost; \emph{comparing cost before accuracy splits measures the invoice of verification, rather than the price of correctness.}
 
 \subsection{Tier 2: Open-Ended Real Work with Blind Judges (R6-J and R8-J)}
 \label{sec:tier2}
 
-To escape the 100\% coding ceiling, we froze two non-saturated, read-only real-work folds spanning architectural memos, implementation plans, codebase refactor audits, raw JSONL anomaly analysis, statistical power calculations, adversarial security audits, non-parametric graph design, and cross-document synthesis.
+To escape the 100\% coding ceiling, we froze two non-saturated, read-only real-work folds inspecting \texttt{phi}'s own repository across architectural memos, implementation plans, codebase refactor audits, raw JSONL anomaly analysis, statistical power calculations, adversarial security audits, non-parametric graph design, and cross-document synthesis.
 
 \paragraph{R6-J (4 tasks, 2 blind judge families).} On Run 1, \texttt{phi-high} tied or beat \texttt{pi-high} on every task it finished (15 vs 15 on memo, 18 vs 17 on refactor, 15/19 vs 14/13 on analysis), yet stalled at \texttt{max\_turns=40} on \texttt{r6j\_02\_plan} because an 8 KB observation cap tuned on 50-line OOF tasks truncated 14--26 KB repository files into 4--5 pagination turns per file. Cross-family judge agreement between \texttt{gemini-4-neon-high} (live Python verification) and \texttt{claude-sonnet-5.5} (text-only with ground-truth summary) reached 29/30 criteria within $\pm 1$ (96.7\%) and 5/6 hard gates (83.3\%); critically, live Python verification caught four subtle arithmetic/labeling slips on \texttt{r6j\_04\_analysis} that the text-only judge missed. Raising observation width to 32 KB with zero-loss \texttt{transcript[idx]} provenance, adding \texttt{ExecutionGraph} (\texttt{c13}), and computing quantitative tables in Python (\texttt{c14}) flipped \texttt{phi-high} on Run 2 to \textbf{4/4 completion, 4/4 hard gates, and 63/80} vs \texttt{pi-high}'s \textbf{54/80 (3/4 gates)} under the same blind \texttt{claude-sonnet-5.5} judge (reaching cost parity on \texttt{r6j\_04}: \$0.0256 vs \$0.0251, +5 points).
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig3-r8j-leaderboard.png}
-  \caption{8-competitor R8-J blind leaderboard on identical \texttt{deepseek-flash} (\texttt{high}) graded by \texttt{claude-sonnet-5.5} (A) and the two-step non-parametric autoresearch trajectory (B). Only the two 1-tool harnesses (\texttt{freehand} and \texttt{phi c15}) cleared 8/8 hard gates; \texttt{c16} tripped two falsifiers and was reverted.}
+  \caption{8-competitor R8-J blind leaderboard on identical \texttt{deepseek-flash} (\texttt{high}) graded by \texttt{claude-sonnet-5.5} (A), the two-step non-parametric autoresearch trajectory (B), and the follow-up \texttt{c17} R8-J mechanical non-regression turn reduction (bottom strip). Only the two 1-tool harnesses (\texttt{freehand} and \texttt{phi c15}) cleared 8/8 hard gates; \texttt{c16} tripped two falsifiers and was reverted.}
   \label{fig:r8j}
 \end{figure}
 
@@ -255,17 +258,18 @@ Rank & Harness & Sum /160 & Mean & Min--Max & Hard Gates (95\% CI) & Turns & Std
 9 & \texttt{jaz} & 55 & 6.88 & 0--15 & 3/8 [13.7--69.4\%] & 284 & n/a$^*$ & \textbf{5W--2T--1L} \\
 \bottomrule
 \multicolumn{9}{l}{\footnotesize $^*$Telemetry caveats verified in raw logs: \texttt{opencode} emitted 1 step-finish summary on 3/8 tasks (under-reporting USD);}\\
-\multicolumn{9}{l}{\footnotesize \texttt{hermes} omitted per-turn counts; \texttt{jaz -{}-plain} emitted no usage JSON.}
+\multicolumn{9}{l}{\footnotesize \texttt{hermes} omitted per-turn counts; \texttt{jaz -{}-plain} emitted no token-usage JSON (one row carries a stray \$2.0720 with zero tokens, excluded as unreliable).}
 \end{tabular}
 \end{table}
 
-\paragraph{R8-J (8 tasks $\times$ 8 competitors) and non-parametric autoresearch.} Table~\ref{tab:r8j} and Figure~\ref{fig:r8j} show the 8-competitor blind evaluation. Two structural findings emerge:
+\paragraph{R8-J (8 tasks $\times$ 8 competitors) and non-parametric autoresearch.} Table~\ref{tab:r8j} and Figure~\ref{fig:r8j} show the 8-competitor blind evaluation. Three structural findings emerge:
 \begin{enumerate}
   \item \textbf{One-tool harnesses lead hard-gate reliability:} only \texttt{freehand} (1-tool \texttt{bash}, 123/160) and \texttt{phi\_c15} (1-tool \texttt{python}, 119/160) cleared \textbf{8/8 (100\%)} hard verification gates, ahead of multi-tool harnesses (\texttt{opencode} 6/8, \texttt{omp} 6/8, \texttt{dsh} 6/8, \texttt{pi} 7/8, \texttt{hermes} 7/8).
-  \item \textbf{Iteration 1 (\texttt{c15}, KEPT) vs Iteration 2 (\texttt{c16}, REFUTED):} R54 \texttt{phi} started at rank \#8 (105/160, 4/8 gates, 243 turns, \$0.4357) because requiring \texttt{done()} inside Python rejected DeepSeek's direct Markdown answers and executed illustrative code blocks inside plans (\texttt{r8j\_02} 50-turn stall), serialized tool calls, and hid \texttt{phi\_state} in unread REPL variables. Accepting native non-tool replies (\texttt{\_step\_native\_reply}), enabling \texttt{parallel\_tool\_calls=True}, appending a 1-line inline \texttt{status\_line} meter, and halving \texttt{TOOL\_SYSTEM\_PROMPT} lifted \texttt{phi} by +14 points (105 $\to$ 119), 4/8 $\to$ 8/8 gates, -31\% turns (243 $\to$ 168), and -24\% USD (\$0.4357 $\to$ \$0.3302), taking \textbf{\#1 overall on adversarial security auditing} (\texttt{r8j\_06}, 16/20) and tying \#1 on graph design (\texttt{r8j\_07}, 15/20) and refactor auditing (\texttt{r8j\_03}, 14/20). In contrast, \texttt{c16} attempted to cut turns below 135 by removing \texttt{c15}'s explicit in-Python constraint-verification clause; turns stayed flat (169 vs 168, \$0.3303 vs \$0.3302) and \texttt{r8j\_08} regressed from PASS to FAIL ($\approx$1,200 words $>$ 900 limit). Reverting \texttt{c16} bit-for-bit proved both that explicit Python self-checking protects the 8/8 floor and that the remaining $\approx$2x turn gap vs \texttt{bash} (168 vs 84) stems from DeepSeek's stateful-REPL step prior rather than prompt wording.
+  \item \textbf{Iteration 1 (\texttt{c15}, KEPT) vs Iteration 2 (\texttt{c16}, REFUTED):} R54 \texttt{phi} started at rank \#8 (105/160, 4/8 gates, 243 turns, \$0.4357) because requiring \texttt{done()} inside Python rejected DeepSeek's direct Markdown answers and executed illustrative code blocks inside plans (\texttt{r8j\_02} 50-turn stall), serialized tool calls, and hid \texttt{phi\_state} in unread REPL variables. Accepting native non-tool replies (\texttt{\_step\_native\_reply}), enabling \texttt{parallel\_tool\_calls=True}, appending a 1-line inline \texttt{status\_line} meter, and halving \texttt{TOOL\_SYSTEM\_PROMPT} lifted \texttt{phi} by +14 points (105 $\to$ 119), 4/8 $\to$ 8/8 gates, -31\% turns (243 $\to$ 168), and -24\% USD (\$0.4357 $\to$ \$0.3302), taking \textbf{\#1 overall on adversarial security auditing} (\texttt{r8j\_06}, 16/20) and tying \#1 on graph design (\texttt{r8j\_07}, 15/20) and refactor auditing (\texttt{r8j\_03}, 14/20). In contrast, \texttt{c16} attempted to cut turns below 135 by removing \texttt{c15}'s explicit in-Python constraint-verification clause; turns stayed flat (169 vs 168, \$0.3303 vs \$0.3302) and \texttt{r8j\_08} regressed from PASS to FAIL ($\approx$1,200 words $>$ 900 limit). Reverting \texttt{c16} bit-for-bit proved both that explicit Python self-checking protects the 8/8 floor and that prompt stripping alone does not cut turns.
+  \item \textbf{Follow-up \texttt{c17} mechanical non-regression on R8-J:} adding the symbolic error-tail completion guard, aligning \texttt{PYTHON\_TOOL\_SPEC}, and surfacing live \texttt{ctx} and \texttt{elapsed\_s} in \texttt{status\_line} (\texttt{exp/c17} @ \texttt{0ce1c3f}) cut R8-J turns another \textbf{-21\%} (243 in R54 $\to$ 168 in \texttt{c15} $\to$ \textbf{133} in \texttt{c17}, -45\% vs R54; \texttt{r8j\_07} fell 32 $\to$ 11 turns, -66\%, and \$0.0829 $\to$ \$0.0466, -44\%) at \$0.3199 total std USD (8/8 completed, 0 errors), passing both strict word-limit caps (\texttt{r8j\_01} 583 $\le$ 700, \texttt{r8j\_08} 888 $\le$ 900) and exact numeric ground truth (4.1834, 62/59, 0.4909). Because this pass checked turns, spend, word caps, and exact needles mechanically without re-running the blind \texttt{claude-sonnet-5.5} rubric judge, Table~\ref{tab:r8j} keeps \texttt{phi\_c15} (119/160) as the blind-scored R8-J entry.
 \end{enumerate}
 
-\subsection{Tier 3: Public Non-Saturated SWE via Harbor (Terminal-Bench 4.1/5.0)}
+\subsection{Tier 3: Public Non-Saturated SWE via Harbor (Terminal-Bench Slices 1--2)}
 \label{sec:tier3}
 
 We integrated \texttt{phi} into Harbor \citep{merrill2026terminalbench} under rootless Docker (\texttt{skills/autoresearch/scripts/phi\_harbor\_agent.py}) to measure head-to-head long-horizon SWE performance on the identical model (\texttt{deepseek-flash} @ \texttt{high}).
@@ -286,7 +290,7 @@ S1 \texttt{vf2} & \textbf{\texttt{phi-c11-hostpy-high}} & \textbf{1.0} (60/60) &
 S1 \texttt{vf2} & \texttt{phi-c11-hostpy-low} & 0.0 (52/60) & 60 & 137.2k & \$0.177 & 16.1m & 9,973.9x speed; export typo \\
 \midrule
 S2 (6 valid) & \texttt{pi} (\texttt{high}) & 4/6 (66.7\%) & -- & 780.3k & \$1.511 & 6.24h & CI [30.0--90.3\%] \\
-S2 (6 valid) & \textbf{\texttt{phi} (pre-\texttt{c15})} & 3/6 (50.0\%) & 556 & 819.7k & \$1.744 & 6.99h & Fisher $p=1.0$; 1.15x USD, 1.05x out \\
+S2 (6 valid) & \textbf{\texttt{phi} (pre-\texttt{c15})} & 3/6 (50.0\%) & 556 & 819.7k & \$1.744 & 7.03h & CI [18.8--81.2\%]; Fisher $p=1.0$; 1.15x USD, 1.05x out \\
 \bottomrule
 \multicolumn{8}{l}{\footnotesize $^*$Includes 82 turns across 6 recursive \texttt{swarm()} review children on \texttt{vllm-deepseek-streaming} (152 root + 82 child).}
 \end{tabular}
@@ -294,43 +298,79 @@ S2 (6 valid) & \textbf{\texttt{phi} (pre-\texttt{c15})} & 3/6 (50.0\%) & 556 & 8
 
 \paragraph{Forensic root cause of long-horizon CoT amnesia (\texttt{c11}, promoted).} On Slice 1 ($n=3$), R48 \texttt{phi} achieved 98.5\%--98.8\% KV-cache hits yet emitted 3.99x (\texttt{vf2}) to 9.33x (\texttt{vllm}) more output tokens than \texttt{pi} (Table~\ref{tab:tb}, Figure~\ref{fig:cost}B). Inspecting raw wire payloads refuted an initial cache hypothesis: \texttt{pi} sent one initial \texttt{role="user"} prompt followed by 85 \texttt{assistant(reasoning\_content, tool\_calls)} $\leftrightarrow$ \texttt{role="tool"} pairs, whereas \texttt{phi} appended every REPL output as a fresh \texttt{role="user"} message and discarded \texttt{reasoning\_content}. Because DeepSeek's API clears reasoning continuity across \texttt{role="user"} turns, \texttt{phi} suffered turn-by-turn CoT amnesia. Exposing \texttt{SubprocessRepl} as one native \texttt{python(code)} tool with preserved \texttt{reasoning\_content} cut output tokens by \textbf{3.46x (-71\%)} and wall time by \textbf{2.67x (-63\%)}. Full traces also exposed an isolated-environment ABI trap: \texttt{uv tool} ran Python 3.14, so \texttt{phi-c11-low} compiled \texttt{.cpython-314-*.so} extensions unloadable by the container's Python 3.12 verifier. Binding \texttt{phi\_host\_python} resolved the trap; \texttt{phi-c11-hostpy-high} passed \texttt{vf2-speedup-networkx} 60/60 at \textbf{9,045.7x speedup} (+19\% faster than \texttt{pi}'s 7,620.2x) using fewer output (198.3k vs 199.5k) and reasoning (120.9k vs 122.4k) tokens than \texttt{pi}.
 
-\paragraph{Unseen Slice 2 (10 CPU tasks).} Six tasks yielded clean head-to-head runs (\texttt{pi} 4/6 [30.0--90.3\%] vs pre-\texttt{c15} \texttt{phi} 3/6 [18.8--81.2\%], two-sided Fisher $p = 1.0$). Normalized cost converged from 2.57x \texttt{pi} in Slice 1 to \textbf{1.15x} (\$1.744 vs \$1.511) and output tokens to \textbf{1.05x} (820k vs 780k); \texttt{phi} won \texttt{distributed-dedup} head-to-head (1.0 vs 0.0) and ran 22\% cheaper on \texttt{telecom-entity-resolution} (\$0.718 vs \$0.921). The remaining four tasks failed identically in both arms (\texttt{RewardFileNotFoundError}) because passing \texttt{-{}-jobs-dir /tmp/...} triggered strict TB 5.0 \texttt{Invalid private path} rejections on world-writable \texttt{/tmp} (\texttt{01777}) bind mounts; moving Harbor jobs under a \texttt{0700} user directory resolved the issue.
+\paragraph{Unseen Slice 2 (10 CPU tasks).} Six tasks yielded clean head-to-head runs (\texttt{pi} 4/6 [30.0--90.3\%] vs pre-\texttt{c15} \texttt{phi} 3/6 [18.8--81.2\%], two-sided Fisher $p = 1.0$). Normalized cost converged from 2.57x \texttt{pi} in Slice 1 to \textbf{1.15x} (\$1.744 vs \$1.511) and output tokens to \textbf{1.05x} (820k vs 780k); \texttt{phi} won \texttt{distributed-dedup} head-to-head (1.0 vs 0.0) and ran 22\% cheaper on \texttt{telecom-entity-resolution} (\$0.718 vs \$0.921). The remaining four tasks failed identically in both arms (\texttt{RewardFileNotFoundError}) because passing \texttt{-{}-jobs-dir /tmp/...} triggered strict TB 5.0 \texttt{Invalid private path} rejections on world-writable \texttt{/tmp} (\texttt{01777}) bind mounts; moving Harbor jobs under a \texttt{0700} user directory (\texttt{\textasciitilde{}/.cache/phi-tb/}) eliminated all \texttt{/logs/verifier} rejections across every subsequent trial.
 
-\subsection{Preliminary Slice 3 Transfer Forensics and Confounders}
+\subsection{Completed 5-Competitor Terminal-Bench 5.0 Sweep (Slice 3) and \texttt{c17}}
 \label{sec:slice3}
 
-At the time of writing (December 16, 2026), a frozen 5-competitor Terminal-Bench 5.0 sweep (Slice 3, 8 verifier-clean CPU tasks under \texttt{0700} \texttt{\textasciitilde{}/.cache/phi-tb/tb-multi/}) has completed three arms (\texttt{phi\_c15}, \texttt{freehand}, \texttt{opencode}) with \texttt{terminus-2} still executing (5/8 tasks finished). We intentionally refrain from claiming a leaderboard verdict here and instead report three verified forensic findings from the raw traces:
+Moving \texttt{phi\_c15} from open-ended R8-J onto a frozen 8-task, 5-competitor Terminal-Bench 5.0 CPU sweep (Slice 3, 56 total JSONL rows across 7 arms under \texttt{0700} \texttt{\textasciitilde{}/.cache/phi-tb/}, zero \texttt{/tmp} verifier rejections) initially exposed a cross-regime failure: while \texttt{phi\_c15} cleared \texttt{payments-pipeline-fix} (\$0.086) and \texttt{telecom-entity-resolution} (\$0.765), it scored only 2/7 valid passes (+1 \texttt{VerifierTimeoutError} on \texttt{vf2}, \$2.0802). In \texttt{mvcc-lsm-compaction}, turn 8 raised an unhandled Python \texttt{Traceback}, yet turn 9 emitted a prose completion summary accepted directly by \texttt{\_step\_native\_reply} without checking whether the previous REPL turn succeeded.
+
+Implementing the non-parametric symbolic error-tail completion guard (\texttt{c17}) in an isolated worktree (\texttt{exp/c17} @ \texttt{0ce1c3f}), aligning \texttt{PYTHON\_TOOL\_SPEC}, and exposing live \texttt{ctx} and \texttt{elapsed\_s} in \texttt{status\_line} resolved the defect without a single magic number. Table~\ref{tab:tb_s3} and Figure~\ref{fig:frontier}A report the complete 5-competitor leaderboard (full 8$\times$6 per-task matrix in Appendix~\ref{app:tb_s3}).
+
+\begin{table}[t]
+\centering
+\caption{Completed 5-competitor Terminal-Bench 5.0 Slice 3 leaderboard ($n=8$ verifier-clean CPU tasks, identical \texttt{deepseek-flash} @ \texttt{high}, 56 rows in \texttt{wiki/benchmarks/terminal-bench-slice3.jsonl}; 0 \texttt{/tmp} verifier errors).}
+\label{tab:tb_s3}
+\small
+\begin{tabular}{rlrrrrrr}
+\toprule
+Rank & Arm (Category) & Pass /8 & Valid Pass (95\% CI) & Exc & Out Tok & Std USD & Sum Wall \\
+\midrule
+\textbf{1} & \textbf{\texttt{phi\_c17}} (1-tool \texttt{python} + guard) & \textbf{5/8 (62.5\%)} & \textbf{5/8 [30.6--86.3\%]} & \textbf{0} & \textbf{976,044} & \textbf{\$1.7019} & 147.6m \\
+\textbf{1 tie} & \textbf{\texttt{freehand\_fair}}$^*$ (1-tool \texttt{bash}) & \textbf{5/8 (62.5\%)} & \textbf{5/8 [30.6--86.3\%]} & \textbf{0} & 1,044,561 & \$2.0259 (+19\%) & 132.5m \\
+3 & \texttt{pi\_ref} (Slice 1+2 CLI harness) & 4/8 (50.0\%) & 4/8 [21.5--78.5\%] & 0 & 914,606 & \$1.6805 & 116.8m \\
+4 & \texttt{terminus-2} (TB reference) & 3/8 (37.5\%) & 3/7 [15.8--75.0\%] & 1 & 6,511,010 (6.7x) & \$5.5764 (3.3x) & 637.3m \\
+5 & \texttt{opencode} (mainstream CLI)$^\dagger$ & 2/8 (25.0\%) & 2/7 [8.2--64.1\%] & 1 & 270,294 & \$1.8271 & 133.6m \\
+\midrule
+-- & \texttt{phi\_c15} (pre-\texttt{c17} base) & 2/8 (25.0\%) & 2/7 [8.2--64.1\%] & 1 & 961,318 & \$2.0802 & 142.4m \\
+-- & \texttt{freehand\_cap\_bug}$^*$ (invalid) & 1/8$^*$ & 1/8 [2.2--47.1\%]$^*$ & 0 & 133,395 & \$0.1217$^*$ & 31.1m \\
+\bottomrule
+\multicolumn{8}{l}{\footnotesize $^*$\texttt{freehand/integrations/harbor.py:87} hardcoded GPT-6-Astra rates (66.7x DeepSeek in/cached, 83.3x out), aborting 7/8 tasks at}\\
+\multicolumn{8}{l}{\footnotesize \$0.013--\$0.023 real cost under \texttt{max\_cost\_usd=1.0}. Explicit DeepSeek \texttt{pricing\_per\_token} produced \texttt{freehand\_fair}.}\\
+\multicolumn{8}{l}{\footnotesize $^\dagger$\texttt{Exc} counts unscored trials (\texttt{reward: null}); \texttt{opencode} also exited non-zero on 5 scored trials (2 PASS, 3 FAIL).}
+\end{tabular}
+\end{table}
+
+Four structural findings stand out from the completed 5-competitor sweep:
 \begin{enumerate}
-  \item \textbf{Cross-regime tension in \texttt{phi\_c15} (2/7 valid passes + 1 \texttt{VerifierTimeoutError}, \$2.08 total):} while \texttt{phi\_c15} cleared \texttt{payments-pipeline-fix} (-37\% cost vs Slice 2: \$0.086 vs \$0.137) and \texttt{telecom-entity-resolution} (\$0.765), it terminated early via \texttt{\_step\_native\_reply} on \texttt{mvcc-lsm-compaction} (9 turns, 11/15 verifier tests) and \texttt{session-window-debug} (14 turns, 6/9 tests), and called \texttt{done()} zero times across all six inspected tasks. Critically, in \texttt{mvcc-lsm-compaction}, \textbf{turn 8 exited with a Python \texttt{Traceback}}, yet turn 9 emitted a prose completion summary accepted directly by \texttt{\_step\_native\_reply} (\texttt{engine.py:906-908}) without checking \texttt{ExecutionGraph}'s last node outcome. Additionally, \texttt{distributed-dedup} cleared 12/13 checks (latency 0.776x) while failing only peak memory (125.4 MB vs 1.2 $\times$ 86.2 MB ceiling) because no turn measured memory, and \texttt{vf2} hit the 900s verifier timeout with an empty verifier directory.
-  \item \textbf{Competitor price-sheet confounder (\texttt{freehand}, 1/8 in 17m):} raw \texttt{freehand} journals show 7/8 tasks exited with \texttt{stopped\_max\_cost} (\texttt{max\_cost\_usd=1.0} reached) after $\approx$19 turns and only \$0.013--\$0.023 in actual standardized DeepSeek cost. Its internal pricing table overestimated \texttt{deepseek-flash} by $\approx$77x, invalidating any naive pass-rate comparison until re-run uncapped.
-  \item \textbf{External replication of \texttt{c11} CoT amnesia (\texttt{terminus-2}) and container fragility (\texttt{opencode}):} \texttt{opencode} scored 2/7 valid with 6/8 trials throwing \texttt{NonZeroAgentExitCodeError} or \texttt{AgentSetupTimeoutError}. Meanwhile, \texttt{terminus-2}'s LiteLLM logs emitted continuous warnings that \texttt{reasoning\_content} was missing and replaced by a single-space placeholder, driving 599k to 1.34M output tokens per task (2.5x--5.6x \texttt{phi\_c15} on shared tasks), an independent live replication of our \texttt{c11} diagnosis.
+  \item \textbf{Minimal 1-tool harnesses lead public SWE as well as R8-J:} \texttt{phi\_c17} (1-tool \texttt{python}) and \texttt{freehand\_fair} (1-tool \texttt{bash}) tied for \textbf{\#1 overall at 5/8 (62.5\%, Wilson 95\% CI 30.6--86.3\%, Fisher $p=1.0$ vs each other)} with 0 exceptions, ahead of \texttt{pi} (4/8, $p=1.0$), \texttt{terminus-2} (3/7 valid, $p=0.619$), and \texttt{opencode} (2/7 valid, $p=0.315$). Because $n=8$ carries wide CIs, pairwise pass differences are not claimed as statistically significant; the signal lies in the joint reliability, cost, and trace-level mechanism. Two tasks (\texttt{gsea-proteomics}, \texttt{vllm-deepseek-streaming}) scored 0 across all 5 competitor harnesses (6 scored arms including pre-\texttt{c17} \texttt{phi\_c15}) on \texttt{deepseek-flash}; in a post-hoc exploratory view of the 6 tasks solved by at least one arm, both 1-tool harnesses cleared 5/6 (Wilson 95\% CI 43.6--97.0\%), splitting only \texttt{vf2-speedup-networkx} (\texttt{phi\_c17} won) vs \texttt{session-window-debug} (\texttt{freehand\_fair} won; \texttt{phi\_c17} passed 6/9 tests, missing GC lifetime and idle-source watermark domain logic rather than crashing).
+  \item \textbf{\texttt{phi\_c17} matched \#1 accuracy at -16.0\% lower cost and -6.6\% fewer output tokens than \texttt{freehand\_fair}:} \$1.7019 (976,044 out, 99.3\% cache) vs \$2.0259 (1,044,561 out, 99.2\% cache). Across all four shared passing tasks, \texttt{phi\_c17} was cheaper on three: \textbf{-64.9\% on \texttt{payments-pipeline-fix}} (\$0.070 / 32t vs \$0.200 / 73t), \textbf{-50.0\% on \texttt{telecom-entity-resolution}} (\$0.489 / 141t vs \$0.977 / 170t), and \textbf{-18.8\% on \texttt{mvcc-lsm-compaction}} (\$0.014 / 7t vs \$0.018 / 11t), while running \textbf{+21.9\% higher on \texttt{distributed-dedup}} (\$0.212 / 68t vs \$0.174 / 46t).
+  \item \textbf{\texttt{c17} cleared its pre-registered falsifier cleanly (2/7 $\to$ 5/8, -18.2\% USD, 0 post-error exits):} adding the error-tail guard flipped \texttt{mvcc-lsm-compaction} (0.0 $\to$ 1.0 in 7t), \texttt{distributed-dedup} (0.0 $\to$ 1.0), and \texttt{vf2-speedup-networkx} (Timeout $\to$ 1.0) with 0 post-error silent exits and 95\%--100\% connected \texttt{ExecutionGraph} DAGs across all 8 trials, promoting both \texttt{c10} and \texttt{c17}.
+  \item \textbf{Independent live proof of \texttt{c11} CoT amnesia (\texttt{terminus-2}) and price-sheet auditing (\texttt{freehand}):} LiteLLM's missing \texttt{reasoning\_content} replay forced \texttt{terminus-2} to burn \textbf{6.51M output tokens (6.7x \texttt{phi\_c17})}, \textbf{\$5.5764 (3.3x)}, and \textbf{10.6h (4.3x)} for 3/7 valid passes (\texttt{payments-pipeline-fix} alone burned 2.01M output tokens / \$1.438 and failed, vs \texttt{phi\_c17} 72k / \$0.070 PASS). Equally, auditing raw journals caught \texttt{freehand}'s 66.7--83.3x hardcoded GPT-6-Astra pricing cap before any unfair comparison could be published.
 \end{enumerate}
 
-\section{Guiding Next Iterations: Four Non-Parametric Conjectures}
+\section{Closed-Loop Iterations: Promoted \texttt{c17}/\texttt{c19} and Open Frontier}
 \label{sec:next}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig4-cross-regime-frontier.png}
-  \caption{Cross-regime transfer map across Saturated OOF (Tier 1), Open-Ended R8-J (Tier 2), and Long-Horizon SWE Terminal-Bench (Tier 3), feeding four strictly non-parametric candidate conjectures (\texttt{c17}--\texttt{c20}) with zero magic numbers.}
+  \caption{Completed 5-competitor Terminal-Bench 5.0 Slice 3 leaderboard (A) and the closed-loop conjecture frontier (B): forensic candidates \texttt{c17} and \texttt{c19} from v0.1 are now implemented, cross-family reviewed, and promoted onto \texttt{main}, leaving \texttt{c18} (open) and \texttt{c20} (proposed) for future work.}
   \label{fig:frontier}
 \end{figure}
 
-Synthesizing the codebase and Slice 3 forensics yields four concrete, zero-parameter next iterations (Figure~\ref{fig:frontier}, Table~\ref{tab:next}): \texttt{c17} is already registered as open in \texttt{wiki/conjectures.md} (post-\texttt{f4b4a49}), while \texttt{c18}--\texttt{c20} are proposed candidates for registration. Every candidate respects \texttt{foundation.md}'s anti-overfitting invariant: rules derive solely from graph topology, exit codes, or wire contracts, never from hand-picked token or turn thresholds.
+In preprint v0.1, Slice 3 forensics yielded four strictly non-parametric candidate conjectures (\texttt{c17}--\texttt{c20}) with zero tuned thresholds. Two (\texttt{c17} and \texttt{c19}) have now completed the full isolated-worktree test, cross-family adversarial review, and promotion cycle (Figure~\ref{fig:frontier}B, Table~\ref{tab:next}).
+
+\paragraph{Round 60 cross-family adversarial hardening.} Before merging \texttt{c17} and \texttt{c19} onto \texttt{main} (commit \texttt{d4e064f}, governance closed at \texttt{c235e2c}), an independent author-blind critic from a disjoint model family (\texttt{deepseek:deepseek-v4-pro} at \texttt{high}, 68,125 reasoning tokens across two passes receiving only the contract, diff, and raw JSONL) returned 16 findings (14 accepted and fixed, 2 rejected with counter-evidence):
+\begin{itemize}
+  \item \textbf{Blocking one-shot guard bypass (\texttt{P1-1}) and parallel mixed-turn bypass (\texttt{P1-2}):} \texttt{exp/c17}'s initial guard checked only \texttt{transcript[-1].index == turn\_index - 1}, letting a second consecutive plain reply or a parallel \texttt{[fail, success]} turn bypass the guard. Rewritten via \texttt{\_unresolved\_error\_tail} (\texttt{engine.py:899-908}) to scan every call of the latest executed REPL turn regardless of intervening nudges, verified by dedicated unit tests.
+  \item \textbf{Acyclic stage-qualified graph edges (\texttt{P1-3}), exceptional \texttt{stop\_reason} (\texttt{P1-4}), and \texttt{kw\_only} \texttt{TurnNode} (\texttt{P1-7}):} upgraded intra-turn edges to strictly acyclic 5-tuples \texttt{[src\_turn, src\_step, dst\_turn, dst\_step, sym]}, wrapped \texttt{\_drive\_turns} in \texttt{\_execute\_turns} so exceptions record \texttt{type(exc).\_\_name\_\_}, and locked \texttt{TurnNode} fields keyword-only.
+  \item \textbf{Harbor adapter fail-fast (\texttt{P1-6}) and statistical disclosures (\texttt{P2-2}, \texttt{P2-3}, \texttt{P2-4}):} explicit missing \texttt{wheel\_path} now raises \texttt{FileNotFoundError} instead of falling back to public GitHub \texttt{main}; shared-task disclosures include \texttt{distributed-dedup} (+21.9\%), and \texttt{5/6} is restricted to explicitly labeled post-hoc prose.
+\end{itemize}
 
 \begin{table}[t]
 \centering
-\caption{Strictly non-parametric candidate conjectures (\texttt{c17}--\texttt{c20}) derived from forensic evidence to guide \texttt{phi}'s next iterations in isolated worktrees.}
+\caption{Status of the four non-parametric conjectures surfaced by Slice 3 forensics (\texttt{c17} and \texttt{c19} promoted at \texttt{c235e2c}; \texttt{c18} open; \texttt{c20} proposed).}
 \label{tab:next}
 \small
-\begin{tabular}{p{1.2cm}p{3.0cm}p{4.6cm}p{4.8cm}}
+\begin{tabular}{p{1.5cm}p{2.9cm}p{4.5cm}p{4.7cm}}
 \toprule
-ID & Target & Topological / Contract Mechanism & Two-Sided Falsifier \\
+ID / State & Target & Topological / Contract Mechanism & Measured Outcome / Open Falsifier \\
 \midrule
-\texttt{c17} & \texttt{engine.py:889-912} (\texttt{\_step\_native\_reply}) & Gate native prose exit on \texttt{ExecutionGraph}: if the latest \texttt{TurnNode} has \texttt{ok=False} (e.g., \texttt{mvcc} t8 traceback) or its writes intersect \texttt{unconsumed\_writes}, inject a repair observation instead of finalizing. & Supported if SWE slice stops terminating on failed/unconsumed stages without losing R8-J 8/8 gates or raising turns; refuted if SWE unchanged or R8-J gates drop. \\
-\texttt{c18} & \texttt{backends/cli.py:670-689}, \texttt{backends/registry.py:310-337} & Declare a vendor auth-probe command in \texttt{CliSpec}; report \texttt{available=True} iff binary exists and probe exits 0 (replacing \texttt{shutil.which}-only readiness that caused 3 wasted delegations in \texttt{r6j\_03}). & Supported if \texttt{r6j\_03} replay emits 0 failed delegate edges to unauthenticated CLIs while keeping authenticated CLIs visible; refuted on false hide or leak. \\
-\texttt{c19} & \texttt{graph.py:98-181}, \texttt{engine.py:846-867} & Fix duplicate turn IDs (\texttt{[1, 2, 2]} in \texttt{mvcc}) under \texttt{parallel\_tool\_calls} using \texttt{(turn, stage)} identity grouped into one node per model turn, plus an explicit terminal stop node (\texttt{done}, \texttt{native}, \texttt{limit}, \texttt{error}). & Supported if \texttt{graph.turns == metadata.turns}, unique disconnected IDs, preserved intra-turn edges, and 1 terminal node per run; refuted on lost edges. \\
-\texttt{c20} & Eval harness + \texttt{c8} longitudinal fold & Pair categorical cross-family rubrics with executable Python verification gates (closing the 4-slip miss in \texttt{r6j\_04}), and re-run a frozen fold on the next model generation to resolve \texttt{c8}. & Supported if categorical + executable judge achieves $\ge$95\% cross-family gate agreement with 0 arithmetic misses; \texttt{c8} refuted if \texttt{hermes} matches \texttt{phi}'s gains on the next model. \\
+\texttt{c17} \textbf{Promoted} & \texttt{engine.py:899-945} (\texttt{\_unresolved\_error\_tail}, \texttt{\_step\_native\_reply}) & Refuse plain-text completion if any call of the latest executed REPL turn raised an unhandled error; expose live \texttt{ctx} and \texttt{elapsed\_s}. & TB Slice 3: 2/7 $\to$ 5/8 (\#1 tie, \$1.7019, -16\% vs \texttt{freehand\_fair}, 0 err-exits); R8-J turns 168 $\to$ 133 (-21\%). Hardened in R60 (\texttt{P1-1}/\texttt{P1-2}). \\
+\texttt{c19} \textbf{Promoted} & \texttt{graph.py:11-200}, \texttt{engine.py:990-999} & Stage-qualified acyclic edges \texttt{[st, ss, dt, ds, sym]}, \texttt{kw\_only} \texttt{TurnNode}, unique turn lists, and deterministic \texttt{stop\_reason}. & Eliminated duplicate turn IDs (\texttt{[1, 2, 2]}) and intra-turn self-loops under \texttt{parallel\_tool\_calls}; verified by 66 tests, 13/13 CI gates + \texttt{-{}-prove}, and live smoke. \\
+\texttt{c18} Open & \texttt{backends/cli.py:670-689}, \texttt{backends/registry.py:310-337} & Declare a sanctioned vendor auth-probe in \texttt{CliSpec}; report \texttt{available=True} iff binary exists and probe exits 0 (replacing \texttt{shutil.which}-only checks). & Refuted if probe breaks CLI tests, adds $>$500 ms startup, or still advertises unauthenticated CLIs (3 wasted edges in \texttt{r6j\_03}); supported if clean and 13/13 gates green. \\
+\texttt{c20} Proposed & Eval harness + \texttt{c8} longitudinal fold & Pair calibrated categorical cross-family rubrics (e.g., \texttt{gemini-decide}) with executable Python checks, and re-run a frozen fold on the next model generation. & Supported if categorical + executable judge hits $\ge$95\% gate agreement with 0 arithmetic misses; \texttt{c8} refuted if \texttt{hermes} matches \texttt{phi}'s next-gen gains. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -342,14 +382,14 @@ ID & Target & Topological / Contract Mechanism & Two-Sided Falsifier \\
 
 \begin{table}[t]
 \centering
-\caption{Architectural comparison of harnesses audited in our local corpus (\texttt{2026-12-14-oof-benchmark.md} Slice D and source inspection). Dimensions not directly audited locally are marked \texttt{n/a}.}
+\caption{Architectural comparison of harnesses audited in our local corpus (\texttt{2026-12-14-oof-benchmark.md} Slice D and source inspection at commit \texttt{c235e2c}). Dimensions not directly audited locally are marked \texttt{n/a}.}
 \label{tab:compare}
 \small
 \begin{tabular}{p{1.8cm}p{2.7cm}p{2.3cm}p{2.6cm}p{3.9cm}}
 \toprule
 Harness & Action Primitive & Isolation & Footprint / Deps & Backends \& Unique Mechanism \\
 \midrule
-\textbf{\texttt{phi}} & 1-tool \texttt{python(code)} + Markdown fallback & Subprocess REPL (\texttt{/dev/null} stdio) & 2 deps (\texttt{pydantic}, \texttt{rich}); 2,738 kernel LOC & 5 HTTP + 4 official CLIs; recursive \texttt{invoke}/\texttt{delegate}/\texttt{swarm}, \texttt{Hook} algebra, AST \texttt{ExecutionGraph} \\
+\textbf{\texttt{phi}} & 1-tool \texttt{python(code)} + Markdown fallback & Subprocess REPL (\texttt{/dev/null} stdio) & 2 deps (\texttt{pydantic}, \texttt{rich}); 2,803 kernel LOC & 5 HTTP + 4 official CLIs; recursive \texttt{invoke}/\texttt{delegate}/\texttt{swarm}, \texttt{Hook} algebra, error-tail guard, acyclic \texttt{ExecutionGraph} \\
 \texttt{freehand} & 1-tool \texttt{bash} & Host bash & $\approx$15+ deps; 46 MB venv & HTTP + Copilot; 7-line prompt, inline status footer \\
 \texttt{jaz} & Python REPL (\texttt{invoke}) & In-process / LiteLLM & $\approx$77 dists; 365 MB venv & LiteLLM / Copilot / SGLang; Python 3.14 \texttt{t"..."} templates \\
 \texttt{pi} & Bash + file tools & Host bash/files & Node/TS; 110 MB install & Multi-provider; clean native \texttt{tool\_calls} + reasoning replay \\
@@ -360,41 +400,45 @@ Harness & Action Primitive & Isolation & Footprint / Deps & Backends \& Unique M
 \end{tabular}
 \end{table}
 
+\paragraph{Validity of harness-on benchmark submissions.} A recurring question in agent evaluation is whether harness-wrapped runs represent valid system capability or benchmark scaffolding. ARC Prize's official testing policy and ARC-AGI-3 evaluation of GPT-6 Astra (reviewed by Chollet and Knoop, \citealp{kamradt2026astra}) answer this operationally by separating and explicitly labeling the evaluation condition: the minimal provider-neutral Standard harness (62.7\%, \$26k) versus a Provider Adapter harness that preserves opaque reasoning state across turns (99.9\%, \$19k, 3.66x faster, 49\% fewer tokens, an independent external parallel to \texttt{c11}). Under this framing, harness-on submissions are legitimate engineering objects rather than artifacts whenever the harness is generic, open-source, reproducible, and reported alongside its exact model and execution contract.
+
 \section{Threats to Validity, Limitations, and Sovereignty Boundaries}
 \label{sec:threats}
 
 \begin{itemize}
-  \item \textbf{Statistical power on small folds:} R8-J ($n=8$) and Terminal-Bench Slice 2 ($n=6$ valid) have wide Wilson confidence intervals (for example, 3/6 vs 4/6 yields Fisher $p=1.0$). We therefore separate high-signal structural effects (such as \texttt{c11}'s 3.46x output reduction across 3 long-horizon tasks or \texttt{c15}'s 4/8 $\to$ 8/8 hard-gate jump) from noisy 1-task pass differences.
-  \item \textbf{Single primary model on R8-J and TB:} while Tier 1 validated cross-model transfer onto \texttt{MiniMax-M4} (\texttt{low}), R8-J and Terminal-Bench arms all used \texttt{DeepSeek-V4.1-Flash-1214}. DeepSeek's stateful-REPL step prior (producing 168 turns vs \texttt{freehand}'s 84 on R8-J) may differ on Claude, Gemini, or Qwen families.
-  \item \textbf{Repository familiarity on R8-J:} all eight R8-J tasks inspect \texttt{phi}'s own repository read-only. Every competitor received the exact same files and prompts, so relative comparisons remain fair, yet external generalization requires non-\texttt{phi} repositories (which Terminal-Bench provides).
+  \item \textbf{Statistical power on small folds:} R8-J ($n=8$), Terminal-Bench Slice 2 ($n=6$ valid), and Slice 3 ($n=8$) carry wide Wilson confidence intervals (for example, 5/8 yields [30.6--86.3\%] and 5/8 vs 4/8 yields Fisher $p=1.0$). We therefore distinguish high-signal structural effects (such as \texttt{c11}'s 3.46x output reduction, \texttt{terminus-2}'s 6.51M output-token replication, \texttt{c15}'s 4/8 $\to$ 8/8 hard-gate jump, and \texttt{c17}'s elimination of post-error silent exits) from noisy single-task pass differences.
+  \item \textbf{Post-benchmark hardening boundary:} Terminal-Bench Slice 3 (\texttt{phi\_c17}, 5/8, \$1.7019) and the R8-J \texttt{c17} non-regression run (133 turns, \$0.3199) executed on isolated branch \texttt{exp/c17} (commit \texttt{0ce1c3f}). Round 60 (\texttt{d4e064f}, merged at \texttt{c235e2c}) subsequently hardened \texttt{\_unresolved\_error\_tail} against repeated plain nudges and mixed parallel turns (\texttt{P1-1}/\texttt{P1-2}) and landed \texttt{c19} graph tracking, verified via 66 unit tests, 13/13 CI gates, and live DeepSeek smoke rather than re-running the 148-minute Docker sweep. Because the hardening strictly tightens failure interception without relaxing any passing path, we report the exact commit boundary explicitly.
+  \item \textbf{Mechanical vs blind-scored scope on \texttt{c17} R8-J:} the \texttt{c17} R8-J non-regression run verified 8/8 completion, 0 errors, turn/USD reduction (168 $\to$ 133 turns, \$0.3199), both strict word-limit caps, and exact numeric needles mechanically, without re-running the third-family blind rubric judge. Blind R8-J scores (119/160) therefore remain attributed strictly to \texttt{phi\_c15}.
+  \item \textbf{Single primary model on R8-J and TB:} while Tier 1 validated cross-model transfer onto \texttt{MiniMax-M4} (\texttt{low}), R8-J and Terminal-Bench arms all used \texttt{DeepSeek-V4.1-Flash-1214}. DeepSeek's stateful-REPL step prior (producing 133--168 turns vs \texttt{freehand}'s 84 on R8-J) may differ on Claude, Gemini, or Qwen families.
+  \item \textbf{Repository familiarity on R8-J:} all eight R8-J tasks inspect \texttt{phi}'s own repository read-only. Every competitor received the exact same files and prompts, so relative comparisons remain fair, whereas external generalization rests on public Terminal-Bench repositories.
   \item \textbf{Threat-model boundary:} \texttt{SubprocessRepl} provides process-boundary stability and stdio/fd hygiene (zero host \texttt{eval}/\texttt{exec}) for sovereign local use, whereas adversarial multi-tenant execution requires containerization (as in Harbor's rootless Docker runner).
-  \item \textbf{Telemetry and benchmark confounders:} \texttt{opencode} under-reported tokens on 3/8 R8-J tasks, \texttt{hermes} omitted turn counts, \texttt{jaz} emitted no usage JSON, and \texttt{freehand}'s Slice 3 budget cap misfired at $\approx$\$0.014 real spend. Raw JSONL logs are published intact so reviewers can audit every caveat directly.
+  \item \textbf{Telemetry and benchmark confounders:} \texttt{opencode} under-reported tokens on 3/8 R8-J tasks and exited non-zero on 5 scored Slice 3 trials, \texttt{hermes} omitted turn counts, \texttt{jaz} emitted no usage JSON, and \texttt{freehand}'s initial Slice 3 cap misfired at \$0.013--\$0.023 real spend before being re-run with explicit DeepSeek pricing (\texttt{freehand\_fair}). Raw JSONL logs are published intact so reviewers can audit every caveat directly.
 \end{itemize}
 
 \section{Reproducibility and Open Peer-Review Protocol}
 \label{sec:repro}
 
-All source code, frozen fold definitions, raw judged JSONL logs (301 rows in \texttt{wiki/benchmarks/*.jsonl} plus the 234-run OOF study), conjecture ledgers (\texttt{wiki/conjectures.md}), cross-family dream audits, and the Harbor adapter (\texttt{skills/autoresearch/scripts/phi\_harbor\_agent.py}) are publicly archived at \url{https://github.com/adrianmatias/phi} (commit \texttt{f4b4a49}, MIT license for code; CC BY 4.0 for research text). Local deterministic verification requires two commands:
+All source code, frozen fold definitions, raw judged JSONL logs (357 rows in \texttt{wiki/benchmarks/*.jsonl} plus the 234-run OOF study), conjecture ledgers (\texttt{wiki/conjectures.md}), cross-family dream audits, and the Harbor adapter (\texttt{skills/autoresearch/scripts/phi\_harbor\_agent.py}) are publicly archived at \url{https://github.com/adrianmatias/phi} (commit \texttt{c235e2c}, MIT license for code; CC BY 4.0 for research text). Local deterministic verification requires two commands:
 \begin{lstlisting}[language=bash]
 uv run python -m ci gates          # verifies all 13 deterministic gates
 uv run python -m ci gates --prove  # verifies every gate catches its planted defect
 \end{lstlisting}
 
-\paragraph{Open peer review.} We welcome public critique, replication on alternate models, and explicit falsifications of any open conjecture (\texttt{c7}--\texttt{c15}, \texttt{c17}) or proposed candidate (\texttt{c18}--\texttt{c20}) via GitHub Issues or Pull Requests tagged \texttt{peer-review} against \texttt{paper/} and \texttt{wiki/conjectures.md}. Following \texttt{phi}'s own review discipline, every review finding with verifiable evidence (\texttt{path:line}, failing input, or reproducible statistical counter-example) receives a public, versioned disposition (accepted and fixed, accepted and deferred, or rejected with counter-evidence).
+\paragraph{Open peer review.} We welcome public critique, replication on alternate models, and explicit falsifications of any open conjecture (\texttt{c7}--\texttt{c9}, \texttt{c12}--\texttt{c15}, \texttt{c18}) or proposed candidate (\texttt{c20}) via GitHub Issues or Pull Requests tagged \texttt{peer-review} against \texttt{paper/} and \texttt{wiki/conjectures.md}. Following \texttt{phi}'s own review discipline, every review finding with verifiable evidence (\texttt{path:line}, failing input, or reproducible statistical counter-example) receives a public, versioned disposition (accepted and fixed, accepted and deferred, or rejected with counter-evidence).
 
 \bibliographystyle{plainnat}
 \bibliography{references}
 
 \appendix
 
-\section{Complete Conjecture Ledger (\texttt{c1}--\texttt{c16})}
+\section{Complete Conjecture Ledger (\texttt{c1}--\texttt{c19})}
 \label{app:conjectures}
 
-Table~\ref{tab:ledger} records all sixteen architectural and empirical conjectures tracked in \texttt{wiki/conjectures.md} at the frozen baseline commit \texttt{f4b4a49} (5 promoted, 8 open, 3 destroyed). Following Slice 3 forensics, \texttt{c17} (Section~\ref{sec:next}) was subsequently added as a ninth open conjecture in the live ledger; \texttt{c18}--\texttt{c20} remain proposed candidates.
+Table~\ref{tab:ledger} records all nineteen architectural and empirical conjectures tracked in \texttt{wiki/conjectures.md} at commit \texttt{c235e2c} (8 promoted, 8 open, 3 destroyed; \texttt{c20} in Table~\ref{tab:next} remains a proposed evaluation candidate).
 
 \begin{table}[h]
 \centering
-\caption{Summary of \texttt{phi}'s falsifiable conjecture ledger (5 promoted, 8 open, 3 destroyed).}
+\caption{Summary of \texttt{phi}'s falsifiable conjecture ledger at commit \texttt{c235e2c} (8 promoted, 8 open, 3 destroyed; \texttt{c20} in Table~\ref{tab:next} remains a proposed evaluation candidate).}
 \label{tab:ledger}
 \small
 \begin{tabular}{llp{5.5cm}p{5.3cm}}
@@ -403,20 +447,23 @@ ID & Status & Core Claim & Measured Evidence / What Killed It \\
 \midrule
 \texttt{c1} & Promoted & Subprocess REPL + JSON-line callbacks give zero-host-\texttt{eval} code-mode & 0.04 ms empty turn; 99.9\% IPC drop (7.1 MB $\to$ 6.1 KB) via incremental transcript \\
 \texttt{c2} & Promoted & One \texttt{Backend} protocol unifies HTTP APIs and official CLIs & 10/10 live Dev+OOF CLI \texttt{stream-json} runs, 0\% error turns, 85\% cache hit \\
-\texttt{c4} & Promoted & Byte-invariant workspace anchors drive 95--99\% KV-cache hit & Live DeepSeek sessions hit 97--99.2\% cache across turns and resumes \\
+\texttt{c4} & Promoted & Byte-invariant workspace anchors drive 95--99\% KV-cache hit & Live DeepSeek sessions hit 97--99.4\% cache across turns and resumes \\
 \texttt{c5} & Promoted & \texttt{phi} matches/beats 5 comparators on held-out daily work & 234 OOF runs: 15/15 R1, 10/10 R2-B (5.1x--9.5x leaner tok), 5/5 MiniMax (-27.5\% USD) \\
-\texttt{c11} & Promoted & Native \texttt{python(code)} + \texttt{reasoning\_content} replay eliminates CoT amnesia & TB S1: -71\% out (3.46x), -63\% wall (2.67x), \texttt{vf2} 60/60 at 9,045.7x \\
+\texttt{c10} & Promoted & Harbor Terminal-Bench yields a non-saturated 30--70\% band & Slice 3 (5 competitors, 56 rows, 0 \texttt{/tmp} errors) cleanly ranked arms 25\%--62.5\% \\
+\texttt{c11} & Promoted & Native \texttt{python(code)} + \texttt{reasoning\_content} replay eliminates CoT amnesia & TB S1: -71\% out (3.46x), -63\% wall (2.67x), \texttt{vf2} 60/60 at 9,045.7x; S3 \texttt{terminus-2} 6.51M out \\
+\texttt{c17} & Promoted & Symbolic error-tail guard + \texttt{ctx}/\texttt{elapsed\_s} stop post-error exits & TB S3: 2/7 $\to$ 5/8 (\#1 tie, \$1.7019, -16\% vs \texttt{freehand\_fair}); R8-J turns 168 $\to$ 133; R60 hardened \\
+\texttt{c19} & Promoted & Stage-qualified acyclic \texttt{(turn, step)} DAG + \texttt{stop\_reason} & Strictly acyclic \texttt{[st, ss, dt, ds, sym]} edges, \texttt{kw\_only} \texttt{TurnNode}, 66 tests + 13/13 gates \\
 \midrule
 \texttt{c7} & Open & Auto-compacting TUI replay prefix prevents 600s CLI stalls & Pending stress session crossing \texttt{MAX\_PREFIX\_CHARS} on \texttt{agy-cli} \\
 \texttt{c8} & Open & Lean harnesses absorb next-gen model gains better than heavy ones & Token advantage held across 7 saturated folds; awaits next model generation \\
 \texttt{c9} & Open & Context-window-derived compaction keeps cache hit $>$ 90\% & Uncompacted sessions hit 99.2--99.9\%; compaction branch not yet triggered \\
-\texttt{c10} & Open & Harbor Terminal-Bench yields a non-saturated 30--70\% band & Slice 2 valid 3/6 vs \texttt{pi} 4/6 ($p=1.0$); Slice 3 multi-arm sweep active \\
-\texttt{c12} & Open & Metacognitive REPL vars + \texttt{effort=} routing close gap vs \texttt{pi} & S2 cost parity passed (1.15x); R6-J/R8-J strongly supported; testing S3 \\
-\texttt{c13} & Open & Non-parametric \texttt{ExecutionGraph} + zero-loss stdout provenance cut turns & R6-J Run 2 jumped to 63/80 (4/4); turns fell -21\% (short of -40\% stretch) \\
-\texttt{c14} & Open & Symbolic Python table assertions flip quantitative hard gates to PASS & Flipped \texttt{r6j\_04} to 18/20 PASS (\texttt{disc=0}); awaits second quantitative fold \\
-\texttt{c15} & Open & Native direct reply + parallel calls + inline meter lift R8-J & R8-J \#8 $\to$ \#3 (119/160, 8/8 gates, -31\% turns); S3 SWE tension feeds \texttt{c17} \\
+\texttt{c12} & Open & Metacognitive REPL vars + \texttt{effort=} routing close gap vs \texttt{pi} & S3 surpassed \texttt{pi} (5/8 vs 4/8, 1.01x USD); R6-J/R8-J supported; open for next-gen fold \\
+\texttt{c13} & Open & Non-parametric \texttt{ExecutionGraph} + zero-loss stdout provenance cut turns & R6-J Run 2 jumped to 63/80 (4/4); open until \texttt{c18} closes CLI auth-readiness \\
+\texttt{c14} & Open & Symbolic Python table assertions flip quantitative hard gates to PASS & Flipped \texttt{r6j\_04} to 18/20 PASS (\texttt{disc=0}); replicated on \texttt{r8j\_05} (19--20/20) \\
+\texttt{c15} & Open & Native direct reply + parallel calls + inline meter lift R8-J & R8-J \#8 $\to$ \#3 (119/160, 8/8 gates); SWE tension resolved by promoted \texttt{c17} \\
+\texttt{c18} & Open & Vendor CLI auth-readiness probes replace \texttt{shutil.which}-only checks & Next isolated worktree bet; closes 3 wasted \texttt{delegate()} edges in \texttt{r6j\_03} \\
 \midrule
-\texttt{c3} & Destroyed & Kernel stays $<$ 1,000 LOC with 1 runtime dependency & Reached 1,618 LOC on Dec 10 (now 2,738 LOC) with 2 deps (\texttt{pydantic}, \texttt{rich}) \\
+\texttt{c3} & Destroyed & Kernel stays $<$ 1,000 LOC with 1 runtime dependency & Reached 1,618 LOC on Dec 10 (now 2,803 LOC) with 2 deps (\texttt{pydantic}, \texttt{rich}) \\
 \texttt{c6} & Destroyed & Blocking parallel \texttt{swarm()} on CLI backends prevents quota lockouts & Overly defensive without measured abuse; dropped by director decision \\
 \texttt{c16} & Destroyed & Dropping Python constraint check cuts R8-J turns $<$ 135 keeping 8/8 & Turns flat (169 vs 168) AND \texttt{r8j\_08} regressed PASS $\to$ FAIL; reverted to \texttt{c15} \\
 \bottomrule
@@ -430,7 +477,7 @@ Table~\ref{tab:r8j_matrix} lists every blind score (\texttt{P} = binary verifica
 
 \begin{table}[h]
 \centering
-\caption{Full per-task R8-J score and hard-gate matrix (max 20 per task, 160 total).}
+\caption{Full per-task R8-J score and hard-gate matrix (P = gate PASS, F = gate FAIL; max 20 per task, 160 total).}
 \label{tab:r8j_matrix}
 \small
 \begin{tabular}{lrrrrrrrrr}
@@ -447,6 +494,34 @@ Task & \texttt{freehand} & \texttt{opencode} & \textbf{\texttt{phi\_c15}} & \tex
 \texttt{r8j\_08\_harness\_synthesis} & \textbf{16P} & 15F & \textbf{14P} & 16F & 13P & 14F & 13F & 17F & 14F \\
 \midrule
 \textbf{Sum /160 (Gates)} & \textbf{123 (8/8)} & \textbf{121 (6/8)} & \textbf{119 (8/8)} & 114 (6/8) & 113 (6/8) & 111 (7/8) & 106 (7/8) & 105 (4/8) & 55 (3/8) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Per-Task Terminal-Bench 5.0 Slice 3 Matrix}
+\label{app:tb_s3}
+
+Table~\ref{tab:tb_s3_matrix} lists every per-task reward and standardized USD figure across the 8 verifier-clean CPU tasks and 6 scored arms (excluding the invalid \texttt{freehand\_cap\_bug} arm; verified directly from \texttt{wiki/benchmarks/terminal-bench-slice3.jsonl}).
+
+\begin{table}[h]
+\centering
+\caption{Full per-task Terminal-Bench 5.0 Slice 3 matrix (reward / standardized USD; identical \texttt{deepseek-flash} @ \texttt{high}).}
+\label{tab:tb_s3_matrix}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Task & \textbf{\texttt{phi\_c17}} & \textbf{\texttt{freehand\_fair}} & \texttt{pi\_ref} & \texttt{terminus-2} & \texttt{opencode} & \texttt{phi\_c15} \\
+\midrule
+\texttt{distributed-dedup} & \textbf{1.0} (\$0.212) & \textbf{1.0} (\$0.174) & 0.0 (\$0.096) & \textbf{1.0} (\$0.939) & 0.0 (\$0.088) & 0.0 (\$0.136) \\
+\texttt{mvcc-lsm-compaction} & \textbf{1.0} (\$0.014) & \textbf{1.0} (\$0.018) & \textbf{1.0} (\$0.012) & \textbf{1.0} (\$0.080) & SetupTO & 0.0 (\$0.011) \\
+\texttt{payments-pipeline-fix} & \textbf{1.0} (\$0.070) & \textbf{1.0} (\$0.200) & \textbf{1.0} (\$0.079) & 0.0 (\$1.438) & \textbf{1.0} (\$0.050) & \textbf{1.0} (\$0.086) \\
+\texttt{telecom-entity-res.} & \textbf{1.0} (\$0.489) & \textbf{1.0} (\$0.977) & \textbf{1.0} (\$0.921) & 0.0 (\$1.459) & \textbf{1.0} (\$1.394) & \textbf{1.0} (\$0.765) \\
+\texttt{vf2-speedup-networkx} & \textbf{1.0} (\$0.443) & 0.0 (\$0.338) & \textbf{1.0} (\$0.282) & \textbf{1.0} (\$0.551) & 0.0 (\$0.124) & VerifTO (\$0.154) \\
+\texttt{session-window-debug} & 0.0 (\$0.043) & \textbf{1.0} (\$0.065) & 0.0 (\$0.061) & 0.0 (\$0.457) & 0.0 (\$0.017) & 0.0 (\$0.034) \\
+\texttt{gsea-proteomics} & 0.0 (\$0.067) & 0.0 (\$0.036) & 0.0 (\$0.025) & RunErr & 0.0 (\$0.051) & 0.0 (\$0.049) \\
+\texttt{vllm-deepseek-stream.} & 0.0 (\$0.363) & 0.0 (\$0.218) & 0.0 (\$0.205) & 0.0 (\$0.655) & 0.0 (\$0.104) & 0.0 (\$0.847) \\
+\midrule
+\textbf{Total (Valid / USD)} & \textbf{5/8 (\$1.702)} & \textbf{5/8 (\$2.026)} & 4/8 (\$1.681) & 3/7 (\$5.576) & 2/7 (\$1.827) & 2/7 (\$2.080) \\
 \bottomrule
 \end{tabular}
 \end{table}

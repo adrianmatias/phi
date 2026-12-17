@@ -4,7 +4,7 @@
 
   <!-- Left Panel: Output share vs Cache hit across folds -->
   <text x="30" y="36" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1">A. THE 40:1 PRICE-SHEET ASYMMETRY (DEEPSEEK-V4.1-FLASH)</text>
-  <text x="30" y="54" font-family="system-ui,sans-serif" font-size="11.5" fill="#475569">Output ($0.60/M) = 40x cached input ($0.015/M). At 71-89% cache (R4-R7) and 98.8% (TB), output dominates USD.</text>
+  <text x="30" y="54" font-family="system-ui,sans-serif" font-size="10.4" fill="#475569">Output ($0.60/M) = 40x cached ($0.015/M); output drives USD at 71-99% cache.</text>
 
   <!-- Horizontal stacked bars for phi across R4, R5, R6, R7 (out $, uncached $, cached $ shares) -->
   <!-- Shares: R4 out 71% unc 23% cac 5%; R5 out 74% unc 18% cac 8%; R6 out 80% unc 15% cac 5%; R7 out 55% unc 25% cac 20% -->
@@ -60,7 +60,7 @@
 
   <!-- Right Panel: c11 CoT Amnesia Fix on Terminal-Bench Slice 1 -->
   <text x="534" y="36" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1">B. WIRE-LEVEL CoT AMNESIA FIX (c11, TB SLICE 1)</text>
-  <text x="534" y="54" font-family="system-ui,sans-serif" font-size="11.5" fill="#475569">Replacing role="user" with native python(code) + reasoning_content replay:</text>
+  <text x="534" y="54" font-family="system-ui,sans-serif" font-size="10.8" fill="#475569">Native python(code) tool + reasoning_content replay vs role="user":</text>
 
   <!-- Grouped horizontal bars for Output Tokens (k) across gsea, vf2, vllm + Total -->
   <g transform="translate(534,82)">
@@ -95,6 +95,6 @@
     <text x="14" y="218" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#9a7212">3-TASK SLICE 1 IMPACT (c11-high vs R48 phi)</text>
     <text x="14" y="238" font-family="ui-monospace,Menlo,monospace" font-size="11.5" font-weight="700" fill="#1e293b">-71% output (3.46x) · -63% wall (2.67x) · -43% USD</text>
     <text x="14" y="256" font-family="system-ui,sans-serif" font-size="11" fill="#475569">1,812k -&gt; 524k out tok | 148.0m -&gt; 55.5m | $1.636 -&gt; $0.939</text>
-    <text x="14" y="272" font-family="system-ui,sans-serif" font-size="10.5" fill="#1d7874">Independently replicated live in Slice 3: terminus-2 via LiteLLM lost reasoning_content.</text>
+    <text x="14" y="272" font-family="system-ui,sans-serif" font-size="10.5" fill="#1d7874">Slice 3 replication: terminus-2 lost reasoning_content -> 6.51M out (6.7x), $5.58, 3/7.</text>
   </g>
 </svg>

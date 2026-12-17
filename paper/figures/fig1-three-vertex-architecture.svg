@@ -16,13 +16,13 @@
   <!-- Center label -->
   <circle cx="195" cy="238" r="34" fill="#ffffff" stroke="#9a7212" stroke-width="2"/>
   <text x="195" y="236" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="700" fill="#9a7212">phi</text>
-  <text x="195" y="253" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#475569">2,738 LOC</text>
+  <text x="195" y="253" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#475569">2,803 LOC</text>
 
   <!-- Vertex 1 Top -->
-  <rect x="92" y="54" width="206" height="58" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+  <rect x="78" y="54" width="234" height="58" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
   <text x="195" y="75" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#1e293b">1. STATISTICAL LEARNING</text>
   <text x="195" y="92" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" fill="#475569">LLM: synthesis, ambiguity, judgment</text>
-  <text x="195" y="105" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">native python(code) + reasoning replay</text>
+  <text x="195" y="105" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.6" fill="#64748b">native python(code) + reasoning replay</text>
 
   <!-- Vertex 2 Bottom Left -->
   <rect x="24" y="302" width="166" height="72" rx="8" fill="#f0fdfa" stroke="#1d7874" stroke-width="1.5"/>
@@ -47,16 +47,16 @@
   <!-- Scope & Hooks bar -->
   <rect x="418" y="56" width="548" height="52" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
   <text x="432" y="76" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#1e293b">Dynamic Scope (ContextVar) &amp; Algebraic Hook Chain (a | b)</text>
-  <text x="432" y="95" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#475569">RecursionLimit | BudgetPool(turns, tok, USD) | ReturnType(T) | TraceHook | InterruptHook</text>
+  <text x="432" y="95" font-family="ui-monospace,Menlo,monospace" font-size="9.4" fill="#475569">RecursionLimit | BudgetPool(turns, tok, USD) | ReturnType(T) | TraceHook | InterruptHook</text>
 
   <!-- Host Runtime Box -->
   <rect x="418" y="128" width="262" height="150" rx="8" fill="#ffffff" stroke="#9a7212" stroke-width="1.8"/>
   <text x="432" y="150" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#9a7212">Host Runtime.run (invoke)</text>
-  <text x="432" y="170" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Native python(code) + parallel calls</text>
-  <text x="432" y="187" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Markdown fallback (CLI backends)</text>
-  <text x="432" y="204" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- ExecutionGraph (stdlib ast def-use)</text>
-  <text x="432" y="221" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Inline 1-line status_line telemetry</text>
-  <text x="432" y="238" font-family="system-ui,sans-serif" font-size="11.5" fill="#334155">- Direct reply or done(value) -&gt; T</text>
+  <text x="432" y="170" font-family="system-ui,sans-serif" font-size="10.2" fill="#334155">- Native python(code) + parallel calls</text>
+  <text x="432" y="187" font-family="system-ui,sans-serif" font-size="10.2" fill="#334155">- Markdown fallback (CLI backends)</text>
+  <text x="432" y="204" font-family="system-ui,sans-serif" font-size="10.2" fill="#334155">- Acyclic (t, s) ExecutionGraph + stop_reason</text>
+  <text x="432" y="221" font-family="system-ui,sans-serif" font-size="10.2" fill="#334155">- Inline status_line (ctx, cache, $, elapsed)</text>
+  <text x="432" y="238" font-family="system-ui,sans-serif" font-size="10.2" fill="#334155">- Error-tail guard or done(value) -&gt; T</text>
   <text x="432" y="262" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#1d7874">zero eval()/exec() in host process</text>
 
   <!-- Subprocess Worker Box -->
@@ -82,7 +82,7 @@
   <!-- Unified Backend Protocol Bar -->
   <rect x="418" y="302" width="548" height="72" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.4"/>
   <text x="432" y="322" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#1e293b">Unified Backend.complete() Protocol (Open-Weight First)</text>
-  <text x="432" y="342" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#1d7874">HTTP (native tool + reasoning_content): deepseek · openrouter · local (Ollama/vLLM) · gemini-api · openai</text>
+  <text x="432" y="342" font-family="ui-monospace,Menlo,monospace" font-size="8.6" fill="#1d7874">HTTP (tool + reasoning): deepseek · openrouter · local (Ollama/vLLM) · gemini-api · openai</text>
   <text x="432" y="360" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#475569">Sanctioned Official CLIs (stream-json): agy-cli · gemini-cli · claude-cli · codex-cli</text>
 
   <!-- Arrow Runtime <-> Backend -->

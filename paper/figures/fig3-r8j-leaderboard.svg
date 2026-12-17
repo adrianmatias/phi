@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" width="1000" height="410">
-  <rect width="1000" height="410" fill="#ffffff"/>
-  <rect x="8" y="8" width="984" height="394" rx="10" fill="#fafaf8" stroke="#e2e4e8" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 458" width="1000" height="458">
+  <rect width="1000" height="458" fill="#ffffff"/>
+  <rect x="8" y="8" width="984" height="442" rx="10" fill="#fafaf8" stroke="#e2e4e8" stroke-width="1.2"/>
 
-  <text x="30" y="36" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1">A. R8-J BLIND LEADERBOARD (8 TASKS x 8 HARNESSES · DEEPSEEK-FLASH HIGH · CLAUDE-5.5 BLIND JUDGE)</text>
+  <text x="30" y="36" font-family="ui-monospace,Menlo,monospace" font-size="10.0" font-weight="700" fill="#64748b" letter-spacing="0.6">A. R8-J BLIND LEADERBOARD (8 HARNESSES · DEEPSEEK-FLASH · CLAUDE-5.5)</text>
 
   <!-- Bars: max 160 -> 380px (2.375 px/pt) -->
   <g transform="translate(30,58)">
@@ -85,7 +85,7 @@
   <rect x="606" y="162" width="360" height="96" rx="8" fill="#fffbeb" stroke="#9a7212" stroke-width="1.8"/>
   <text x="620" y="182" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#9a7212">ITER 1 (c15): KEPT (#8 -&gt; #3 OVERALL)</text>
   <text x="620" y="201" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#1e293b">119/160 (+14) · 8/8 gates · 168t (-31%) · $0.330</text>
-  <text x="620" y="220" font-family="system-ui,sans-serif" font-size="11" fill="#334155">+ Native direct reply + parallel_tool_calls + inline status_line</text>
+  <text x="620" y="220" font-family="system-ui,sans-serif" font-size="10.3" fill="#334155">+ Native reply + parallel_tool_calls + inline status_line</text>
   <text x="620" y="235" font-family="system-ui,sans-serif" font-size="11" fill="#334155">+ #1 overall on security audit (16/20); tied #1 on 8/8 gates</text>
   <text x="620" y="250" font-family="system-ui,sans-serif" font-size="10.5" fill="#1d7874">Beats omp, dsh, pi, hermes, jaz on paired head-to-head.</text>
 
@@ -96,8 +96,12 @@
   <!-- Step 3: c16 REFUTED -->
   <rect x="606" y="284" width="360" height="96" rx="8" fill="#fef2f2" stroke="#b84a32" stroke-width="1.5" stroke-dasharray="5,3"/>
   <text x="620" y="304" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#b84a32">ITER 2 (c16): REFUTED &amp; ROLLED BACK</text>
-  <text x="620" y="323" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#1e293b">169t (flat vs 168) · r8j_08 PASS -&gt; FAIL (~1,200w &gt; 900)</text>
+  <text x="620" y="323" font-family="ui-monospace,Menlo,monospace" font-size="9.8" fill="#1e293b">169t (flat vs 168) · r8j_08 PASS-&gt;FAIL (~1,200w &gt; 900)</text>
   <text x="620" y="342" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Removing Python constraint check broke word-limit gate</text>
   <text x="620" y="357" font-family="system-ui,sans-serif" font-size="11" fill="#334155">without cutting turns -&gt; bit-for-bit revert to c15.</text>
   <text x="620" y="372" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#64748b">Proves stateful-REPL step prior != prompt wording.</text>
+  <!-- Step 4: c17 R8-J non-regression strip -->
+  <rect x="30" y="392" width="936" height="44" rx="6" fill="#f0fdfa" stroke="#1d7874" stroke-width="1.2"/>
+  <text x="44" y="410" font-family="ui-monospace,Menlo,monospace" font-size="10" font-weight="700" fill="#1d7874">FOLLOW-UP c17 R8-J CHECK (mechanical non-regression on 0ce1c3f; blind rubric score stays on c15):</text>
+  <text x="44" y="427" font-family="ui-monospace,Menlo,monospace" font-size="10.2" fill="#1e293b">Turns: 243 (R54) -&gt; 168 (c15) -&gt; 133 (c17, -21% vs c15, -45% vs R54) · $0.3199 std USD · 8/8 word caps &amp; needles verified</text>
 </svg>

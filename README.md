@@ -254,7 +254,7 @@ identical model (`deepseek/deepseek-flash` @ `high`, standardized at `$0.15` unc
 *\*Fairness & scoring notes: (1) `freehand`'s Harbor adapter hardcoded GPT-6-Astra rates (`$10/$1/$50` = `66.7×` DeepSeek input/cached, `83.3×` output), causing an initial run (`freehand_cap_bug`) to abort 7/8 tasks at `~$0.013–$0.023` real cost under `--ak max_cost_usd=1.0`; re-running with explicit DeepSeek token pricing produced the fair `freehand` baseline (`5/8`, `$2.0259`) shown above. (2) The `exc` column counts invalid/unscored trials (`reward: null`); `opencode` also exited non-zero (`NonZeroAgentExitCodeError`) on 5 completed trials whose workspace artifacts were still scored by the verifier (2 PASS, 3 FAIL).*
 
 **What the 5-competitor public benchmark proved:**
-- **Minimal 1-tool harnesses win on public SWE:** **`phi` (`python`)** and Microsoft **`freehand` (`bash`)** tied for **#1 at `5/8` (`62.5%`, Wilson 95% CI `30.6–86.3%`)** with `0` exceptions. Two tasks (`gsea-proteomics`, `vllm-deepseek-streaming`) scored `0/5` across all harnesses on `deepseek-flash`; on the remaining 6 tasks (post-hoc exploratory view), both 1-tool harnesses cleared `5/6` (Wilson 95% CI `43.6–97.0%`), splitting only `vf2-speedup-networkx` (`phi` won) vs `session-window-debug` (`freehand` won).
+- **Minimal 1-tool harnesses win on public SWE:** **`phi` (`python`)** and Microsoft **`freehand` (`bash`)** tied for **#1 at `5/8` (`62.5%`, Wilson 95% CI `30.6–86.3%`)** with `0` exceptions. Two tasks (`gsea-proteomics`, `vllm-deepseek-streaming`) scored `0` across all 5 competitor harnesses (6 scored arms including pre-`c17` `phi`) on `deepseek-flash`; on the remaining 6 tasks (post-hoc exploratory view), both 1-tool harnesses cleared `5/6` (Wilson 95% CI `43.6–97.0%`), splitting only `vf2-speedup-networkx` (`phi` won) vs `session-window-debug` (`freehand` won).
 - **`-16%` lower spend than `freehand` at the same top score:** `$1.7019` (`976k` out) vs `$2.0259` (`1,045k` out) across all 8 tasks. On the four shared passing tasks, `phi` was cheaper on three — **`-50%` on `telecom-entity-resolution`** (`$0.489` vs `$0.977`), **`-65%` on `payments-pipeline-fix`** (`$0.070` / `32t` vs `$0.200` / `73t`), and **`-19%` on `mvcc-lsm-compaction`** (`$0.014` / `7t` vs `$0.018` / `11t`) — and **`+22%` higher on `distributed-dedup`** (`$0.212` vs `$0.174`).
 - **`c17` non-parametric jump (`2/7 → 5/8`, `-18%` USD, `0` exceptions):** adding the symbolic error-tail completion guard in `_step_native_reply`, aligning `PYTHON_TOOL_SPEC`, and surfacing live `ctx` + `elapsed_s` telemetry flipped `mvcc-lsm-compaction`, `distributed-dedup`, and `vf2-speedup-networkx` to `PASS` with zero magic numbers.
 - **Cross-competitor proof of `c11` (CoT amnesia):** LiteLLM's missing `reasoning_content` replay forced `terminus-2` to burn **`6.51M` output tokens (`6.7×` `phi`)**, **`$5.58` (`3.3×`)**, and **`10.6h`** for only `3/7` passes (`payments-pipeline-fix` alone burned `2.01M` out / `$1.44` and failed, vs `phi` `72k` / `$0.070` PASS).
@@ -277,7 +277,7 @@ identical model (`deepseek/deepseek-flash` @ `high`, standardized at `$0.15` unc
 After seven deterministic code folds saturated at 100% across every arm (measuring cost rather than
 capability — [`2026-12-14-oof-benchmark.md`](wiki/benchmarks/2026-12-14-oof-benchmark.md) through
 [`round-7-results.md`](wiki/benchmarks/round-7-results.md), where `phi` used `5.1×` fewer tokens
-than `dsh` and `9.5×` fewer than `hermes` with `98–99%` KV-cache hit), we froze an 8-task
+than `dsh` and `9.5×` fewer than `hermes` with `71–89%` KV-cache hit on coding folds (`98–99%` on long-horizon runs)), we froze an 8-task
 open-ended suite ([`r8-j-fold.md`](wiki/benchmarks/r8-j-fold.md)) spanning executive synthesis,
 implementation planning, refactoring, data-science power analysis, adversarial security audit,
 non-parametric graph design, and cross-doc synthesis. All 8 harnesses ran on the exact same model
@@ -332,14 +332,15 @@ Full evidence ledger:
 ## research preprint & citation
 
 The empirical anatomy of `phi` — architecture, three-vertex framework, KV-cache & CoT-amnesia cost
-anatomy (`c11`), 8-competitor R8-J evaluation (`c15`–`c16`), and falsifiable conjectures — is
+anatomy (`c11`), 8-harness R8-J evaluation (`c15`–`c16`), completed 5-competitor Terminal-Bench 5.0
+sweep (`c17`), promoted `(turn, step)` DAG (`c19`), and falsifiable conjectures — is
 packaged in-repo as an open-research preprint bundle:
 
 - **Read:** [`paper/phi-paper.pdf`](paper/phi-paper.pdf) (print-ready PDF) · [`paper/index.html`](paper/index.html) (self-contained HTML with inline vector figures)
 - **Source & BibTeX:** [`paper/paper.tex`](paper/paper.tex) · [`paper/references.bib`](paper/references.bib) · [`paper/README.md`](paper/README.md) (open peer-review & Zenodo/arXiv notes)
 - **Cite:** [`CITATION.cff`](CITATION.cff) (CFF v1.2.0 — GitHub's *Cite this repository* button reads this directly)
 
-*Version note: Preprint `v0.1` is anchored at commit `f4b4a49` (OOF, R6-J, R8-J, TB Slices 1–2, `c11`–`c16` measured, `c17`–`c20` proposed as next iterations); the subsequent measured 5-competitor Terminal-Bench Slice 3 `5/8` #1 tie (`c17`) and intra-turn graph implementation (`c19`) are live in [`wiki/benchmarks/terminal-bench-slice3-results.md`](wiki/benchmarks/terminal-bench-slice3-results.md) ahead of `v0.2`.*
+*Version note: Preprint `v0.2` (2026-12-17) is anchored at commit `c235e2c` (`2,803` kernel LOC, `587` completed live runs + `8` rolled-back `c16` trials, `357` JSONL rows + `234`-run OOF), covering the completed 5-competitor Terminal-Bench Slice 3 `5/8` #1 tie (`c17` @ `0ce1c3f`), Round 60 cross-family adversarial hardening, promoted `(turn, step)` DAG (`c19`), and open frontier (`c18`, `c20`).*
 
 ---
 
