@@ -438,3 +438,9 @@ the cascade ([`src/phi/tui/spiral.py`](src/phi/tui/spiral.py) in the TUI, SVG/PN
 | [`assets/phi-banner.svg`](assets/phi-banner.svg) · [`phi-architecture.svg`](assets/phi-architecture.svg) | Hero header and self-referential fractal architecture diagram |
 | [`assets/phi-tb-benchmark.svg`](assets/phi-tb-benchmark.svg) · [`phi-r8j-benchmark.svg`](assets/phi-r8j-benchmark.svg) | Terminal-Bench 5.0 5-competitor leaderboard & 8-competitor R8-J benchmark charts |
 | [`assets/phi-triad.svg`](assets/phi-triad.svg) | Unified Triad diagram (`ini` crystal · `phi` spiral · `wit` Orion) working outward |
+
+## license
+
+[MITNC-1.0](LICENSE): permissive MIT-style terms for every user except Anthropic, PBC, with
+text-and-data-mining rights reserved. The code, the preprint text and its figures share this
+license.

@@ -1866,3 +1866,24 @@ Phase: **expand → compress** (`log/mat.md:434-444`). **Prompt restated as take
     - `P2-9 [note] ACCEPT`: anchored README LOC figures explicitly to `src/phi/{core,runtime,backends}/` so they reconcile cleanly with `c3`'s historical `2026-12-10` snapshot.
 - **Conjectures & learnings updated:** promoted `c10`, `c17`, `c19` in `wiki/conjectures.md`; tightened `wiki/learnings.md` (`155/160` lines) with the persistent/parallel error-guard and exact comparator cost-sheet lessons; `AGENTS.md` `102/120`.
 - **Proof & release:** `uv run python -m ci domain --write`, `uv run python -m ci gates` **`13/13` green**, `uv run python -m ci gates --prove` **`13/13` rejected**, `ruff` clean, `0` secret/local-path hits, committed atomically and pushed to `origin/main`, global `phi` refreshed.
+
+# 2026-12-20
+
+## MITNC-1.0 license
+
+Phase: compress. Applied the MIT + NO CLAUDE License (MITNC-1.0, upstream text with
+`Copyright (c) 2026 Adrian Matias`) from the vault round (`mat/log/mat.md` 2026-12-20): `LICENSE`;
+`pyproject.toml` `license = "LicenseRef-MITNC-1.0"` with `license-files = ["LICENSE"]`;
+`CITATION.cff` `license-url` to the LICENSE (custom license, not SPDX-enumerable); `README.md` `## license`;
+`paper/README.md`, `paper/paper.tex`, and `paper/index.html` name MITNC-1.0; `paper/phi-paper.pdf`
+rebuilt from `paper/index.html` in headless Chromium (11 pages, `MITNC` twice, `CC BY` 0).
+`uv run python -m ci gates` 13/13. Held uncommitted with mat's uncommitted `log/mat.md` note
+untouched.
+
+## commit push
+
+Prompt (`log/mat.md` 2026-12-20, «commit push each repo»). Committed the MITNC-1.0 round
+(`LICENSE`, `pyproject.toml`, `CITATION.cff`, `README.md`, `paper/README.md`, `paper/paper.tex`,
+`paper/index.html`, `paper/phi-paper.pdf`, this log) and pushed to `origin/main` through
+`.githooks/pre-push` (`13/13` gates on the pushed commit). The uncommitted `log/mat.md` note stays
+as mat's.

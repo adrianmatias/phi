@@ -2,7 +2,7 @@
 
 **Title:** `phi`: One Recursive Primitive, Three Vertices, and an Empirical Anatomy of Minimal AI Agent Harnesses
 **Author:** Adrian Matias (`2026-12-17`, Preprint `v0.2`, commit `c235e2c`)
-**License:** MIT (code) / CC BY 4.0 (paper text and figures)
+**License:** MITNC-1.0 (code, paper text and figures; see [`../LICENSE`](../LICENSE))
 
 ## Files
 

@@ -9,7 +9,8 @@ name = "phi"
 version = "0.1.0"
 description = "Minimal near-native malleable AI harness: recursive invoke, isolated Python REPL, ExecutionGraph, composable hooks, sovereign backends"
 readme = "README.md"
-license = "MIT"
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
 authors = [{ name = "Adrian Matias" }]
 keywords = ["ai-agent", "harness", "code-mode", "repl", "llm", "tui", "minimalism"]
 classifiers = [
