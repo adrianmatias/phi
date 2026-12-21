@@ -441,6 +441,5 @@ the cascade ([`src/phi/tui/spiral.py`](src/phi/tui/spiral.py) in the TUI, SVG/PN
 
 ## license
 
-[MITNC-1.0](LICENSE): permissive MIT-style terms for every user except Anthropic, PBC, with
-text-and-data-mining rights reserved. The code, the preprint text and its figures share this
-license.
+[MIT](LICENSE): full open source, no exceptions. The code, the preprint text and its figures
+share this license.

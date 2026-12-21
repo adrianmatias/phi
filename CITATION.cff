@@ -9,7 +9,7 @@ authors:
 version: "0.2.0"
 commit: "c235e2c"
 date-released: "2026-12-17"
-license-url: "https://github.com/adrianmatias/phi/blob/main/LICENSE"
+license: "MIT"
 repository-code: "https://github.com/adrianmatias/phi"
 url: "https://github.com/adrianmatias/phi/tree/main/paper"
 keywords:

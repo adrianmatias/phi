@@ -1887,3 +1887,19 @@ Prompt (`log/mat.md` 2026-12-20, «commit push each repo»). Committed the MITNC
 `paper/index.html`, `paper/phi-paper.pdf`, this log) and pushed to `origin/main` through
 `.githooks/pre-push` (`13/13` gates on the pushed commit). The uncommitted `log/mat.md` note stays
 as mat's.
+
+# 2026-12-21
+
+## revert MITNC-1.0 to plain MIT
+
+- `LICENSE` restored to plain MIT (`Copyright (c) 2026 Adrian Matias`); `pyproject.toml`
+  `license = "MIT"` with `license-files` dropped; `CITATION.cff` `license: "MIT"`.
+- `README.md` license section names MIT for code, paper text and figures; `paper/README.md`
+  `**License:** MIT ...`; `paper/paper.tex` and `paper/index.html` say MIT in the abstract and the
+  reproducibility section; `paper/phi-paper.pdf` rebuilt from `index.html` in headless Chromium
+  (11 pages, 0 `MITNC`, 0 `CC BY`).
+- `log/mat.md` in this repo (mat's pending note) untouched. Held uncommitted.
+
+### measured
+
+`uv run python -m ci gates` 13/13; `uv run pytest` 66 passed.
