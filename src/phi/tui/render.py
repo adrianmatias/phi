@@ -4,6 +4,8 @@ import json
 import shutil
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as distribution_version
 
 from phi.backends.auth import AuthStatus
 from phi.backends.registry import ModelInfo
@@ -15,6 +17,7 @@ from phi.tui.vocab import TUI_CONST, Hotkey
 
 METER_WIDTH = 10
 BANNER_SPIRAL_MIN_WIDTH = 72
+UNKNOWN_VERSION = "dev"
 MAX_ERROR_CHARS = 600
 MAX_ERROR_LINES = 6
 EDITOR_KEYS_HELP: tuple[tuple[str, str], ...] = (
@@ -96,6 +99,14 @@ class TuiRenderer:
         return f"{delta // 86400}d"
 
     @staticmethod
+    def phi_version() -> str:
+        """Return the installed phi package version, or a dev fallback when running uninstalled."""
+        try:
+            return distribution_version("phi")
+        except PackageNotFoundError:
+            return UNKNOWN_VERSION
+
+    @staticmethod
     def format_tokens(count: int) -> str:
         """Format a token count compactly (e.g., 950, 1.4k, 1.0M)."""
         if count >= 1_000_000:
@@ -133,7 +144,10 @@ class TuiRenderer:
         return sep.join(f"{self._style(key, self.theme.arg)} {desc}" for key, desc in pairs)
 
     def _banner_info_rows(self, session: SessionRecord) -> tuple[str, ...]:
-        mark = self._style(f"{GLYPHS.phi} phi", self.theme.gold)
+        mark = (
+            f"{self._style(f'{GLYPHS.phi} phi', self.theme.gold)} "
+            f"{self._style(f'v{self.phi_version()}', self.theme.dim)}"
+        )
         tagline = self._style("composable recursive AI harness", self.theme.accent)
         ratio = self._style(
             f"{GLYPHS.phi} = 1 + 1/{GLYPHS.phi} · open models first · "
@@ -435,7 +449,11 @@ class TuiRenderer:
         width = self.term_width()
         header = self._style(self.fit(title, width), self.theme.accent)
         hint = self._style(
-            self.fit("  ↑/↓ move   Enter select   Esc cancel", width), self.theme.dim
+            self.fit(
+                "  ↑/↓ move · PgUp/PgDn page · Home/End · Enter select · Esc cancel",
+                width,
+            ),
+            self.theme.dim,
         )
         rows = [header]
         for idx, label in enumerate(options):

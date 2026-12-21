@@ -3,6 +3,7 @@
 import io
 import os
 import re
+import shutil
 import signal
 import sys
 import time
@@ -42,7 +43,7 @@ from phi.tui.panel import FlightPanel
 from phi.tui.render import LiveMetrics, TuiRenderer
 from phi.tui.session import WorkspaceProbe
 from phi.tui.spiral import DEFAULT_SPIRAL, GLYPHS, GoldenSpiral, SpiralTone
-from phi.tui.terminal import HistoryStore, KeyKind, KeyReader
+from phi.tui.terminal import HistoryStore, KeyKind, KeyReader, LineEditor
 from phi.tui.vocab import TUI_CONST, SlashCommand
 
 
@@ -1177,11 +1178,121 @@ def test_key_reader_over_real_pty_decodes_arrows_escape_and_utf8() -> None:
                 assert reader.read_key().text == "é"
                 assert reader.read_key().text == "€"
                 assert reader.read_key().text == "😀"
+
+                paste = "line one\nline two\n" + "β" * 80
+                os.write(master_fd, b"\x1b[200~" + paste.encode() + b"\x1b[201~\x1b[A")
+                pasted = reader.read_key()
+                assert pasted.kind is KeyKind.PASTE
+                assert pasted.text == paste
+                assert reader.read_key().kind is KeyKind.UP
         finally:
             slave_stream.close()
     finally:
         os.close(master_fd)
         os.close(slave_fd)
+
+
+def test_key_reader_bracketed_paste_and_line_editor_real_pty(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bracketed paste and burst typing render once, normalize newlines, and submit cleanly."""
+    monkeypatch.setattr(
+        shutil, "get_terminal_size", lambda _fallback=(100, 24): os.terminal_size((80, 24))
+    )
+    editor = LineEditor(TuiRenderer(color=False))
+    master, slave = os.openpty()
+    try:
+        slave_stream = os.fdopen(slave, "r", encoding="utf-8", closefd=False)
+        try:
+            out = io.StringIO()
+            payload = "pasted line one\nsecond line two"
+            os.write(master, b"\x1b[200~" + payload.encode() + b"\x1b[201~\r")
+            line = editor.read_line(KeyReader(slave_stream), out, [])
+            assert line == "pasted line one second line two"
+            rendered = out.getvalue()
+            assert rendered.count("\r\x1b[2K") == 3
+            assert "\x1b[?2004h" in rendered and "\x1b[?2004l" in rendered
+
+            burst_out = io.StringIO()
+            os.write(master, b"abc" + b"def" * 40 + b"\r")
+            burst = editor.read_line(KeyReader(slave_stream), burst_out, [])
+            assert burst == "abc" + "def" * 40
+            assert burst_out.getvalue().count("\r\x1b[2K") <= 4
+        finally:
+            slave_stream.close()
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def test_tui_bracketed_paste_submits_one_prompt_without_per_char_redraw(tmp_path: Path) -> None:
+    """A bracketed paste through TuiApp is inserted as one text event and submitted intact."""
+    registry = BackendRegistry()
+    registry.register(_TelemetryBackend(Usage(input_tokens=10, output_tokens=5)))
+    store = SessionStore(tmp_path / "sessions")
+    pasted = "pasted prompt one\nsecond line with `code` and @mention"
+    out = _FakeTty()
+    app = TuiApp(
+        config=TuiConfig(backend_spec="sim:fast"),
+        registry=registry,
+        store=store,
+        streams=TuiStreams(_FakeTty(f"\x1b[200~{pasted}\x1b[201~\r\x04"), out),
+    )
+    assert app.run() == 0
+    assert app.session.exchanges[-1].prompt == pasted.replace("\n", " ")
+    rendered = out.getvalue()
+    assert rendered.count("\r\x1b[2K") <= 8
+
+
+def test_session_picker_scrolls_long_lists_above_and_below_fold(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`/session` windows long lists, scrolls smoothly across the fold, and keeps the panel intact."""
+    monkeypatch.setattr(
+        "shutil.get_terminal_size", lambda _fallback=(100, 24): os.terminal_size((80, 12))
+    )
+    store = SessionStore(tmp_path / "sessions")
+    for i in range(30):
+        created = store.create("sim:fast", Effort.MEDIUM, 128_000)
+        rec = created.model_copy(
+            update={
+                "session_id": f"202611-{i:02d}",
+                "updated_at": f"2026-11-01T00:{i:02d}:00+00:00",
+                "title": f"Session number {i}",
+            }
+        )
+        store.save(rec)
+        (store.directory / f"{created.session_id}.json").unlink()
+    ordered = store.list_sessions()
+    assert [rec.session_id for rec in ordered] == [f"202611-{i:02d}" for i in range(29, -1, -1)]
+
+    registry = BackendRegistry()
+    registry.register(_TelemetryBackend(Usage()))
+    keys = "".join(
+        [
+            "/session\r",
+            # PageDown 0->8, Down 8->9, Down 9->10, PageUp 10->2, End ->29, Home ->0,
+            # PageDown ->8, Down ->9, Down ->10, Enter
+            "\x1b[6~\x1b[B\x1b[B\x1b[5~\x1b[F\x1b[H\x1b[6~\x1b[B\x1b[B\r",
+            "\x04",
+        ]
+    )
+    tty_out = _FakeTty()
+    app = TuiApp(
+        config=TuiConfig(session_id=ordered[0].session_id),
+        registry=registry,
+        store=store,
+        streams=TuiStreams(_FakeTty(keys), tty_out),
+    )
+    assert app.run() == 0
+    rendered = tty_out.getvalue()
+    assert app.session.session_id == ordered[10].session_id
+    assert "Select session to resume" in rendered
+    assert "[1-8/30]" in rendered and "[23-30/30]" in rendered
+    assert "[4-11/30]" in rendered
+    assert rendered.count("↑/↓ move") == 10
+    assert "\x1b[J" not in rendered
 
 
 def test_live_steering_hotkey_flight_panel_actions_and_delegation_hints(
@@ -1459,6 +1570,11 @@ def test_golden_spiral_launch_banner_and_phi_iconography(tmp_path: Path) -> None
     assert "φ phi" in wide and "φ = 1 + 1/φ" in wide
     assert colored.theme.gold in wide and colored.theme.arg in wide
     assert "deepseek:deepseek-flash" in wide
+    version = f"v{TuiRenderer.phi_version()}"
+    assert re.search(r"^v\d+\.\d+", version) or version == "vdev"
+    assert version in wide and version in TuiRenderer(color=False).banner(
+        session, show_status=True, width=50
+    )
     assert any("\u2801" <= ch <= "\u28ff" for ch in wide)
     assert max(len(line) for line in plain.splitlines()) <= 100
 

@@ -1903,3 +1903,49 @@ as mat's.
 ### measured
 
 `uv run python -m ci gates` 13/13; `uv run pytest` 66 passed.
+
+## tui session picker, bracketed paste, and launch version
+
+Phase: compress. Addressed the 2026-12-21 prompt (mat: `/session` not fluid, session
+scrolling above/below fold, copy-paste ~1 char/s, list disappearing on navigation keys, version on
+launch intro, antigravity left panel only if no bloat).
+
+- `src/phi/tui/terminal.py`: added bracketed paste decode (`KeyEvent(PASTE)`), fd read buffer with
+  chunked paste scanning, pushback/has_pending and burst char coalescing; `LineEditor` now redraws
+  prompt + suggestion rows in place (no `ED0`/panel refresh per key), windows long lines, and
+  normalizes pasted newlines to spaces; `TerminalPicker` windows long option lists to terminal rows
+  minus pinned panel rows, follows cursor incrementally, supports `PgUp`/`PgDn`/`Home`/`End`, and
+  clears exact rendered lines so the panel and list stay intact.
+- `src/phi/tui/render.py`: `TuiRenderer.phi_version()` via `importlib.metadata` (fallback `dev`);
+  banner renders `φ phi v0.1.0`; picker hint advertises PgUp/PgDn/Home/End.
+- `src/phi/tui/commands.py`: `/session` argument completion caches parsed sessions keyed by
+  directory file stamps.
+- `src/phi/tui/app.py`: picker gets `reserved_rows=PANEL_HEIGHT if panel.active`; removed obsolete
+  `on_clear` plumbing.
+- Rejected persistent left navigation panel (antigravity-style) as surface bloat; the existing
+  `/nav` and `/session` viewport pickers now cover active/delegation/session navigation cleanly.
+- Tests: real-PTY KeyReader paste + LineEditor burst/paste, TuiApp bracketed paste prompt, and a
+  30-session 80×12 `/session` viewport traversal (PageDown/PageUp/End/Home/Down) proving chosen
+  session and range rendering.
+
+### measured
+
+`uv run python -m ci domain --write`; `uv run python -m ci gates` 13/13; `uv run python -m ci gates --prove` 13/13; `uv run pytest` 69 passed.
+
+
+## commit push
+
+Prompt (`log/mat.md` 2026-12-21, «fantastic. commit push»). Committed the working tree in two
+atomic commits and pushed to `origin/main` through `.githooks/pre-push` (`13/13` gates on the
+pushed commit):
+
+- `license: revert MITNC-1.0 to plain MIT` — `LICENSE`, `pyproject.toml`, `CITATION.cff`,
+  `README.md`, and the paper files (`paper/README.md`, `paper/index.html`, `paper/paper.tex`,
+  `paper/phi-paper.pdf`).
+- `fix(tui): scrollable pickers, bracketed paste, and launch version` — `src/phi/tui/terminal.py`,
+  `render.py`, `commands.py`, `app.py`, `tests/test_tui.py`, `domain.md`, `now.md`,
+  `wiki/learnings.md`, and `log/mat.md` (mat's 2026-12-17/2026-12-21 prompts).
+
+### measured
+
+`uv run python -m ci gates` 13/13; `uv run pytest` 69 passed; push gated by `.githooks/pre-push`.

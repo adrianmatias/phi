@@ -442,3 +442,19 @@ we need quick install for linux/mac/win
 - deserves an adversarial review
 - validate and commit push
 - show the value of this work in the repo surface
+
+# 2026-12-17
+## note
+
+display phi version on launch intro
+
+# 2026-12-21
+## prompt
+
+/session is not fluid. the session scrolling is not working smooth on listing above/bellow the fold in the tui. the copypaste is slow, like 1 char per second, the session list disapear on touching keys for navigating... you can inspect, debug, make it clean
+and the prev note about version display
+i have seen antigravity openinig a left pannel to navigate sessions/delegations, that could be worthy unless we bloat the thing
+
+## prompt
+
+fantastic. commit push

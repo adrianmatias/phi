@@ -211,7 +211,7 @@ Near-native interactive TUI: persistent sessions, slash commands, telemetry, and
 | `HistoryStore` | component |  |  | Persistent line history for arrow-up/down navigation under XDG_STATE_HOME. |
 | `KeyReader` | component |  |  | Context manager putting a TTY into cbreak/no-echo mode and decoding ANSI key events. |
 | `LineEditor` | component |  |  | Interactive prompt editor with live highlighting, prefix suggestions, Tab, and history. |
-| `TerminalPicker` | component |  |  | Inline arrow-key selection menu and text prompt for interactive TUI switching. |
+| `TerminalPicker` | component |  |  | Inline scrollable arrow-key selection menu and text prompt for interactive TUI switching. |
 | `SlashCommand` | vocabulary |  |  | Canonical `/` slash commands shared across router, banner, action bar, and TUI app. |
 | `Hotkey` | vocabulary |  |  | Canonical interactive TUI hotkey labels shared by banner, help, watcher, and activity. |
 | `ModalKind` | vocabulary |  |  | Live TUI modal states temporarily suspending streaming trace output. |

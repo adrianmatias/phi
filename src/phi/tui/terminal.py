@@ -4,6 +4,7 @@ import contextlib
 import io
 import os
 import select
+import shutil
 import termios
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,12 +19,20 @@ MAX_HISTORY = 500
 MAX_SUGGESTIONS = 8
 ESCAPE_TIMEOUT_S = 0.03
 PROMPT_WIDTH = 2
+PICKER_CHROME_ROWS = 2
+READ_CHUNK = 4096
+PASTE_START = "200~"
+PASTE_END = "\x1b[201~"
+PASTE_END_BYTES = PASTE_END.encode()
+BRACKETED_PASTE_ON = "\x1b[?2004h"
+BRACKETED_PASTE_OFF = "\x1b[?2004l"
 
 
 class KeyKind(StrEnum):
     """Decoded terminal keystroke event kind."""
 
     CHAR = "char"
+    PASTE = "paste"
     ENTER = "enter"
     TAB = "tab"
     BACKSPACE = "backspace"
@@ -37,6 +46,8 @@ class KeyKind(StrEnum):
     CTRL_DELETE = "ctrl_delete"
     HOME = "home"
     END = "end"
+    PAGE_UP = "page_up"
+    PAGE_DOWN = "page_down"
     ESC = "esc"
     CTRL_C = "ctrl_c"
     CTRL_D = "ctrl_d"
@@ -91,6 +102,8 @@ CSI_SEQUENCES: dict[str, KeyKind] = {
     "5D": KeyKind.CTRL_LEFT,
     "1;3C": KeyKind.CTRL_RIGHT,
     "1;3D": KeyKind.CTRL_LEFT,
+    "5~": KeyKind.PAGE_UP,
+    "6~": KeyKind.PAGE_DOWN,
 }
 
 
@@ -156,6 +169,8 @@ class KeyReader:
         self.in_stream = in_stream
         self._fd: int | None = None
         self._saved: list[int | list[bytes | int]] | None = None
+        self._buf = b""
+        self._pushback: KeyEvent | None = None
 
     def __enter__(self) -> KeyReader:
         self._fd = self.tty_fd(self.in_stream)
@@ -205,22 +220,71 @@ class KeyReader:
             return 2
         return 1 if lead >= 0xC0 else 0
 
-    def _read_utf8_fd(self, fd: int) -> str:
-        first = os.read(fd, 1)
+    def _append_from_fd(self, timeout: float | None = None) -> bool:
+        if self._fd is None:
+            return False
+        ready, _, _ = select.select([self._fd], [], [], timeout)
+        if not ready:
+            return False
+        data = os.read(self._fd, READ_CHUNK)
+        if not data:
+            return False
+        self._buf += data
+        return True
+
+    def _fill_buffer(self, timeout: float | None = None) -> bool:
+        if self._buf:
+            return True
+        return self._append_from_fd(timeout)
+
+    def _read_byte(self, timeout: float | None = None) -> bytes:
+        if not self._fill_buffer(timeout):
+            return b""
+        first = self._buf[:1]
+        self._buf = self._buf[1:]
+        return first
+
+    def _read_utf8_fd(self, timeout: float | None = None) -> str:
+        first = self._read_byte(timeout)
         if not first:
             return ""
         extra = self._utf8_extra(first[0])
-        data = first + (os.read(fd, extra) if extra else b"")
+        data = first + b"".join(self._read_byte() for _ in range(extra))
         return data.decode("utf-8", errors="replace")
 
     def _read_char(self, timeout: float | None = None) -> str:
         if self._fd is not None:
-            if timeout is not None:
-                ready, _, _ = select.select([self._fd], [], [], timeout)
-                if not ready:
-                    return ""
-            return self._read_utf8_fd(self._fd)
+            return self._read_utf8_fd(timeout)
         return self.in_stream.read(1)
+
+    def _read_paste_pipe(self) -> str:
+        buffer = ""
+        while True:
+            ch = self.in_stream.read(1)
+            if not ch:
+                break
+            buffer += ch
+            if buffer.endswith(PASTE_END):
+                return buffer[: -len(PASTE_END)]
+        return buffer
+
+    def _read_paste_fd(self) -> str:
+        data = bytearray()
+        keep = len(PASTE_END_BYTES) - 1
+        while True:
+            index = self._buf.find(PASTE_END_BYTES)
+            if index >= 0:
+                data.extend(self._buf[:index])
+                self._buf = self._buf[index + len(PASTE_END_BYTES) :]
+                break
+            if len(self._buf) > keep:
+                data.extend(self._buf[:-keep])
+                self._buf = self._buf[-keep:]
+            if not self._append_from_fd():
+                data.extend(self._buf)
+                self._buf = b""
+                break
+        return bytes(data).decode("utf-8", errors="replace")
 
     def _decode_csi(self) -> KeyEvent:
         seq = ""
@@ -231,6 +295,9 @@ class KeyReader:
             seq += ch
             if ch.isalpha() or ch == "~":
                 break
+        if seq == PASTE_START:
+            body = self._read_paste_fd() if self._fd is not None else self._read_paste_pipe()
+            return KeyEvent(KeyKind.PASTE, body)
         kind = ESCAPE_FINAL_KEYS.get(seq) or CSI_SEQUENCES.get(seq) or KeyKind.ESC
         return KeyEvent(kind)
 
@@ -247,8 +314,27 @@ class KeyReader:
             return KeyEvent(mapped)
         return KeyEvent(KeyKind.ESC)
 
+    def push_back(self, key: KeyEvent) -> None:
+        """Return one decoded key to the head of the queue for the next read_key call."""
+        self._pushback = key
+
+    def has_pending(self) -> bool:
+        """True when another key can be decoded without blocking."""
+        if self._pushback is not None:
+            return True
+        if self._fd is None:
+            return False
+        if self._buf:
+            return True
+        ready, _, _ = select.select([self._fd], [], [], 0)
+        return bool(ready)
+
     def read_key(self) -> KeyEvent:
         """Read and decode the next key event from the underlying stream."""
+        if self._pushback is not None:
+            key = self._pushback
+            self._pushback = None
+            return key
         ch = self._read_char()
         if ch == "":
             return KeyEvent(KeyKind.EOF)
@@ -418,7 +504,6 @@ class LineEditor:
         self.completer = completer
         self.valid_commands = valid_commands
         self.prompt = prompt
-        self._on_clear: Callable[[], None] | None = None
 
     def _matches(self, text: str, cursor: int) -> tuple[tuple[CompletionItem, ...], int]:
         if self.completer is None:
@@ -427,34 +512,75 @@ class LineEditor:
         shown = all_items[:MAX_SUGGESTIONS]
         return shown, max(0, len(all_items) - len(shown))
 
+    @staticmethod
+    def _paste_text(text: str) -> str:
+        """Collapse pasted line breaks into spaces so one paste stays a single prompt line."""
+        return text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+
+    def _display_slice(self, state: _EditBuffer) -> tuple[str, int]:
+        """Return visible input and cursor offset, windowing lines wider than the terminal."""
+        prefix_w = len(self.prompt) if self.prompt else PROMPT_WIDTH
+        budget = max(8, self.renderer.term_width() - prefix_w - 1)
+        if len(state.text) <= budget:
+            return state.text, state.cursor
+        start = min(max(0, state.cursor - budget // 2), len(state.text) - budget)
+        return state.text[start : start + budget], state.cursor - start
+
+    def _suggestion_rows(
+        self,
+        matches: tuple[CompletionItem, ...],
+        extra_count: int,
+        tab_idx: int,
+    ) -> list[str]:
+        if not matches:
+            return []
+        pairs = tuple((m.label, m.description) for m in matches)
+        rows = list(self.renderer.suggestions_lines(pairs, selected=tab_idx))
+        if extra_count > 0:
+            rows.append(
+                self.renderer.highlighter.style(
+                    f"    … +{extra_count} more (type to filter)",
+                    self.renderer.theme.dim,
+                )
+            )
+        return rows
+
     def _render_frame(
         self,
         out: TextIO,
         state: _EditBuffer,
         matches: tuple[CompletionItem, ...],
+        prev_rows: int,
         *,
         extra_count: int = 0,
-    ) -> None:
+    ) -> int:
         prefix = self.prompt or self.renderer.prompt_prefix()
         visible_prefix = len(self.prompt) if self.prompt else PROMPT_WIDTH
-        styled = self.renderer.highlighter.highlight_input(state.text, self.valid_commands)
-        out.write(f"\r\x1b[2K{prefix}{styled}\x1b[J")
-        if matches:
-            pairs = tuple((m.label, m.description) for m in matches)
-            rows = list(self.renderer.suggestions_lines(pairs, selected=state.tab_idx))
-            if extra_count > 0:
-                more = self.renderer.highlighter.style(
-                    f"    … +{extra_count} more (type to filter)",
-                    self.renderer.theme.dim,
-                )
-                rows.append(more)
-            for row in rows:
-                out.write("\n" + row)
-            out.write(f"\x1b[{len(rows)}A")
-        out.write(f"\r\x1b[{visible_prefix + state.cursor + 1}G")
+        shown, cursor = self._display_slice(state)
+        styled = self.renderer.highlighter.highlight_input(shown, self.valid_commands)
+        rows = self._suggestion_rows(matches, extra_count, state.tab_idx)
+        total = max(len(rows), prev_rows)
+        out.write(f"\r\x1b[2K{prefix}{styled}")
+        for idx in range(total):
+            out.write(f"\n\x1b[2K{rows[idx] if idx < len(rows) else ''}")
+        if total:
+            out.write(f"\x1b[{total}A")
+        out.write(f"\r\x1b[{visible_prefix + cursor + 1}G")
         out.flush()
-        if self._on_clear is not None:
-            self._on_clear()
+        return len(rows)
+
+    def _refresh(
+        self,
+        out: TextIO,
+        state: _EditBuffer,
+        drawn: int,
+    ) -> tuple[int, tuple[CompletionItem, ...]]:
+        if state.tab_matches:
+            matches, extra = state.tab_matches, 0
+        else:
+            matches, extra = self._matches(state.text, state.cursor)
+        drawn = self._render_frame(out, state, matches, drawn, extra_count=extra)
+        return drawn, matches
 
     def _edit_dispatch(self, state: _EditBuffer) -> dict[KeyKind, Callable[[], None]]:
         return {
@@ -484,6 +610,9 @@ class LineEditor:
         if key.kind is KeyKind.CHAR:
             state.insert(key.text)
             return True
+        if key.kind is KeyKind.PASTE:
+            state.insert(self._paste_text(key.text))
+            return True
         if key.kind is KeyKind.TAB:
             state.apply_tab(matches)
             return True
@@ -493,12 +622,38 @@ class LineEditor:
         return False
 
     @staticmethod
+    def _collect_chars(reader: KeyReader, first: KeyEvent) -> KeyEvent:
+        chunks = [first.text]
+        while reader.has_pending():
+            nxt = reader.read_key()
+            if nxt.kind is not KeyKind.CHAR:
+                reader.push_back(nxt)
+                break
+            chunks.append(nxt.text)
+        return KeyEvent(KeyKind.CHAR, "".join(chunks))
+
+    @staticmethod
     def _is_eof(key: KeyEvent, text: str) -> bool:
         return key.kind is KeyKind.EOF or (key.kind is KeyKind.CTRL_D and not text)
 
-    def _finish(self, out: TextIO, state: _EditBuffer, trailer: str) -> None:
-        self._render_frame(out, state, ())
-        out.write(trailer)
+    def _exit_response(self, key: KeyEvent, state: _EditBuffer) -> tuple[bool, str | None, str]:
+        if key.kind is KeyKind.ENTER:
+            return True, state.text, "\n"
+        if key.kind is KeyKind.CTRL_C:
+            return True, "", "^C\n"
+        if self._is_eof(key, state.text):
+            return True, None, "\n"
+        return False, None, ""
+
+    def _finish(
+        self,
+        out: TextIO,
+        state: _EditBuffer,
+        trailer: str,
+        drawn: int,
+    ) -> None:
+        self._render_frame(out, state, (), drawn)
+        out.write(BRACKETED_PASTE_OFF + trailer)
         out.flush()
 
     def read_line(
@@ -506,51 +661,49 @@ class LineEditor:
         reader: KeyReader,
         out: TextIO,
         history: list[str],
-        on_clear: Callable[[], None] | None = None,
     ) -> str | None:
         """Read one interactive line; returns None on EOF/Ctrl-D (empty) or '' on Ctrl-C."""
-        self._on_clear = on_clear
         state = _EditBuffer(history)
         actions = self._edit_dispatch(state)
-        out.write("\n")
+        out.write("\n" + BRACKETED_PASTE_ON)
+        out.flush()
         with reader:
+            drawn, matches = self._refresh(out, state, 0)
             while True:
-                if state.tab_matches:
-                    matches, extra = state.tab_matches, 0
-                else:
-                    matches, extra = self._matches(state.text, state.cursor)
-                self._render_frame(out, state, matches, extra_count=extra)
                 key = reader.read_key()
-                if key.kind is KeyKind.ENTER:
-                    self._finish(out, state, "\n")
-                    return state.text
-                if key.kind is KeyKind.CTRL_C:
-                    self._finish(out, state, "^C\n")
-                    return ""
-                if self._is_eof(key, state.text):
-                    self._finish(out, state, "\n")
-                    return None
-                self._apply_key(key, state, matches, actions)
+                if key.kind is KeyKind.CHAR:
+                    key = self._collect_chars(reader, key)
+                finished, result, trailer = self._exit_response(key, state)
+                if finished:
+                    self._finish(out, state, trailer, drawn)
+                    return result
+                if self._apply_key(key, state, matches, actions):
+                    drawn, matches = self._refresh(out, state, drawn)
 
 
 class TerminalPicker:
-    """Inline arrow-key selection menu and text prompt for interactive TUI switching."""
+    """Inline scrollable arrow-key selection menu and text prompt for interactive TUI switching."""
 
     def __init__(
         self,
         renderer: TuiRenderer,
-        on_clear: Callable[[], None] | None = None,
+        reserved_rows: Callable[[], int] | None = None,
     ) -> None:
         self.renderer = renderer
-        self.on_clear = on_clear
+        self._reserved_rows = reserved_rows or (lambda: 0)
 
-    def _clear_block(self, out: TextIO, rendered_lines: int) -> None:
-        if rendered_lines > 1:
-            out.write(f"\x1b[{rendered_lines - 1}A")
-        out.write("\r\x1b[J")
+    def _capacity(self) -> int:
+        rows = shutil.get_terminal_size((100, 24)).lines
+        return max(1, rows - PICKER_CHROME_ROWS - self._reserved_rows())
+
+    @staticmethod
+    def _clear_block(out: TextIO, rendered_lines: int) -> None:
+        if rendered_lines <= 0:
+            return
+        out.write("\r\x1b[2K")
+        for _ in range(rendered_lines - 1):
+            out.write("\x1b[1A\r\x1b[2K")
         out.flush()
-        if self.on_clear is not None:
-            self.on_clear()
 
     def _draw_menu(
         self,
@@ -563,16 +716,39 @@ class TerminalPicker:
         if prev_lines > 0:
             self._clear_block(out, prev_lines)
         rows = self.renderer.picker_lines(title, options, cursor)
-        out.write("\n".join(rows))
+        out.write("\r" + "\n".join(rows))
         out.flush()
         return len(rows)
 
     @staticmethod
-    def _step_cursor(key: KeyEvent, cursor: int, count: int) -> int:
-        if key.kind is KeyKind.UP or (key.kind is KeyKind.CHAR and key.text == "k"):
-            return (cursor - 1) % count
-        if key.kind is KeyKind.DOWN or (key.kind is KeyKind.CHAR and key.text == "j"):
-            return (cursor + 1) % count
+    def _window_title(title: str, top: int, shown: int, total: int) -> str:
+        if shown >= total:
+            return title
+        return f"{title}  [{top + 1}-{top + shown}/{total}]"
+
+    @staticmethod
+    def _follow_cursor(top: int, cursor: int, visible: int, total: int) -> int:
+        if cursor < top:
+            return cursor
+        if cursor >= top + visible:
+            return cursor - visible + 1
+        return max(0, min(top, max(0, total - visible)))
+
+    @staticmethod
+    def _step_cursor(key: KeyEvent, cursor: int, count: int, page: int) -> int:
+        if key.kind in (KeyKind.UP, KeyKind.DOWN) or (
+            key.kind is KeyKind.CHAR and key.text in ("j", "k")
+        ):
+            step = -1 if key.kind is KeyKind.UP or key.text == "k" else 1
+            return (cursor + step) % count
+        if key.kind is KeyKind.PAGE_UP:
+            return max(0, cursor - page)
+        if key.kind is KeyKind.PAGE_DOWN:
+            return min(count - 1, cursor + page)
+        if key.kind is KeyKind.HOME:
+            return 0
+        if key.kind is KeyKind.END:
+            return count - 1
         return cursor
 
     @staticmethod
@@ -589,14 +765,19 @@ class TerminalPicker:
         reader: KeyReader,
         out: TextIO,
     ) -> int | None:
-        """Present an arrow-key menu and return the chosen option index, or None if cancelled."""
+        """Present a scrollable arrow-key menu and return the chosen index, or None if cancelled."""
         if not options:
             return None
         cursor = max(0, min(current, len(options) - 1))
+        visible = min(len(options), self._capacity())
+        top = max(0, min(cursor - visible // 2, len(options) - visible))
         drawn = 0
         with reader:
             while True:
-                drawn = self._draw_menu(out, title, options, cursor, drawn)
+                top = self._follow_cursor(top, cursor, visible, len(options))
+                window = options[top : top + visible]
+                title_text = self._window_title(title, top, len(window), len(options))
+                drawn = self._draw_menu(out, title_text, window, cursor - top, drawn)
                 key = reader.read_key()
                 if key.kind is KeyKind.ENTER:
                     self._clear_block(out, drawn)
@@ -604,12 +785,12 @@ class TerminalPicker:
                 if self._is_cancel(key):
                     self._clear_block(out, drawn)
                     return None
-                cursor = self._step_cursor(key, cursor, len(options))
+                cursor = self._step_cursor(key, cursor, len(options), visible)
 
     def prompt_text(self, label: str, reader: KeyReader, out: TextIO) -> str | None:
         """Read a single custom text value (e.g. an arbitrary OpenRouter model slug)."""
         editor = LineEditor(self.renderer, prompt=f"{label}: ")
-        value = editor.read_line(reader, out, [], on_clear=self.on_clear)
+        value = editor.read_line(reader, out, [])
         if value is None:
             return None
         cleaned = value.strip()

@@ -26,7 +26,7 @@ from phi.runtime.scope import Scope, ScopeFrame
 from phi.tui.activity import ActivityHook, TraceZoom
 from phi.tui.commands import CommandRouter, SelectionHooks
 from phi.tui.interrupt import InterruptWatcher, WatcherCallbacks
-from phi.tui.panel import FlightPanel
+from phi.tui.panel import PANEL_HEIGHT, FlightPanel
 from phi.tui.render import TuiRenderer
 from phi.tui.session import (
     MAX_FILES_TRACKED,
@@ -95,7 +95,10 @@ class TuiApp:
         self.renderer = TuiRenderer(color=use_color)
         self.panel = FlightPanel(self.out_stream, self.renderer)
         self._reader = KeyReader(self.in_stream)
-        self._picker = TerminalPicker(self.renderer, on_clear=self.panel.refresh)
+        self._picker = TerminalPicker(
+            self.renderer,
+            reserved_rows=lambda: PANEL_HEIGHT if self.panel.active else 0,
+        )
         selector = self._build_selector() if self.in_stream.isatty() else None
         self.router = CommandRouter(self.registry, self.store, self.renderer, selector=selector)
         self._editor = LineEditor(
@@ -422,7 +425,7 @@ class TuiApp:
         activity.set_modal(ModalKind.STEER)
         try:
             editor = LineEditor(self.renderer, prompt="steer> ")
-            return editor.read_line(self._reader, self.out_stream, [], on_clear=self.panel.refresh)
+            return editor.read_line(self._reader, self.out_stream, [])
         finally:
             activity.set_modal(ModalKind.NONE)
 
@@ -643,12 +646,7 @@ class TuiApp:
 
     def _read_line(self) -> str | None:
         if self.in_stream.isatty():
-            return self._editor.read_line(
-                self._reader,
-                self.out_stream,
-                self.history,
-                on_clear=self.panel.refresh,
-            )
+            return self._editor.read_line(self._reader, self.out_stream, self.history)
         raw = self.in_stream.readline()
         return None if raw == "" else raw
 

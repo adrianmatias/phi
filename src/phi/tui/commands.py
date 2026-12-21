@@ -207,11 +207,29 @@ class CommandRouter:
         self.selector = selector
         self.files = FileTreeCompleter(Path.cwd())
         self.active_spec = ""
+        self._session_cache_sig: tuple[tuple[str, int], ...] = ()
+        self._session_cache: tuple[SessionRecord, ...] = ()
 
     @staticmethod
     def completions() -> tuple[str, ...]:
         """All recognized slash command names and aliases."""
         return tuple(name for spec in SLASH_COMMANDS for name in (spec.name, *spec.aliases))
+
+    def _cached_sessions(self) -> tuple[SessionRecord, ...]:
+        """Reuse parsed session records while the session directory's file stamps are unchanged."""
+        try:
+            signature = tuple(
+                sorted(
+                    (path.name, path.stat().st_mtime_ns)
+                    for path in self.store.directory.glob("*.json")
+                )
+            )
+        except OSError:
+            signature = ()
+        if signature != self._session_cache_sig:
+            self._session_cache_sig = signature
+            self._session_cache = tuple(self.store.list_sessions())
+        return self._session_cache
 
     def _suggest_args(self, cmd: str, prefix: str) -> tuple[CompletionItem, ...]:
         canonical = COMMAND_ALIASES.get(cmd, cmd)
@@ -245,7 +263,7 @@ class CommandRouter:
                 CompletionItem(f"{cmd} prev", "prev", "Switch to the previous session (alias: -)."),
                 CompletionItem(f"{cmd} new", "new", "Start a fresh session."),
             ]
-            for rec in self.store.list_sessions():
+            for rec in self._cached_sessions():
                 loc = rec.location_label()
                 desc = " · ".join(part for part in (loc, rec.title or rec.backend_spec) if part)
                 items.append(CompletionItem(f"{cmd} {rec.session_id}", rec.session_id, desc))
