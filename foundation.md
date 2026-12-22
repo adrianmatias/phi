@@ -93,6 +93,17 @@ bottleneck — what he reads is concise and complete, and his hours go to direct
 - **Effort and billing are two dials, and the cheap one does the volume.** Maximum effort on a cheap
   route for bulk; the expensive purse only where judgement is what is bought.
 
+## writing
+
+- **Verify before writing; write by genre.** Check figures, quotes and results at their source and
+  state experimental scope or uncertainty honestly when sample size is small or caveats remain.
+  Verification governs accuracy, never volume; checking a count does not oblige printing it. Let the
+  genre set the form: prose essays lead with the insight and experimental story with sources at the
+  end (no inline audit stamps or commit hashes in running text); conceptual or architecture maps
+  lead with the idea, visual diagrams and real empirical results (no repo-count KPIs or audit pills
+  on design principles); empirical or market field maps keep headline figures and evidence labels
+  where separating data from forecasts is the point.
+
 ## lenses
 
 Constraints distilled from people, kept only where they decide something the rules above do not.

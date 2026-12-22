@@ -39,13 +39,15 @@ routable models (`foundation.md` §sovereignty); a route that won on our own wor
 | tier | route (2026-12) | effort | billing | for |
 |---|---|---|---|---|
 | director | mat | — | — | direction, judgement, pushes |
-| base | `deepseek/deepseek-flash` | max | per-token, cheap, its own API | lanes, bulk, extraction, drafts |
-| capable | `gemini/gemini-4-hydrogen` | high | plan | the integrator's work: plans, merges, code |
-| wisdom | `gemini/gemini-4-neon` | high | plan | judgement nothing cheaper can make |
-| critic | the family that did not write it | high | per-token | review, adversarial passes |
+| base | `deepseek/deepseek-flash` | max | per-token pool, shared | lanes, bulk, extraction, drafts |
+| capable | `gemini/gemini-helium` or `gemini/gemini-4-neon` (plan; base route at limit) | high | plan | the integrator's work: plans, merges, code |
+| wisdom | `gemini/gemini-4-neon` (plan; base route at limit) | xhigh | plan | judgement nothing cheaper can make |
+| critic | `deepseek/deepseek-flash` (main, if not author; else `minimax/minimax-m4` or `moonshotai/kimi-k3.1-pro`) | max | per-token pool | review, adversarial passes |
 
-The critic is a runtime pairing (never the author's family). Two separate purses: never run parallel
-lanes on a plan quota, never spend a paid strong route on bulk. Default pattern: one session, direct.
+The critic is a runtime pairing (never the author's family; `deepseek/deepseek-flash` at `max` when
+it did not author, else another family). While the Gemini plan is at its limit, capable and wisdom
+use the base route. Two separate purses: never run parallel lanes on a plan
+quota, never spend a paid strong route on bulk. Default pattern: one session, direct.
 
 ## log
 
@@ -79,7 +81,11 @@ red.
 
 ## do
 
-- Cite or omit. Compile knowledge once; do not re-retrieve it every session.
+- **Verify before writing; write by genre.** Check figures, quotes and results at the source and
+  state experimental scope or uncertainty honestly, without turning verification into a quota on
+  prose. Essays lead with the insight and sources at the end; architecture maps lead with the idea,
+  diagrams and empirical results; empirical field maps keep headline figures and evidence labels.
+  Compile knowledge once; do not re-retrieve it every session.
 - Guides for the director: concise and complete. His attention is the bottleneck.
 - Refactor first, then change. One decision in one place. Subtract before you add.
 

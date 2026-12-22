@@ -1949,3 +1949,31 @@ pushed commit):
 ### measured
 
 `uv run python -m ci gates` 13/13; `uv run pytest` 69 passed; push gated by `.githooks/pre-push`.
+
+## boundary rule and roles
+
+- `AGENTS.md` do line ("Cite or omit: delete a number from its sentence ...") and roles table per
+  `job/AGENTS.md`; `foundation.md` rule 9 same as ini. Gates 13/13, 69 tests. Uncommitted.
+
+# 2026-12-22
+
+## harvest down from ini: verify before writing; write by genre and roles refresh
+
+Phase: compress (anchors only; no code, test, README or paper changes; held uncommitted for
+director validation).
+
+- `foundation.md`: restored Rule 9 (`Proof over prose`) to its two-line engineering rule and added
+  `## writing` (**Verify before writing; write by genre**).
+- `AGENTS.md`: updated 2026-12 roles table (`gemini/gemini-helium`, `gemini/gemini-4-neon`,
+  `deepseek/deepseek-flash` at `max` as main critic when not author) and `## do` writing rule.
+- `wiki/learnings.md` §2: added **Separate verification from display, or provenance becomes a
+  style bug** (159/160 lines).
+- Declined / untouched: `src/phi/`, `tests/`, `README.md`, `paper/` (zero `scale`/`receipt`,
+  `FACT`/`THESIS` stamp or `MITNC` hits found on the human surface; only the anchors moved).
+
+## commit push
+
+Prompt (`mat/log/mat.md` 2026-12-22): harvest down from ini for the projects updated in the last
+7 days and commit-push them, putting up the pending work. Committed the 2026-12-22 harvest round
+(`AGENTS.md`, `foundation.md`, `wiki/learnings.md`, `log/`) and pushed to `origin/main` through
+`.githooks/pre-push` (13/13 gates). `now.md` carries the 2026-12-22 state line.
